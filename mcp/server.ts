@@ -105,6 +105,7 @@ The user sees every change live on a drag-and-drop board with a map, so make cha
 
 How to work:
 - Start with list_trips / get_trip. Refer to cards by their item_id. Days are numbered from 1; day 0 means Ideas.
+- Notes: get_trip shows only the start of long notes. To change part of them use update_item notes_edit (or notes_append to add a line), which keeps the rest; read them whole with get_item first. Never rewrite notes you have not seen whole.
 - Early plans: a trip can start with its dates open – no start_date, perhaps no days, only Ideas and a rough timing ("spring 2027, about 10 days"). When the user is only starting to think about a trip, create it that way (create_trip without start_date), sketch the route in broad strokes with set_outline (regions and days in each, e.g. Hanoi 3 → Ha Long Bay 2 → Hoi An 4), collect places as Ideas, and fill in timing, days and finally the dates with update_trip as the plan firms up. Without dates there are no weekdays, so opening days and entry deadlines cannot be checked yet – say so. The climate tool shows the typical weather month by month in each region, to help choose when to go.
 - To find places use search_places (by name) or nearby_places (what is around a card). Prefer adding cards with place_query so they get coordinates and a map pin.
 - Days with time to spare: get_trip lists the ideas near them ("Time to spare – ideas nearby"). Offer them to the user, and move the ones they want with move_item.
@@ -208,7 +209,10 @@ function haversineKm(a: LatLng, b: LatLng): number {
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
-function itemLine(item: Item): string {
+/** How much of a card's notes get_trip shows; get_item shows them whole. */
+const NOTES_PREVIEW = 200;
+
+function itemLine(item: Item, fullNotes = false): string {
   const bits: string[] = [];
   if (item.dive) {
     bits.push(
@@ -247,7 +251,14 @@ function itemLine(item: Item): string {
       `📍 ${item.location.address ?? ""} (${item.location.lat.toFixed(5)}, ${item.location.lng.toFixed(5)})${item.location.elevationM != null ? ` ${Math.round(item.location.elevationM)} m a.s.l.` : ""}`,
     );
   } else bits.push("no location");
-  if (item.notes) bits.push(`notes: ${item.notes.replace(/\s+/g, " ").slice(0, 200)}`);
+  if (item.notes && !fullNotes) {
+    const flat = item.notes.replace(/\s+/g, " ");
+    bits.push(
+      flat.length > NOTES_PREVIEW
+        ? `notes: ${flat.slice(0, NOTES_PREVIEW)}… (${flat.length - NOTES_PREVIEW} more characters – get_item shows them all)`
+        : `notes: ${flat}`,
+    );
+  }
   return bits.join(" · ");
 }
 
@@ -728,6 +739,29 @@ server.registerTool(
 );
 
 server.registerTool(
+  "get_item",
+  {
+    title: "Get card",
+    description:
+      "One card in full: its day, details and the whole of its notes (get_trip shows only their start). Read it before changing notes you have not seen whole.",
+    inputSchema: { trip_id: tripId, item_id: z.string() },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  tool(async ({ trip_id, item_id }) => {
+    const trip = await loadTrip(trip_id);
+    const item = requireItem(trip, item_id);
+    const day = trip.days.findIndex((d) => d.itemIds.includes(item.id));
+    const where = day >= 0 ? `day ${day + 1}` : "Ideas";
+    return [
+      `${itemIcon(item)} ${item.title} [${item.id}] · ${where} · ${ITEM_TYPE_LABEL[item.type]}${item.startTime ? ` · starts ${item.startTime}` : ""}${item.durationMin ? ` · ${formatDuration(item.durationMin)}` : ""}`,
+      itemLine(item, true),
+      "",
+      item.notes ? `Notes:\n${item.notes}` : "No notes.",
+    ].join("\n");
+  }),
+);
+
+server.registerTool(
   "create_trip",
   {
     title: "Create trip",
@@ -957,18 +991,61 @@ server.registerTool(
   }),
 );
 
+/** Applies notes_edit and notes_append to a card's notes; refuses an edit that does not match exactly once. */
+function editNotes(notes: string, edits: { old: string; new: string }[], append?: string): string {
+  let out = notes;
+  for (const e of edits) {
+    const at = out.indexOf(e.old);
+    if (at < 0) throw new HttpError(400, `notes_edit: "${e.old}" is not in the notes. Read them whole with get_item.`);
+    if (out.indexOf(e.old, at + 1) >= 0)
+      throw new HttpError(400, `notes_edit: "${e.old}" occurs more than once in the notes – include more of the text around it.`);
+    out = out.slice(0, at) + e.new + out.slice(at + e.old.length);
+  }
+  if (append) out = out.trimEnd() ? `${out.trimEnd()}\n${append}` : append;
+  if (out.length > 2000) throw new HttpError(400, `The notes would be ${out.length} characters long; the limit is 2000.`);
+  return out;
+}
+
 server.registerTool(
   "update_item",
   {
     title: "Update card",
     description: "Changes a card's fields. Only the given fields change. Use place_query or lat/lng to relocate it.",
-    inputSchema: { trip_id: tripId, item_id: z.string(), ...cardFields },
+    inputSchema: {
+      trip_id: tripId,
+      item_id: z.string(),
+      ...cardFields,
+      notes: cardFields.notes.describe(
+        "Replaces all of the notes. get_trip shows only their start: to change part of them use notes_edit or notes_append, or read them whole with get_item first.",
+      ),
+      notes_edit: z
+        .array(
+          z.object({
+            old: z.string().min(1).describe("Text in the notes now; it must occur exactly once"),
+            new: z.string().describe("What replaces it; empty deletes it"),
+          }),
+        )
+        .min(1)
+        .max(20)
+        .optional()
+        .describe("Changes part of the notes and keeps the rest, applied in order. Not together with notes."),
+      notes_append: z
+        .string()
+        .min(1)
+        .max(2000)
+        .optional()
+        .describe("Adds text at the end of the notes, on a new line. Not together with notes."),
+    },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   },
-  tool(async (a) => {
+  tool(async ({ notes_edit, notes_append, ...a }) => {
+    if (a.notes !== undefined && (notes_edit || notes_append))
+      throw new HttpError(400, "Give either notes (replaces them all) or notes_edit / notes_append, not both.");
     let summary = "";
     await updateTrip(a.trip_id, async (t) => {
-      const { item, matched } = await applyCard(t, requireItem(t, a.item_id), a);
+      const base = requireItem(t, a.item_id);
+      const notes = notes_edit || notes_append ? editNotes(base.notes ?? "", notes_edit ?? [], notes_append) : a.notes;
+      const { item, matched } = await applyCard(t, base, { ...a, notes });
       summary = `Updated "${item.title}"${matched ? ` – now at ${matched}` : ""}.`;
       return { ...t, items: { ...t.items, [item.id]: item } };
     });
