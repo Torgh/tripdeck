@@ -143,3 +143,12 @@ describe("syncPins", () => {
     expect([...pins.keys()]).toEqual(["a", "c"]);
   });
 });
+
+describe("buildLayers with several days", () => {
+  it("shows the days listed, and the Ideas only when they are listed", () => {
+    const t = { ...trip(), ideas: ["i"], items: { ...trip().items, i: { id: "i", type: "place" as const, title: "Idea", location: { lat: 21, lng: -87 } } } };
+    const ids = (days: string[]) => buildLayers(t, days).markers.filter((m) => !m.stop).map((m) => m.item.id);
+    expect(ids(["d1", "d2"])).toEqual(["h", "t"]);
+    expect(ids(["d2", "ideas"])).toEqual(["t", "i"]);
+  });
+});

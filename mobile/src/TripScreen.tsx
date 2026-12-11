@@ -1,3 +1,5 @@
+import { Icon } from "@/components/Icon";
+import { daySummary } from "@/lib/dayRail";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { computeClockNotes, mergeIssues } from "@/lib/clock";
 import { computeDiveWarnings } from "@/lib/diveSafety";
@@ -7,7 +9,7 @@ import { buildLayers, type Marker } from "@/lib/mapLayers";
 import { formatMoney, ratesUrl, toRates, type Budget, type Rates } from "@/lib/money";
 import { rentalsOf } from "@/lib/rentals";
 import { nightsOf } from "@/lib/stays";
-import { formatHm } from "@/lib/time";
+import { formatDuration, formatHm } from "@/lib/time";
 import { computeTripTimeline } from "@/lib/timeline";
 import { itemIcon, type Trip } from "@/lib/types";
 import { LOCALE, translate } from "@/lib/i18n";
@@ -36,16 +38,23 @@ async function fetchRates(base: string): Promise<Rates> {
   return toRates((await res.json()) as Rates);
 }
 
-/** Open: a band above the plan. Collapsed: just its bar. Full: the whole screen. */
+/**
+ * Open: the map above the plan (beside it, held sideways). Collapsed: a "Show map" bar. Full: the
+ * whole screen. Upright the plan comes first, so the map starts collapsed; sideways it has room
+ * beside the plan and starts open. Each way keeps its own choice.
+ */
 type MapMode = "open" | "collapsed" | "full";
 const MAP_MODE_KEY = "tripdeck.mapMode";
+const mapModeKey = (landscape: boolean) => (landscape ? `${MAP_MODE_KEY}.sideways` : `${MAP_MODE_KEY}.upright`);
 
-function savedMapMode(): MapMode {
+function savedMapMode(landscape: boolean): MapMode {
   try {
-    return localStorage.getItem(MAP_MODE_KEY) === "collapsed" ? "collapsed" : "open";
+    const saved = localStorage.getItem(mapModeKey(landscape));
+    if (saved === "open" || saved === "collapsed") return saved;
   } catch {
-    return "open";
+    // private storage unavailable
   }
+  return landscape ? "open" : "collapsed";
 }
 /** Horizontal swipe distance that flips to the next / previous day. */
 const SWIPE_PX = 60;
@@ -100,16 +109,18 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
   };
 
   const landscape = useSyncExternalStore(subscribeOrientation, isLandscape);
-  const [mapMode, setMapModeState] = useState<MapMode>(savedMapMode);
+  const [modes, setModes] = useState(() => ({ upright: savedMapMode(false), sideways: savedMapMode(true) }));
+  const [fullMap, setFullMap] = useState(false);
+  const mapMode: MapMode = fullMap ? "full" : landscape ? modes.sideways : modes.upright;
   const setMapMode = (mode: MapMode) => {
-    setMapModeState(mode);
     // Full screen is a moment, not a preference.
-    if (mode !== "full") {
-      try {
-        localStorage.setItem(MAP_MODE_KEY, mode);
-      } catch {
-        // private storage unavailable: the choice just isn't remembered
-      }
+    setFullMap(mode === "full");
+    if (mode === "full") return;
+    setModes((m) => (landscape ? { ...m, sideways: mode } : { ...m, upright: mode }));
+    try {
+      localStorage.setItem(mapModeKey(landscape), mode);
+    } catch {
+      // private storage unavailable: the choice just isn't remembered
     }
   };
   const dayId = selected < 0 ? null : trip.days[selected].id;
@@ -118,6 +129,17 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
     [trip, dayId],
   );
   const hasMap = selected >= IDEAS_TAB && layers.markers.length > 0;
+  const stops = layers.markers.filter((m) => !m.stop && m.label !== "🏨").length;
+  const mapSummary = [
+    t("phone.mapSummary", { n: stops }),
+    selected >= 0 && timelines[selected].travelMin > 0 && t("phoneDay.onTheRoad", { duration: formatDuration(timelines[selected].travelMin, lang) }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  // Today: the first card not over yet, by the phone's clock (it is where the trip is).
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const nextId =
+    selected >= 0 && selected === today ? timelines[selected].entries.find((e) => e.end > nowMin)?.itemId : undefined;
   const entryTodo = useMemo(() => entryActions(trip).length, [trip]);
   const reminders = useMemo(() => remindersOf(trip, lang, now), [trip, lang, now]);
   const { byItem: attachments, reload: reloadAttachments } = useAttachments(trip.id);
@@ -132,7 +154,7 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
     if (mapMode !== "full") return;
     const onBack = (e: Event) => {
       e.preventDefault();
-      setMapModeState("open");
+      setFullMap(false);
     };
     window.addEventListener("app-back", onBack);
     return () => window.removeEventListener("app-back", onBack);
@@ -185,35 +207,35 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
             </button>
           )}
           {/* In the bar, not at the end of the day strip, so they show whichever day is open. */}
-          {hasBudget && (
+          <div className="appbar-tabs">
+            {hasBudget && (
+              <button className="appbar-tab" aria-current={selected === BUDGET_TAB} onClick={() => select(BUDGET_TAB)}>
+                <Icon name="wallet" />
+                {t("phone.budget")}
+              </button>
+            )}
             <button
-              className="appbar-tab"
-              aria-label={t("phone.budget")}
-              aria-current={selected === BUDGET_TAB}
-              onClick={() => select(BUDGET_TAB)}
+              className={`appbar-tab${entryTodo > 0 ? " todo" : ""}`}
+              aria-label={entryTodo ? t("phone.entryTodo", { n: entryTodo }) : t("phone.entry")}
+              aria-current={selected === ENTRY_TAB}
+              onClick={() => select(ENTRY_TAB)}
             >
-              💰
+              <Icon name="passport" />
+              {t("phone.entryShort")}
+              {entryTodo > 0 && ` · ${entryTodo}`}
             </button>
-          )}
-          <button
-            className="appbar-tab"
-            aria-label={entryTodo ? t("phone.entryTodo", { n: entryTodo }) : t("phone.entry")}
-            aria-current={selected === ENTRY_TAB}
-            onClick={() => select(ENTRY_TAB)}
-          >
-            🛂
-            {entryTodo > 0 && <span className="appbar-count">{entryTodo}</span>}
-          </button>
-          {trip.startDate && (
-            <button
-              className="appbar-tab"
-              aria-label={reminders.length ? t("reminders.tabCount", { n: reminders.length }) : t("reminders.tab")}
-              aria-current={selected === REMINDERS_TAB}
-              onClick={() => select(REMINDERS_TAB)}
-            >
-              🔔
-            </button>
-          )}
+            {trip.startDate && (
+              <button
+                className="appbar-tab"
+                aria-label={reminders.length ? t("reminders.tabCount", { n: reminders.length }) : t("reminders.tab")}
+                aria-current={selected === REMINDERS_TAB}
+                onClick={() => select(REMINDERS_TAB)}
+              >
+                <Icon name="bell" />
+                {t("reminders.tab")}
+              </button>
+            )}
+          </div>
         </header>
 
         <div className="day-strip" ref={strip} role="tablist">
@@ -236,6 +258,8 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
                       : t("phone.dayChip")}
                 </span>
                 <span className="chip-date">{date ? date.getUTCDate() : i + 1}</span>
+                {/* Only where there is room beside the plan (a tablet held sideways). */}
+                <span className="chip-sum">{daySummary(trip, i, timelines[i], lang)}</span>
               </button>
             );
           })}
@@ -277,15 +301,27 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
                 <span className="muted small">{t("phone.showInPlan")}</span>
               </button>
             )}
+            {mapMode === "collapsed" && (
+              <button className="map-show" onClick={() => setMapMode("open")}>
+                <Icon name="map" size={20} />
+                <span className="grow">
+                  <strong>{t("phone.showMap")}</strong>
+                  <span className="muted small">{mapSummary}</span>
+                </span>
+                <Icon name="chevron" size={18} />
+              </button>
+            )}
             <div className="map-bar">
-              {mapMode !== "full" && (
-                <button className="map-btn" onClick={() => setMapMode(mapMode === "collapsed" ? "open" : "collapsed")}>
-                  {t(mapMode === "collapsed" ? "phone.showMap" : "phone.hideMap")}
+              {mapMode === "open" && (
+                <button className="map-btn" onClick={() => setMapMode("collapsed")}>
+                  {t("phone.hideMap")}
                 </button>
               )}
-              <button className="map-btn" onClick={() => setMapMode(mapMode === "full" ? "open" : "full")}>
-                {t(mapMode === "full" ? "phone.closeMap" : "phone.fullScreen")}
-              </button>
+              {mapMode !== "collapsed" && (
+                <button className="map-btn" onClick={() => setMapMode(mapMode === "full" ? "open" : "full")}>
+                  {t(mapMode === "full" ? "phone.closeMap" : "phone.fullScreen")}
+                </button>
+              )}
             </div>
           </section>
         )}
@@ -313,6 +349,7 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
               night={nights[selected]}
               rentals={rentals[selected]}
               isToday={selected === today}
+              nextId={nextId}
               highlightId={highlightId}
               onSelect={setHighlightId}
               spent={budget?.byDay[selected] ? formatMoney(budget.byDay[selected], budget.currency) : undefined}

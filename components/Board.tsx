@@ -19,7 +19,6 @@ import {
 } from "@dnd-kit/core";
 import {
   arrayMove,
-  rectSortingStrategy,
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
@@ -28,11 +27,13 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { memo, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DivePrepBadge } from "@/components/DivePrep";
+import { daySummary } from "@/lib/dayRail";
 import { routeKey } from "@/lib/geo";
+import { LOCALE } from "@/lib/i18n";
 import { ideasForFreeDays, type FreeDay } from "@/lib/ideaFit";
-import { todayIndex } from "@/lib/itinerary";
+import { navigationUrl, todayIndex } from "@/lib/itinerary";
 import { dayColor } from "@/lib/mapLayers";
-import { rentalsOf, type RentalDay } from "@/lib/rentals";
+import { defaultModeTo, rentalsOf, type RentalDay } from "@/lib/rentals";
 import { nightsOf, stayColorIndex, type Night } from "@/lib/stays";
 import { containersOf, useStore } from "@/lib/store";
 import { formatDayLabel, formatDistance, formatDuration, formatHm } from "@/lib/time";
@@ -56,22 +57,39 @@ import {
   type Trip,
 } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
+import { Icon } from "./Icon";
+import { Menu } from "./Menu";
 
 /** Hues kept apart from DAY_COLORS so a stay never looks like a day. */
 export const STAY_COLORS = ["#0d9488", "#d97706", "#db2777", "#4f46e5", "#65a30d", "#dc2626", "#0891b2", "#9333ea"];
 /** Rentals get their own, earthier hues so they do not read as a hotel. */
 export const RENTAL_COLORS = ["#b45309", "#57534e", "#0f766e", "#9f1239"];
 
+/** Drop target of a day (or Ideas) shown on the board. */
 const COL = "col:";
+/** A day (or Ideas) in the list of days: a drop target for cards, and dragged to move the day. */
+const RAIL = "rail:";
 
 export interface BoardHandlers {
-  onSelectDay: (dayId: string | null) => void;
   onHighlight: (itemId: string) => void;
+  /** Show the card's day on the board if it is not, then highlight the card and scroll to it. */
+  onReveal: (itemId: string) => void;
   onEdit: (itemId: string, tab?: "details" | "tips") => void;
   onAdd: (container: ContainerId, type?: Item["type"]) => void;
   onSuggest: (container: ContainerId, anchorItemId?: string) => void;
   onOptimize: (dayId: string) => void;
+  /**
+   * Open a day (or Ideas) on the board: `only` it, `toggle` it beside the open ones (Ctrl-click), or the
+   * `range` of days from the last one opened to it (Shift-click).
+   */
+  onShow: (container: ContainerId, how: ShowHow) => void;
+  onHide: (container: ContainerId) => void;
 }
+
+export type ShowHow = "only" | "toggle" | "range";
+
+/** How a click on a day in the list opens it. */
+const showHow = (e: React.MouseEvent): ShowHow => (e.shiftKey ? "range" : e.ctrlKey || e.metaKey ? "toggle" : "only");
 
 interface BoardProps extends BoardHandlers {
   trip: Trip;
@@ -80,7 +98,10 @@ interface BoardProps extends BoardHandlers {
   timelines: DayTimeline[];
   warnings: Map<string, Issue[]>;
   highlightId?: string;
-  selectedDayId: string | null;
+  /** The days (or Ideas) open on the board. */
+  shown: ContainerId[];
+  /** Warnings on each day's cards, by day index. */
+  warnCounts: number[];
 }
 
 type Containers = Record<ContainerId, string[]>;
@@ -90,6 +111,10 @@ function findIn(containers: Containers, id: string): ContainerId | undefined {
   return Object.keys(containers).find((k) => containers[k].includes(id));
 }
 
+/**
+ * The trip's plan: the list of days on the left, and the days open next to it. Cards are
+ * dragged within and between the open days, or onto a day in the list; days are dragged in the list.
+ */
 export function Board(props: BoardProps) {
   const { trip } = props;
   const t = useT();
@@ -129,11 +154,13 @@ export function Board(props: BoardProps) {
       return closestCenter({
         ...args,
         droppableContainers: args.droppableContainers.filter(
-          (c) => String(c.id).startsWith(COL) && c.id !== COL + IDEAS,
+          (c) => String(c.id).startsWith(RAIL) && c.id !== RAIL + IDEAS,
         ),
       });
     }
     const within = pointerWithin(args);
+    const rail = within.find((c) => String(c.id).startsWith(RAIL));
+    if (rail) return [rail];
     const overItems = within.filter((c) => !String(c.id).startsWith(COL));
     if (overItems.length) return overItems;
     const column = within.find((c) => String(c.id).startsWith(COL));
@@ -143,7 +170,10 @@ export function Board(props: BoardProps) {
       const cards = args.droppableContainers.filter((c) => ids.has(String(c.id)));
       return cards.length ? closestCenter({ ...args, droppableContainers: cards }) : [column];
     }
-    return closestCorners(args);
+    return closestCorners({
+      ...args,
+      droppableContainers: args.droppableContainers.filter((c) => !String(c.id).startsWith(RAIL)),
+    });
   };
 
   const onDragStart = ({ active: a }: DragStartEvent) => {
@@ -157,6 +187,8 @@ export function Board(props: BoardProps) {
     if (!over || !current || a.data.current?.type === "column") return;
     const activeId = String(a.id);
     const overId = String(over.id);
+    // Over a day in the list: the card goes there when dropped, at the end of the day.
+    if (overId.startsWith(RAIL)) return;
     const from = findIn(current, activeId);
     const to = findIn(current, overId);
     if (!from || !to || from === to) return;
@@ -171,18 +203,25 @@ export function Board(props: BoardProps) {
 
   const onDragEnd = ({ active: a, over }: DragEndEvent) => {
     if (a.data.current?.type === "column") {
-      const from = trip.days.findIndex((d) => COL + d.id === a.id);
-      const to = trip.days.findIndex((d) => COL + d.id === over?.id);
+      const from = trip.days.findIndex((d) => RAIL + d.id === a.id);
+      const to = trip.days.findIndex((d) => RAIL + d.id === over?.id);
       if (from >= 0 && to >= 0 && from !== to) moveDay(trip.id, from, to);
     } else if (dragRef.current) {
       let next = dragRef.current;
       const activeId = String(a.id);
-      const container = findIn(next, activeId);
-      if (over && container && findIn(next, String(over.id)) === container && !String(over.id).startsWith(COL)) {
-        const list = next[container];
-        const oldIndex = list.indexOf(activeId);
-        const newIndex = list.indexOf(String(over.id));
-        if (oldIndex !== newIndex) next = { ...next, [container]: arrayMove(list, oldIndex, newIndex) };
+      const overId = over ? String(over.id) : "";
+      if (overId.startsWith(RAIL)) {
+        const target = overId.slice(RAIL.length);
+        next = Object.fromEntries(Object.entries(next).map(([k, ids]) => [k, ids.filter((id) => id !== activeId)]));
+        next[target] = [...(next[target] ?? []), activeId];
+      } else {
+        const container = findIn(next, activeId);
+        if (over && container && findIn(next, overId) === container && !overId.startsWith(COL)) {
+          const list = next[container];
+          const oldIndex = list.indexOf(activeId);
+          const newIndex = list.indexOf(overId);
+          if (oldIndex !== newIndex) next = { ...next, [container]: arrayMove(list, oldIndex, newIndex) };
+        }
       }
       setContainers(trip.id, next);
     }
@@ -196,7 +235,7 @@ export function Board(props: BoardProps) {
   };
 
   const activeItem = active?.type === "item" ? trip.items[active.id] : undefined;
-  const activeDayIndex = active?.type === "column" ? trip.days.findIndex((d) => COL + d.id === active.id) : -1;
+  const activeDayIndex = active?.type === "column" ? trip.days.findIndex((d) => RAIL + d.id === active.id) : -1;
 
   return (
     <DndContext
@@ -208,25 +247,32 @@ export function Board(props: BoardProps) {
       onDragCancel={onDragCancel}
     >
       <div className="board">
-        <IdeasColumn {...props} itemIds={containers[IDEAS]} dragging={!!drag} />
-        <SortableContext items={trip.days.map((d) => COL + d.id)} strategy={rectSortingStrategy}>
-          {trip.days.map((day, i) => (
-            <DayColumn
-              key={day.id}
-              {...props}
-              dayIndex={i}
-              isToday={i === today}
-              itemIds={containers[day.id] ?? []}
-              dragging={!!drag}
-              night={nights[i]}
-              rentals={rentals[i]}
-              freeDay={freeDays.get(day.id)}
-              rentalColors={rentalColors}
-              nightColor={nights[i]?.kind === "stay" ? STAY_COLORS[staySlots.get(nights[i].colorKey)! % STAY_COLORS.length] : undefined}
-            />
-          ))}
-        </SortableContext>
-        <AddDayButton tripId={trip.id} />
+        <DayRail {...props} today={today} ideasCount={containers[IDEAS]?.length ?? 0} />
+        <div className="board-days" data-count={props.shown.length}>
+          {props.shown.map((id) => {
+            if (id === IDEAS) return <IdeasColumn key={id} {...props} itemIds={containers[IDEAS]} dragging={!!drag} />;
+            const i = trip.days.findIndex((d) => d.id === id);
+            if (i < 0) return null;
+            const day = trip.days[i];
+            return (
+              <DayColumn
+                key={day.id}
+                {...props}
+                dayIndex={i}
+                isToday={i === today}
+                itemIds={containers[day.id] ?? []}
+                dragging={!!drag}
+                night={nights[i]}
+                rentals={rentals[i]}
+                freeDay={freeDays.get(day.id)}
+                rentalColors={rentalColors}
+                nightColor={
+                  nights[i]?.kind === "stay" ? STAY_COLORS[staySlots.get(nights[i].colorKey)! % STAY_COLORS.length] : undefined
+                }
+              />
+            );
+          })}
+        </div>
       </div>
       <DragOverlay>
         {activeItem ? (
@@ -237,12 +283,11 @@ export function Board(props: BoardProps) {
             </div>
           </div>
         ) : activeDayIndex >= 0 ? (
-          <div className="column" style={{ opacity: 0.9 }}>
-            <div className="column-head">
-              <strong>
-                {t("board.dayItems", { day: activeDayIndex + 1, n: trip.days[activeDayIndex].itemIds.length })}
-              </strong>
-            </div>
+          <div className="rail-day overlay">
+            <span className="dot" style={{ background: dayColor(activeDayIndex) }} />
+            <strong>
+              {t("board.dayItems", { day: activeDayIndex + 1, n: trip.days[activeDayIndex].itemIds.length })}
+            </strong>
           </div>
         ) : null}
       </DragOverlay>
@@ -250,33 +295,135 @@ export function Board(props: BoardProps) {
   );
 }
 
-function AddDayButton({ tripId }: { tripId: string }) {
+/**
+ * The trip's days, one line each. How much it says depends on the room the map leaves (CSS container
+ * queries): the day and a line about it, the day and a shorter line, or only the date.
+ */
+function DayRail(props: BoardProps & { today?: number; ideasCount: number }) {
+  const { trip } = props;
   const t = useT();
   const addDay = useStore((s) => s.addDay);
   return (
-    <button className="btn" style={{ flex: "none" }} onClick={() => addDay(tripId)}>
-      {t("board.addDay")}
+    <nav className="rail" aria-label={t("board.railTitle")}>
+      <div className="rail-head">
+        <span>{t("board.railTitle")}</span>
+        <span className="rail-hint">{t("board.railHint")}</span>
+      </div>
+      <SortableContext items={trip.days.map((d) => RAIL + d.id)} strategy={verticalListSortingStrategy}>
+        {trip.days.map((day, i) => (
+          <RailDay key={day.id} {...props} dayIndex={i} isToday={i === props.today} />
+        ))}
+      </SortableContext>
+      <div className="rail-sep" />
+      <RailIdeas {...props} />
+      <button className="rail-add" onClick={() => addDay(trip.id)} title={t("board.addDay")}>
+        <Icon name="plus" size={14} />
+        <span className="rail-text">{t("board.addDay")}</span>
+      </button>
+      <p className="rail-tip">{t("board.railDrop")}</p>
+    </nav>
+  );
+}
+
+function RailDay({
+  trip,
+  timelines,
+  shown,
+  warnCounts,
+  onShow,
+  dayIndex,
+  isToday,
+}: BoardProps & { dayIndex: number; isToday: boolean }) {
+  const t = useT();
+  const lang = useLang();
+  const day = trip.days[dayIndex];
+  const tl = timelines[dayIndex];
+  const { setNodeRef, attributes, listeners, transform, transition, isDragging, isOver, active } = useSortable({
+    id: RAIL + day.id,
+    data: { type: "column" },
+  });
+  // Enter and Space open the day; moving it by keyboard is in the day's menu.
+  const { onKeyDown: _keyboardDrag, ...pointer } = listeners ?? {};
+  void _keyboardDrag;
+  const date = tl?.date;
+  const title = [t("common.day", { day: dayIndex + 1 }), date && formatDayLabel(date, lang)].filter(Boolean).join(" · ");
+  const summary = daySummary(trip, dayIndex, tl, lang);
+  const warn = warnCounts[dayIndex] ?? 0;
+  const open = shown.includes(day.id);
+  const cardOver = isOver && active?.data.current?.type !== "column";
+  return (
+    <button
+      ref={setNodeRef}
+      {...attributes}
+      {...pointer}
+      aria-pressed={open}
+      className={`rail-day${open ? " open" : ""}${isToday ? " today" : ""}${cardOver ? " drop" : ""}${isDragging ? " dragging" : ""}`}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      title={`${title}${day.label ? ` · ${day.label}` : ""}\n${summary}\n${t("board.railDayHint")}`}
+      onClick={(e) => onShow(day.id, showHow(e))}
+    >
+      <span className="dot" style={{ background: dayColor(dayIndex) }} />
+      <span className="rail-chip" aria-hidden>
+        <small>{date ? date.toLocaleDateString(LOCALE[lang], { weekday: "short", timeZone: "UTC" }) : ""}</small>
+        <strong>{date ? date.getUTCDate() : dayIndex + 1}</strong>
+      </span>
+      <span className="rail-text">
+        <strong>{title}</strong>
+        <small>{summary}</small>
+      </span>
+      {warn > 0 && (
+        <span className="rail-warn" title={t("board.railWarnings", { n: warn })}>
+          {warn}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function RailIdeas({ shown, onShow, ideasCount }: BoardProps & { ideasCount: number }) {
+  const t = useT();
+  const { setNodeRef, isOver } = useDroppable({ id: RAIL + IDEAS, data: { type: "rail" } });
+  const open = shown.includes(IDEAS);
+  return (
+    <button
+      ref={setNodeRef}
+      aria-pressed={open}
+      className={`rail-day rail-ideas${open ? " open" : ""}${isOver ? " drop" : ""}`}
+      title={`${t("common.ideas")} · ${ideasCount}`}
+      onClick={(e) => onShow(IDEAS, showHow(e) === "range" ? "toggle" : showHow(e))}
+    >
+      <Icon name="bulb" />
+      <span className="rail-chip" aria-hidden>
+        <strong>{ideasCount}</strong>
+      </span>
+      <span className="rail-text">
+        <strong>
+          {t("common.ideas")} · {ideasCount}
+        </strong>
+      </span>
     </button>
   );
 }
 
 function IdeasColumn(props: BoardProps & { itemIds: string[]; dragging: boolean }) {
   const t = useT();
-  const { setNodeRef } = useDroppable({ id: COL + IDEAS, data: { type: "column" } });
+  const { setNodeRef } = useDroppable({ id: COL + IDEAS, data: { type: "container" } });
   return (
     <section ref={setNodeRef} className="column">
       <div className="column-head">
-        <div className="title">
-          <h2 className="grow">{t("board.ideasTitle")}</h2>
-        </div>
-        <div className="row">
-          <button className="btn small" onClick={() => props.onAdd(IDEAS)}>
-            {t("board.add")}
+        <Icon name="bulb" />
+        <h2 className="grow">{t("board.ideasTitle")}</h2>
+        <button className="btn small ai" onClick={() => props.onSuggest(IDEAS)}>
+          {t(props.ai ? "board.suggest" : "board.nearby")}
+        </button>
+        <button className="icon-btn accent" aria-label={t("board.addCard")} title={t("board.addCard")} onClick={() => props.onAdd(IDEAS)}>
+          <Icon name="plus" />
+        </button>
+        {props.shown.length > 1 && (
+          <button className="icon-btn" aria-label={t("board.closeDay")} title={t("board.closeDay")} onClick={() => props.onHide(IDEAS)}>
+            <Icon name="close" size={15} />
           </button>
-          <button className="btn small ai" onClick={() => props.onSuggest(IDEAS)}>
-            {t(props.ai ? "board.suggest" : "board.nearby")}
-          </button>
-        </div>
+        )}
       </div>
       <ColumnBody {...props} empty={t("board.ideasEmpty")}>
         <SortableContext items={props.itemIds} strategy={verticalListSortingStrategy}>
@@ -303,79 +450,81 @@ function DayColumn(
     freeDay?: FreeDay;
   },
 ) {
-  const { trip, dayIndex, timelines, selectedDayId } = props;
+  const { trip, dayIndex, timelines } = props;
   const t = useT();
   const lang = useLang();
   const day = trip.days[dayIndex];
   const tl = timelines[dayIndex];
   const updateDay = useStore((s) => s.updateDay);
   const removeDay = useStore((s) => s.removeDay);
-  const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
-    id: COL + day.id,
-    data: { type: "column" },
-  });
+  const moveDay = useStore((s) => s.moveDay);
+  const { setNodeRef } = useDroppable({ id: COL + day.id, data: { type: "container" } });
   const entries = new Map(tl?.entries.map((e) => [e.itemId, e]));
   const located = day.itemIds.filter((id) => trip.items[id]?.location).length;
+  const travel = tl && Math.round(tl.travelMin) > 0 ? formatDuration(tl.travelMin, lang) : "";
 
   return (
-    <section
-      ref={setNodeRef}
-      className={`column${props.isToday ? " today" : ""}${selectedDayId === day.id ? " selected" : ""}${isDragging ? " dragging" : ""}`}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-    >
+    <section ref={setNodeRef} className={`column${props.isToday ? " today" : ""}`}>
       <div className="column-head">
-        <div className="title">
-          <button className="handle" {...attributes} {...listeners} aria-label={t("board.dragDay")} title={t("board.dragDay")}>
-            ⠿
-          </button>
-          <span className="day-dot" style={{ background: dayColor(dayIndex) }} />
-          <h2
-            className="grow"
-            onClick={() => props.onSelectDay(selectedDayId === day.id ? null : day.id)}
-            title={t("board.showDay")}
-          >
+        <span className="day-dot" style={{ background: dayColor(dayIndex) }} />
+        <div className="grow day-title">
+          <h2>
             {t("common.day", { day: dayIndex + 1 })}
             {tl?.date && ` · ${formatDayLabel(tl.date, lang)}`}
             {day.label && <span className="day-label"> · {day.label}</span>}
           </h2>
-          <input
-            type="time"
-            value={day.startTime}
-            onChange={(e) => updateDay(trip.id, day.id, { startTime: e.target.value || "09:00" })}
-            style={{ width: 84, padding: "2px 4px", fontSize: 12 }}
-            title={t("board.dayStarts")}
-          />
+          <div className="day-sub">
+            <label title={t("board.dayStarts")}>
+              {t("board.starts")}{" "}
+              <input
+                type="time"
+                className="quiet-time"
+                value={day.startTime}
+                onChange={(e) => updateDay(trip.id, day.id, { startTime: e.target.value || "09:00" })}
+              />
+            </label>
+            {travel && <span> · {t("board.onRoad", { duration: travel })}</span>}
+            {tl && tl.entries.length > 0 && <span> · {t("board.ends", { time: formatHm(tl.endMin) })}</span>}
+          </div>
         </div>
-        <div className="row wrap">
-          <button className="btn small" onClick={() => props.onAdd(day.id)}>
-            {t("board.add")}
+        {props.isToday && <span className="today-badge">{t("board.today")}</span>}
+        <button className="icon-btn accent" aria-label={t("board.addCard")} title={t("board.addCard")} onClick={() => props.onAdd(day.id)}>
+          <Icon name="plus" />
+        </button>
+        <Menu
+          label={t("board.dayMenu")}
+          className="icon-btn"
+          button={<Icon name="more" />}
+          entries={[
+            { label: t(props.ai ? "board.suggest" : "board.nearby"), onSelect: () => props.onSuggest(day.id) },
+            {
+              label: t("board.optimize"),
+              hint: t(located < 2 ? "board.needsTwo" : "board.bestOrder"),
+              disabled: located < 2,
+              onSelect: () => props.onOptimize(day.id),
+            },
+            dayIndex > 0 && { label: t("board.moveEarlier"), onSelect: () => moveDay(trip.id, dayIndex, dayIndex - 1) },
+            dayIndex < trip.days.length - 1 && {
+              label: t("board.moveLater"),
+              onSelect: () => moveDay(trip.id, dayIndex, dayIndex + 1),
+            },
+            // A dated trip keeps at least one day; an early plan can go back to Ideas only.
+            (trip.days.length > 1 || !trip.startDate) && {
+              label: t("board.removeDay"),
+              hint: t("board.removeDayTitle"),
+              danger: true,
+              onSelect: () => confirm(t("board.removeDayConfirm", { day: dayIndex + 1 })) && removeDay(trip.id, day.id),
+            },
+          ]}
+        />
+        {props.shown.length > 1 && (
+          <button className="icon-btn" aria-label={t("board.closeDay")} title={t("board.closeDay")} onClick={() => props.onHide(day.id)}>
+            <Icon name="close" size={15} />
           </button>
-          <button className="btn small ai" onClick={() => props.onSuggest(day.id)}>
-            {t(props.ai ? "board.suggest" : "board.nearby")}
-          </button>
-          <button
-            className="btn small ai"
-            disabled={located < 2}
-            title={t(located < 2 ? "board.needsTwo" : "board.bestOrder")}
-            onClick={() => props.onOptimize(day.id)}
-          >
-            {t("board.optimize")}
-          </button>
-          {/* A dated trip keeps at least one day; an early plan can go back to Ideas only. */}
-          {(trip.days.length > 1 || !trip.startDate) && (
-            <button
-              className="btn small ghost danger"
-              title={t("board.removeDayTitle")}
-              onClick={() => confirm(t("board.removeDayConfirm", { day: dayIndex + 1 })) && removeDay(trip.id, day.id)}
-            >
-              🗑
-            </button>
-          )}
-          {props.isToday && <span className="today-badge">{t("board.today")}</span>}
-        </div>
+        )}
       </div>
       {props.rentals?.map((r) => (
-        <RentalStrip key={r.rental.id} rental={r} color={props.rentalColors.get(r.rental.id)} onHighlight={props.onHighlight} />
+        <RentalStrip key={r.rental.id} rental={r} color={props.rentalColors.get(r.rental.id)} onReveal={props.onReveal} />
       ))}
       <ColumnBody {...props} empty={t("board.dayEmpty")}>
         {!props.dragging && tl?.base && props.itemIds.length > 0 && (
@@ -396,12 +545,6 @@ function DayColumn(
         </SortableContext>
       </ColumnBody>
       {props.freeDay && !props.dragging && <IdeasNearby trip={trip} free={props.freeDay} dayId={day.id} />}
-      {tl && tl.entries.length > 0 && (
-        <div className="column-foot">
-          {Math.round(tl.travelMin) > 0 && t("board.travel", { duration: formatDuration(tl.travelMin, lang) })}
-          {t("board.ends", { time: formatHm(tl.endMin) })}
-        </div>
-      )}
       {props.night && <NightStrip night={props.night} color={props.nightColor} dayId={day.id} dated={!!trip.startDate} {...props} />}
     </section>
   );
@@ -433,7 +576,7 @@ function NightStrip({
   night,
   color,
   dayId,
-  onHighlight,
+  onReveal,
   onAdd,
   dated,
 }: BoardHandlers & { night: Night; color?: string; dayId: string; dated: boolean }) {
@@ -442,7 +585,6 @@ function NightStrip({
   if (night.kind === "transport") {
     return (
       <div className="night-strip muted">
-        <span>{itemIcon(night.item)}</span>
         <span className="grow">{t("board.overnight", { title: night.item.title })}</span>
       </div>
     );
@@ -451,7 +593,6 @@ function NightStrip({
     return (
       // An undated day of an early plan doesn't need a bed yet: no warning colour.
       <div className={`night-strip ${dated ? "gap" : "muted"}`}>
-        <span>🌙</span>
         <span className="grow">{t("board.noStay")}</span>
         <button className="btn small" onClick={() => onAdd(dayId, "stay")}>
           {t("board.addStay")}
@@ -470,22 +611,17 @@ function NightStrip({
       className="night-strip stay"
       style={{ "--stay-color": color } as CSSProperties}
       title={t("board.showStay")}
-      onClick={() => {
-        onHighlight(stay.id);
-        document.getElementById(`item-${stay.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-      }}
+      onClick={() => onReveal(stay.id)}
     >
-      <span>{itemIcon(stay)}</span>
       <span className="grow">
-        <strong>{stay.title}</strong>
-        <small>{detail}</small>
+        <small>{detail}</small> · <strong>{stay.title}</strong>
       </span>
     </button>
   );
 }
 
 /** A car, scooter or bike you have on this day: picked up, in use, or going back. */
-function RentalStrip({ rental: r, color, onHighlight }: { rental: RentalDay; color?: string; onHighlight: (id: string) => void }) {
+function RentalStrip({ rental: r, color, onReveal }: { rental: RentalDay; color?: string; onReveal: (id: string) => void }) {
   const t = useT();
   const { rental, phase, days, returnLabel } = r;
   const by = rental.rental?.returnTime ? t("board.by", { time: rental.rental.returnTime }) : "";
@@ -506,15 +642,10 @@ function RentalStrip({ rental: r, color, onHighlight }: { rental: RentalDay; col
       className={`rental-strip ${phase}`}
       style={{ "--rental-color": color } as CSSProperties}
       title={t("board.showRental")}
-      onClick={() => {
-        onHighlight(rental.id);
-        document.getElementById(`item-${rental.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-      }}
+      onClick={() => onReveal(rental.id)}
     >
-      <span>{itemIcon(rental)}</span>
       <span className="grow">
-        <strong>{rental.title}</strong>
-        <small>{detail}</small>
+        <strong>{rental.title}</strong> · <small>{detail}</small>
       </span>
     </button>
   );
@@ -526,6 +657,7 @@ function ColumnBody({ itemIds, empty, children }: { itemIds: string[]; empty: st
 
 function SortableItem(
   props: BoardHandlers & {
+    trip: Trip;
     item: Item;
     entry?: TimelineEntry;
     warnings: Map<string, Issue[]>;
@@ -533,11 +665,14 @@ function SortableItem(
     ai: boolean;
   },
 ) {
-  const { item, entry, warnings } = props;
+  const { item, entry, warnings, trip } = props;
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: item.id,
     data: { type: "item" },
   });
+  // Head for the card the way the plan travels there (as the phone's Navigate does).
+  const mode = entry?.fromId ? getLeg(trip, entry.fromId, item.id).mode : defaultModeTo(trip, item.id);
+  const nav = navigationUrl(item, mode);
   return (
     <div
       ref={setNodeRef}
@@ -550,6 +685,7 @@ function SortableItem(
         entry={entry}
         issues={[...(entry?.issues ?? []), ...(warnings.get(item.id) ?? [])]}
         highlighted={props.highlightId === item.id}
+        nav={nav}
         ghost={isDragging}
         ai={props.ai}
         onHighlight={props.onHighlight}
@@ -565,6 +701,8 @@ interface CardProps extends Pick<BoardHandlers, "onHighlight" | "onEdit" | "onSu
   entry?: TimelineEntry;
   issues: Issue[];
   highlighted: boolean;
+  /** Google Maps directions to the card. */
+  nav?: string;
   ghost: boolean;
   ai: boolean;
 }
@@ -580,6 +718,7 @@ function sameCard(a: CardProps, b: CardProps) {
   return (
     a.item === b.item &&
     a.highlighted === b.highlighted &&
+    a.nav === b.nav &&
     a.ghost === b.ghost &&
     a.ai === b.ai &&
     a.onHighlight === b.onHighlight &&
@@ -597,6 +736,7 @@ const ItemCard = memo(function ItemCard({
   entry,
   issues,
   highlighted,
+  nav,
   ghost,
   ai,
   onHighlight,
@@ -617,32 +757,57 @@ const ItemCard = memo(function ItemCard({
       onDoubleClick={() => onEdit(item.id)}
     >
       <div className="head">
-        <span aria-hidden>{itemIcon(item)}</span>
-        <span className="title">{item.title}</span>
+        <span className="kind">
+          {item.transport?.kind ? t(`transportKind.${item.transport.kind}`) : t(`cardKind.${item.type}`)}
+        </span>
         <span className="tools">
-          <button className="btn ghost small" title={t("common.edit")} onClick={stop(() => onEdit(item.id))}>
-            ✏️
+          <button className="icon-btn" aria-label={t("common.edit")} title={t("common.edit")} onClick={stop(() => onEdit(item.id))}>
+            <Icon name="edit" size={15} />
           </button>
           {ai && (
-            <button className="btn ghost small" title={t("board.tips")} onClick={stop(() => onEdit(item.id, "tips"))}>
-              💡
+            <button className="icon-btn" aria-label={t("board.tips")} title={t("board.tips")} onClick={stop(() => onEdit(item.id, "tips"))}>
+              <Icon name="bulb" size={15} />
             </button>
           )}
           {item.location && (
-            <button className="btn ghost small" title={t("board.whatsNearby")} onClick={stop(() => onSuggest(IDEAS, item.id))}>
-              🔍
+            <button
+              className="icon-btn"
+              aria-label={t("board.whatsNearby")}
+              title={t("board.whatsNearby")}
+              onClick={stop(() => onSuggest(IDEAS, item.id))}
+            >
+              <Icon name="search" size={15} />
             </button>
           )}
         </span>
+        {nav && (
+          <a
+            className="icon-btn nav"
+            href={nav}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={t("phoneDay.navigate", { title: item.title })}
+            title={t("phoneDay.navigate", { title: item.title })}
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <Icon name="navigate" size={15} />
+          </a>
+        )}
       </div>
+      <div className="title">{item.title}</div>
       <div className="meta">
         {entry && (
           <span title={t(entry.fixed ? "board.fixedStart" : "board.estimated")}>
-            {entry.fixed ? "🔒 " : "~"}
+            {entry.fixed ? <Icon name="lock" size={11} /> : "~"}
             {formatHm(entry.start)}–{formatHm(entry.end)}
           </span>
         )}
-        {!entry && item.startTime && <span>🔒 {item.startTime}</span>}
+        {!entry && item.startTime && (
+          <span>
+            <Icon name="lock" size={11} /> {item.startTime}
+          </span>
+        )}
         {item.dive && (
           <span>
             {t("board.dives", { n: item.dive.dives })}
@@ -692,7 +857,8 @@ const ItemCard = memo(function ItemCard({
       {item.aiReason && <div className="small muted">✨ {item.aiReason}</div>}
       {issues.map((i, n) => (
         <div key={n} className={`issue ${i.level}`}>
-          {i.level === "warn" ? "⚠️" : "ℹ️"} {i.message}
+          <Icon name={i.level === "warn" ? "warn" : "info"} size={13} />
+          <span>{i.message}</span>
         </div>
       ))}
     </article>
