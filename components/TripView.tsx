@@ -2,26 +2,30 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useConfig } from "@/lib/config";
 import { computeClockNotes, mergeIssues } from "@/lib/clock";
+import { dayWarnings } from "@/lib/dayRail";
 import { computeDiveWarnings } from "@/lib/diveSafety";
 import { entryState } from "@/lib/entry";
 import { useElevations, useHydrated, useRouteLegs, useTimeZones, useTripBudget } from "@/lib/hooks";
 import { formatMoney } from "@/lib/money";
 import { useTrip } from "@/lib/store";
-import { tripDates } from "@/lib/itinerary";
+import { defaultDayIndex, tripDates } from "@/lib/itinerary";
 import { computeTripTimeline } from "@/lib/timeline";
 import { download, fileBase } from "@/lib/download";
 import { tripCalendar } from "@/lib/ics";
 import { outlineLine } from "@/lib/outline";
 import { tripTodos } from "@/lib/todo";
-import type { ContainerId, Item } from "@/lib/types";
+import { IDEAS, type ContainerId, type Item } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import { Board } from "./Board";
 import { ExportMenu } from "./ExportMenu";
+import { Icon } from "./Icon";
 import type { EditorTarget } from "./ItemEditor";
-import { Splitter, useMapWidth } from "./Splitter";
+import { Menu } from "./Menu";
+import { MapShowButton, Splitter, useMapWidth } from "./Splitter";
 import { SyncBadge } from "./SyncAgent";
 import { TripMap } from "./TripMap";
 
@@ -87,7 +91,9 @@ type Dialog =
 export function TripView({ tripId }: { tripId: string | null }) {
   const hydrated = useHydrated();
   const trip = useTrip(tripId);
-  const [selectedDayId, setSelectedDayId] = useState<string | null>(null);
+  const [picked, setPicked] = useState<ContainerId[]>([]);
+  const [mapAll, setMapAll] = useState(false);
+  const router = useRouter();
   const [highlightId, setHighlightId] = useState<string>();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [tab, setTab] = useState<"board" | "map">("board");
@@ -107,6 +113,18 @@ export function TripView({ tripId }: { tripId: string | null }) {
     [trip, timelines, lang],
   );
   const todos = useMemo(() => (trip ? tripTodos(trip) : []), [trip]);
+  const warnList = useMemo(() => (trip ? dayWarnings(trip, timelines, warnings) : []), [trip, timelines, warnings]);
+  const warnCounts = useMemo(
+    () => trip?.days.map((_, i) => warnList.filter((w) => w.dayIndex === i).length) ?? [],
+    [trip, warnList],
+  );
+  // The days open on the board: the ones picked that still exist, else today (or the first day).
+  const shown = useMemo(() => {
+    if (!trip) return [];
+    const open = picked.filter((id) => id === IDEAS || trip.days.some((d) => d.id === id));
+    if (open.length) return open;
+    return trip.days.length ? [trip.days[defaultDayIndex(trip, new Date())].id] : [IDEAS];
+  }, [trip, picked]);
   const budget = useTripBudget(trip);
   const entry = useMemo(() => (trip ? entryState(trip, lang) : undefined), [trip, lang]);
 
@@ -145,18 +163,39 @@ export function TripView({ tripId }: { tripId: string | null }) {
     if (ics) download(new Blob([ics], { type: "text/calendar;charset=utf-8" }), `${fileBase(trip.name)}.ics`);
   };
 
+  /** Ideas first, then the days in trip order. */
+  const inOrder = (ids: ContainerId[]) =>
+    [...ids].sort((a, b) => trip.days.findIndex((d) => d.id === a) - trip.days.findIndex((d) => d.id === b));
+  const onShow = (id: ContainerId, beside: boolean) => {
+    if (!beside) return setPicked([id]);
+    if (shown.includes(id)) return setPicked(shown.length > 1 ? shown.filter((x) => x !== id) : shown);
+    setPicked(inOrder([shown[shown.length - 1], id]));
+  };
+  const onHide = (id: ContainerId) => setPicked(shown.filter((x) => x !== id));
+  const onReveal = (itemId: string) => {
+    setHighlightId(itemId);
+    setTab("board");
+    const where = trip.ideas.includes(itemId) ? IDEAS : trip.days.find((d) => d.itemIds.includes(itemId))?.id;
+    if (where && !shown.includes(where)) setPicked([where]);
+    // After the day is on the board.
+    setTimeout(
+      () => document.getElementById(`item-${itemId}`)?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" }),
+      60,
+    );
+  };
+  const sortOut = todos.length + warnList.length;
+
   const hasPlaces =
     Object.values(trip.items).some((i) => i.location && i.type !== "transport") || !!trip.outline?.some((s) => s.location);
-  const warningCount = [...warnings.values()].flat().filter((i) => i.level === "warn").length;
   const close = () => setDialog(null);
 
   return (
     <div className="trip">
       <header className="topbar">
-        <Link href="/" className="btn ghost" aria-label={t("common.allTrips")}>
-          ←
+        <Link href="/" className="icon-btn" aria-label={t("common.allTrips")} title={t("common.allTrips")}>
+          <Icon name="back" size={20} />
         </Link>
-        <div>
+        <div className="trip-title">
           <h1>{trip.name}</h1>
           <div className="small muted">
             {trip.destination} ·{" "}
@@ -164,7 +203,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
               tripDates(trip, lang)
             ) : (
               <button className="linklike" title={t("tripSettings.title")} onClick={() => setDialog({ kind: "settings" })}>
-                📅 {tripDates(trip, lang)}
+                {tripDates(trip, lang)}
               </button>
             )}
             {(trip.outline?.length || !trip.startDate) && (
@@ -175,57 +214,21 @@ export function TripView({ tripId }: { tripId: string | null }) {
                 </button>
               </>
             )}
-            {warningCount > 0 && <span style={{ color: "var(--warn)" }}> · {t("trip.warnings", { n: warningCount })}</span>}
-            {todos.length > 0 && (
-              <>
-                {" · "}
-                <button className="linklike todo-link" onClick={() => setDialog({ kind: "todo" })}>
-                  {t("trip.toSortOut", { n: todos.length })}
-                </button>
-              </>
-            )}
-            {" · "}
-            <button
-              className="linklike"
-              style={entry?.kind === "stale" ? { color: "var(--warn)" } : undefined}
-              title={entry?.kind === "stale" ? t("trip.entryStale") : undefined}
-              onClick={() => setDialog({ kind: "entry" })}
-            >
-              🛂 {t(entry?.kind === "none" ? "trip.entryRules" : entry?.kind === "stale" ? "trip.entryRulesStale" : "trip.entry")}
-            </button>
-            {hasPlaces && (
-              <>
-                {" · "}
-                <button className="linklike" title={t("trip.climateTitle")} onClick={() => setDialog({ kind: "climate" })}>
-                  🌤️ {t("trip.climate")}
-                </button>
-              </>
-            )}
-            {trip.days.length > 0 && (
-              <>
-                {" · "}
-                <button className="linklike" onClick={() => setDialog({ kind: "summary" })}>
-                  📊 {t("trip.summary")}
-                </button>
-              </>
-            )}
-            {budget && (
+            {budget && (budget.lines.length > 0 || !!budget.limit) && (
               <>
                 {" · "}
                 <button
-                  className="linklike"
+                  className="linklike quiet"
                   style={budget.limit && budget.total > budget.limit ? { color: "var(--warn)" } : undefined}
+                  title={t("trip.budget")}
                   onClick={() => setDialog({ kind: "budget" })}
                 >
-                  💰{" "}
-                  {budget.lines.length || budget.limit
-                    ? budget.limit
-                      ? t("trip.budgetOf", {
-                          total: formatMoney(budget.total, budget.currency),
-                          limit: formatMoney(budget.limit, budget.currency),
-                        })
-                      : formatMoney(budget.total, budget.currency)
-                    : t("trip.budget")}
+                  {budget.limit
+                    ? t("trip.budgetOf", {
+                        total: formatMoney(budget.total, budget.currency),
+                        limit: formatMoney(budget.limit, budget.currency),
+                      })
+                    : formatMoney(budget.total, budget.currency)}
                 </button>
               </>
             )}
@@ -241,8 +244,16 @@ export function TripView({ tripId }: { tripId: string | null }) {
         </div>
         <div className="actions">
           <SyncBadge />
-          <button className="btn" onClick={() => setDialog({ kind: "import" })}>
-            📥 <span className="label">{t("trip.importBooking")}</span>
+          {sortOut > 0 && (
+            <button className="btn sort-out" onClick={() => setDialog({ kind: "todo" })} title={t("trip.sortOut")}>
+              <Icon name="warn" />
+              <span className="label">{t("trip.sortOut")}</span>
+              <span className="count">{sortOut}</span>
+            </button>
+          )}
+          <button className="btn" onClick={() => setDialog({ kind: "import" })} title={t("trip.importBooking")}>
+            <Icon name="import" />
+            <span className="label">{t("trip.importBooking")}</span>
           </button>
           <ExportMenu
             tripId={trip.id}
@@ -251,56 +262,57 @@ export function TripView({ tripId }: { tripId: string | null }) {
             onCalendar={exportCalendar}
             onShare={() => setDialog({ kind: "share" })}
           />
-          <button className="btn" onClick={() => setDialog({ kind: "settings" })}>
-            ✏️ <span className="label">{t("trip.tripButton")}</span>
-          </button>
-          <Link className="btn" href="/settings" title={t("trip.appSettings")}>
-            ⚙
-          </Link>
+          <Menu
+            label={t("trip.more")}
+            button={<Icon name="more" />}
+            entries={[
+              { label: t("trip.tripSettings"), onSelect: () => setDialog({ kind: "settings" }) },
+              {
+                label: t(entry?.kind === "none" ? "trip.entryRules" : entry?.kind === "stale" ? "trip.entryRulesStale" : "trip.entry"),
+                hint: entry?.kind === "stale" ? t("trip.entryStale") : undefined,
+                onSelect: () => setDialog({ kind: "entry" }),
+              },
+              hasPlaces && { label: t("trip.climate"), hint: t("trip.climateTitle"), onSelect: () => setDialog({ kind: "climate" }) },
+              trip.days.length > 0 && { label: t("trip.summary"), onSelect: () => setDialog({ kind: "summary" }) },
+              !!budget && { label: t("trip.budget"), onSelect: () => setDialog({ kind: "budget" }) },
+              { label: t("trip.settingsShort"), hint: t("trip.appSettings"), onSelect: () => router.push("/settings") },
+            ]}
+          />
         </div>
       </header>
 
-      <div className="workspace" data-tab={tab} style={mapWidth.style}>
+      <div className={`workspace${mapWidth.hidden ? " map-hidden" : ""}`} data-tab={tab} style={mapWidth.style}>
         <Board
           trip={trip}
           timelines={timelines}
           warnings={warnings}
           ai={ai}
           highlightId={highlightId}
-          selectedDayId={selectedDayId}
-          onSelectDay={setSelectedDayId}
+          shown={shown}
+          warnCounts={warnCounts}
+          onShow={onShow}
+          onHide={onHide}
+          onReveal={onReveal}
           onHighlight={setHighlightId}
           onEdit={onEdit}
           onAdd={onAdd}
           onSuggest={onSuggest}
           onOptimize={onOptimize}
         />
-        <Splitter pct={mapWidth.pct} setPct={mapWidth.setPct} save={mapWidth.save} />
+        {mapWidth.hidden && <MapShowButton onShow={() => mapWidth.hide(false)} />}
+        {!mapWidth.hidden && <Splitter pct={mapWidth.pct} setPct={mapWidth.setPct} save={mapWidth.save} hide={mapWidth.hide} />}
         <div className="map-pane">
           <div className="map-filter">
             <select
-              value={selectedDayId ?? ""}
-              onChange={(e) => setSelectedDayId(e.target.value || null)}
+              value={mapAll ? "all" : "shown"}
+              onChange={(e) => setMapAll(e.target.value === "all")}
               aria-label={t("trip.daysOnMap")}
             >
-              <option value="">{t("trip.allDays")}</option>
-              {trip.days.map((d, i) => (
-                <option key={d.id} value={d.id}>
-                  {t("common.day", { day: i + 1 })}
-                </option>
-              ))}
+              <option value="shown">{t("trip.shownDays")}</option>
+              <option value="all">{t("trip.allDays")}</option>
             </select>
           </div>
-          <TripMap
-            trip={trip}
-            selectedDayId={selectedDayId}
-            highlightId={highlightId}
-            onMarkerClick={(id) => {
-              setHighlightId(id);
-              setTab("board");
-              document.getElementById(`item-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
-            }}
-          />
+          <TripMap trip={trip} days={mapAll ? null : shown} highlightId={highlightId} onMarkerClick={onReveal} />
         </div>
       </div>
 
@@ -328,6 +340,11 @@ export function TripView({ tripId }: { tripId: string | null }) {
         <TodoDialog
           trip={trip}
           todos={todos}
+          warnings={warnList}
+          onReveal={(itemId) => {
+            close();
+            onReveal(itemId);
+          }}
           onEdit={(itemId) => setDialog({ kind: "editor", target: { kind: "edit", itemId } })}
           onAddStay={(dayId) => setDialog({ kind: "editor", target: { kind: "new", container: dayId, type: "stay" } })}
           onEntry={() => setDialog({ kind: "entry" })}

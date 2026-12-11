@@ -1,6 +1,6 @@
 import { decodePolyline, FOCUS_MAX_KM, haversineM } from "./geo";
 import { findBase, freshRoute } from "./timeline";
-import { leavesFrom, type Item, type LatLng, type Trip } from "./types";
+import { IDEAS, leavesFrom, type Item, type LatLng, type Trip } from "./types";
 
 /** What the trip maps draw – shared by the desktop board and the phone app. */
 
@@ -113,14 +113,20 @@ function tourLayers(item: Item, pickUp: LatLng, label: string, color: string): {
   };
 }
 
-export function buildLayers(trip: Trip, selectedDayId: string | null, onlyItemIds?: Set<string>) {
+/**
+ * The pins and lines of a map: of every day and the Ideas (`days` null), or of the days named, a day id
+ * or a list of day ids – a list may name IDEAS for the unscheduled cards too.
+ */
+export function buildLayers(trip: Trip, days: string | readonly string[] | null, onlyItemIds?: Set<string>) {
+  const only = days === null ? null : new Set(typeof days === "string" ? [days] : days);
+  const selectedDayId = only?.size === 1 ? [...only][0] : null;
   const visible = (id: string) => !onlyItemIds || onlyItemIds.has(id);
   const markers: Marker[] = [];
   const lines: Line[] = [];
   const shown = new Set<string>();
 
   trip.days.forEach((day, d) => {
-    if (selectedDayId && selectedDayId !== day.id) return;
+    if (only && !only.has(day.id)) return;
     const color = dayColor(d);
     let prev: Item | undefined = findBase(trip, d);
     let n = 0;
@@ -166,14 +172,15 @@ export function buildLayers(trip: Trip, selectedDayId: string | null, onlyItemId
     }
   });
 
-  if (!selectedDayId) {
+  if (!only || only.has(IDEAS)) {
     for (const id of trip.ideas) {
       const item = trip.items[id];
       if (item?.location && !shown.has(id)) {
         markers.push(cardMarker(item, item.location, "💡", "#64748b"));
       }
     }
-  } else {
+  }
+  if (selectedDayId && selectedDayId !== IDEAS) {
     // Show the morning's stay as context for a single day – unless a card already sits there (a tour
     // picking you up at the hotel), whose numbered pin it would hide.
     const index = trip.days.findIndex((d) => d.id === selectedDayId);

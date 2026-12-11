@@ -1,17 +1,24 @@
 "use client";
 
+import type { DayWarning } from "@/lib/dayRail";
 import { flag } from "@/lib/entry";
 import { tripDayTitle } from "@/lib/itinerary";
 import { dayDate, formatDayLabel } from "@/lib/time";
 import type { Todo } from "@/lib/todo";
 import { BOOKING_STATUS_ICON, itemIcon, type Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
+import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 
-/** Visas and forms to apply for, bookings still to make or confirm, and nights without a bed – each one click from being sorted out. */
+/**
+ * Warnings on the days' cards, visas and forms to apply for, bookings still to make or confirm, and
+ * nights without a bed – each one click from being sorted out.
+ */
 export function TodoDialog({
   trip,
   todos,
+  warnings,
+  onReveal,
   onEdit,
   onAddStay,
   onEntry,
@@ -19,6 +26,9 @@ export function TodoDialog({
 }: {
   trip: Trip;
   todos: Todo[];
+  warnings: DayWarning[];
+  /** Show a card on the board. */
+  onReveal: (itemId: string) => void;
   onEdit: (itemId: string) => void;
   onAddStay: (dayId: string) => void;
   onEntry: () => void;
@@ -29,9 +39,32 @@ export function TodoDialog({
   const day = (i: number) => tripDayTitle(trip, i, lang);
   return (
     <Modal title={t("todoDialog.title")} onClose={onClose}>
-      {todos.length === 0 ? (
-        <p className="muted">{t("todoDialog.empty")}</p>
-      ) : (
+      {todos.length === 0 && warnings.length === 0 && <p className="muted">{t("todoDialog.empty")}</p>}
+      {warnings.length > 0 && (
+        <>
+          <h3 className="todo-group warn">{t("todoDialog.warnings")}</h3>
+          <ul className="todo-list">
+            {warnings.map((w, n) => (
+              <li key={`${w.item.id}-${n}`}>
+                <span className="todo-icon warn">
+                  <Icon name="warn" />
+                </span>
+                <span className="grow">
+                  <strong>{w.item.title}</strong>
+                  <span className="muted"> · {day(w.dayIndex)}</span>
+                  <br />
+                  <span className="small">{w.message}</span>
+                </span>
+                <button className="btn small" onClick={() => onReveal(w.item.id)}>
+                  {t("todoDialog.show")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {todos.length > 0 && warnings.length > 0 && <h3 className="todo-group">{t("todoDialog.bookings")}</h3>}
+      {todos.length > 0 && (
         <ul className="todo-list">
           {todos.map((todo) =>
             todo.kind === "entry" ? (

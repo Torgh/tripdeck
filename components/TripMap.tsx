@@ -22,14 +22,15 @@ const OsmMap = dynamic(() => import("./OsmMap").then((m) => m.OsmMap), { ssr: fa
 
 export function TripMap({
   trip,
-  selectedDayId,
+  days,
   highlightId,
   onMarkerClick,
   onlyItemIds,
   staticView = false,
 }: {
   trip: Trip;
-  selectedDayId: string | null;
+  /** null for every day and the Ideas; else a day id or a list of them (IDEAS for the Ideas). */
+  days: string | readonly string[] | null;
   highlightId?: string;
   onMarkerClick?: (itemId: string) => void;
   /** Show (and frame) only these cards and the legs between them. */
@@ -39,8 +40,8 @@ export function TripMap({
 }) {
   const config = useConfig();
   const theme = useTheme();
-  const layers = useMemo(() => buildLayers(trip, selectedDayId, onlyItemIds), [trip, selectedDayId, onlyItemIds]);
-  const fitKey = `${selectedDayId}|${layers.markers.length}`;
+  const layers = useMemo(() => buildLayers(trip, days, onlyItemIds), [trip, days, onlyItemIds]);
+  const fitKey = `${typeof days === "string" ? days : days?.join(",")}|${layers.markers.length}`;
   const highlight = highlightId ? trip.items[highlightId]?.location : undefined;
 
   if (!config) return loading();

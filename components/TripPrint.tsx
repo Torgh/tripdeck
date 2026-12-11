@@ -94,7 +94,7 @@ export function TripPrint({ tripId }: { tripId: string | null }) {
             <h2>{t("print.map")}</h2>
             {/* Tall trips get a tall map; the height stays within one page. */}
             <div className="print-map" style={{ height: Math.round(Math.min(640, Math.max(320, 680 * focus.aspect))) }}>
-              <TripMap trip={trip} selectedDayId={null} onlyItemIds={focus.ids} staticView />
+              <TripMap trip={trip} days={null} onlyItemIds={focus.ids} staticView />
             </div>
           </section>
         )}

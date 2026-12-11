@@ -404,11 +404,95 @@ body:has(.home)::before {
 .topbar h1 {
   font-size: 16px;
 }
+.trip-title {
+  min-width: 0;
+}
 .topbar .actions {
   margin-left: auto;
   display: flex;
+  align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+}
+.topbar .actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.icon {
+  flex: none;
+  vertical-align: -0.15em;
+}
+/* A square button with a line icon only: card tools, the day's add and menu buttons. */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.icon-btn:hover,
+.icon-btn:focus-visible {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.icon-btn.accent {
+  background: var(--surface-2);
+  color: var(--accent);
+}
+.icon-btn.accent:hover {
+  background: var(--accent-soft);
+}
+.btn.sort-out {
+  border-color: var(--sun-line);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-weight: 600;
+}
+.btn.sort-out .count {
+  min-width: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--warn);
+  color: var(--surface);
+  font-size: 12px;
+}
+.sync-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  padding: 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.sync-status .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sync-status.ok .icon {
+  color: #15803d;
+}
+.sync-status.error {
+  color: var(--warn);
+}
+.sync-status:hover {
+  color: var(--text);
+}
+.linklike.quiet {
+  color: inherit;
+}
+.menu-list > button.danger {
+  color: var(--warn);
 }
 .workspace {
   display: grid;
@@ -427,51 +511,315 @@ body:has(.home)::before {
   background: var(--accent);
   outline: none;
 }
+/* Let go here and the map hides. */
+.splitter.hiding {
+  background: var(--warn);
+}
 .workspace.map-hidden {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 40px;
+}
+.workspace.map-hidden .map-pane {
+  display: none;
+}
+.map-show {
+  border: none;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.map-show span {
+  writing-mode: vertical-rl;
+}
+.map-show:hover {
+  background: var(--surface-2);
 }
 .mobile-tabs {
   display: none;
 }
 
+/*
+ * The board: the list of days, and the one or two days open next to it. The list says more or less
+ * depending on the room the map leaves: only the date, the day and a short line, or the whole line.
+ */
 .board {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  /* Rows take their full height and the board scrolls; plain auto rows get squeezed to fit the board's height. */
-  grid-auto-rows: max-content;
-  gap: 12px;
-  padding: 12px;
-  overflow-x: hidden;
-  overflow-y: auto;
-  align-items: start;
-  align-content: start;
+  container: board / inline-size;
+  display: flex;
   min-height: 0;
+  min-width: 0;
 }
-.board > .btn {
-  justify-self: start;
+.rail {
+  flex: none;
+  width: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 6px;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+.rail-head {
+  display: none;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 6px 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.rail-head > span:first-child {
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.rail-hint,
+.rail-tip {
+  display: none;
+}
+.rail-tip {
+  margin: auto 6px 0;
+  padding-top: 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.rail-day,
+.rail-add {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.rail-day:hover,
+.rail-add:hover {
+  background: var(--surface-2);
+}
+.rail-day.open {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.rail-day.today .rail-text strong::after {
+  content: " ●";
+  color: var(--sun-text);
+}
+.rail-day.drop {
+  border: 1.5px dashed var(--accent);
+  background: var(--accent-soft);
+}
+.rail-day.dragging {
+  opacity: 0.4;
+}
+.rail-day.overlay {
+  width: 220px;
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+  align-items: center;
+}
+.rail-day .dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  border-radius: 50%;
+}
+.rail-ideas,
+.rail-add {
+  color: var(--muted);
+  align-items: center;
+}
+.rail-add {
+  justify-content: center;
+}
+.rail-sep {
+  height: 1px;
+  margin: 6px;
+  background: var(--border);
+}
+.rail-text {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.rail-text strong {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-text small {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-warn {
+  flex: none;
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+/* Only the date: a chip with the weekday and the day of the month. */
+.rail-chip {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+}
+.rail-chip small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.rail-chip strong {
+  font-size: 16px;
+}
+.rail .rail-day:not(.rail-ideas) .dot {
+  position: absolute;
+  top: 7px;
+  left: 6px;
+  width: 7px;
+  height: 7px;
+  margin: 0;
+}
+.rail .rail-warn {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-width: 16px;
+  padding: 0 4px;
+  background: var(--warn);
+  color: var(--surface);
+  font-size: 10px;
+}
+.rail .rail-ideas {
+  flex-direction: column;
+  gap: 0;
+}
+.rail .rail-day {
+  padding: 12px 2px 6px;
+}
+@container board (min-width: 640px) {
+  .rail {
+    width: 200px;
+    padding: 12px 8px;
+  }
+  .rail-head,
+  .rail-text {
+    display: flex;
+  }
+  .rail-chip {
+    display: none;
+  }
+  .rail .rail-day:not(.rail-ideas) .dot {
+    position: static;
+    width: 10px;
+    height: 10px;
+    margin-top: 5px;
+  }
+  .rail .rail-warn {
+    position: static;
+    min-width: 18px;
+    padding: 1px 6px;
+    background: var(--warn-soft);
+    color: var(--warn);
+    font-size: 12px;
+  }
+  .rail .rail-ideas {
+    flex-direction: row;
+    gap: 9px;
+  }
+  .rail .rail-day {
+    padding: 8px;
+  }
+  .rail-add {
+    justify-content: flex-start;
+  }
+}
+@container board (min-width: 900px) {
+  .rail {
+    width: 256px;
+  }
+  .rail-hint,
+  .rail-tip {
+    display: block;
+  }
+  /* Room for the whole line about the day, on two lines at most. */
+  .rail-text small {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+}
+
+/* The open days: side by side when there is room, else one under the other. */
+.board-days {
+  container: days / inline-size;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  gap: 14px;
+  padding: 14px;
+  overflow-y: auto;
+  align-content: start;
+  align-items: start;
+}
+@container board (min-width: 860px) {
+  .board-days[data-count="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .column {
   min-width: 0;
-  max-height: min(75vh, 720px);
   display: flex;
   flex-direction: column;
-  background: var(--surface-2);
+  background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 12px;
   min-height: 120px;
 }
-.column.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.column.dragging {
-  opacity: 0.4;
-}
 .column-head {
-  padding: 8px 10px;
+  padding: 10px 8px 10px 12px;
   border-bottom: 1px solid var(--border);
-  display: grid;
+  display: flex;
+  align-items: flex-start;
   gap: 6px;
+}
+.column-head > .day-dot {
+  margin-top: 7px;
+}
+.column-head > .icon-btn,
+.column-head > .menu,
+.column-head > .btn,
+.column-head > .today-badge {
+  align-self: center;
 }
 /* Today's column, in the logo's sunset. */
 .column.today {
@@ -479,11 +827,10 @@ body:has(.home)::before {
 }
 .column.today .column-head {
   background: var(--sun-soft);
-  border-radius: var(--radius) var(--radius) 0 0;
+  border-radius: 12px 12px 0 0;
 }
 .today-badge {
   flex: none;
-  margin-left: auto;
   padding: 1px 8px;
   border-radius: 999px;
   background: var(--sun-line);
@@ -491,14 +838,39 @@ body:has(.home)::before {
   font-size: 11px;
   font-weight: 700;
 }
-.column-head .title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 .column-head h2 {
-  font-size: 14px;
-  cursor: pointer;
+  font-size: 16px;
+}
+.day-title {
+  min-width: 0;
+}
+.day-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+/* The day's start time reads as text; a click edits it. */
+.day-sub label {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.quiet-time {
+  width: 5.2em;
+  padding: 0 2px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.quiet-time::-webkit-calendar-picker-indicator {
+  display: none;
+}
+.quiet-time:hover,
+.quiet-time:focus {
+  border-color: var(--border);
+  background: var(--surface);
 }
 .day-dot {
   width: 10px;
@@ -506,28 +878,13 @@ body:has(.home)::before {
   border-radius: 50%;
   flex: none;
 }
-.handle {
-  cursor: grab;
-  touch-action: none;
-  color: var(--muted);
-  padding: 2px 4px;
-  border: none;
-  background: none;
-}
 .column-body {
-  padding: 8px;
-  overflow-y: auto;
+  padding: 8px 10px 10px;
   display: grid;
   gap: 0;
   align-content: start;
   flex: 1;
   min-height: 60px;
-}
-.column-foot {
-  padding: 6px 10px;
-  border-top: 1px solid var(--border);
-  font-size: 12px;
-  color: var(--muted);
 }
 /* Where the night after the day is spent; a stay keeps its colour on every night. */
 .night-strip {
@@ -535,7 +892,7 @@ body:has(.home)::before {
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 7px 10px;
+  padding: 6px 12px;
   border: none;
   border-top: 1px solid var(--border);
   border-radius: 0 0 var(--radius) var(--radius);
@@ -545,26 +902,31 @@ body:has(.home)::before {
   font-size: 12px;
   text-align: left;
 }
-.night-strip .grow {
+.night-strip .grow,
+.rental-strip .grow {
   min-width: 0;
-}
-.night-strip.stay {
-  cursor: pointer;
-  box-shadow: inset 4px 0 0 var(--stay-color);
-  background: color-mix(in srgb, var(--stay-color) 12%, var(--surface-2));
-}
-.night-strip.stay:hover {
-  background: color-mix(in srgb, var(--stay-color) 22%, var(--surface-2));
-}
-.night-strip.stay strong,
-.night-strip.stay small {
-  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.night-strip small,
+.rental-strip small {
+  font-size: 12px;
+}
+.night-strip.stay {
+  cursor: pointer;
+  box-shadow: inset 3px 0 0 var(--stay-color);
+  background: var(--surface-2);
+}
+.night-strip.stay:hover {
+  background: color-mix(in srgb, var(--stay-color) 12%, var(--surface-2));
+}
 .night-strip.stay small {
   color: var(--muted);
+}
+.night-strip.stay strong,
+.rental-strip strong {
+  font-weight: 500;
 }
 .night-strip.muted {
   color: var(--muted);
@@ -578,11 +940,13 @@ body:has(.home)::before {
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 6px 10px;
+  margin: 8px 10px 0;
+  width: auto;
+  padding: 4px 10px;
   border: none;
-  border-bottom: 1px solid var(--border);
-  box-shadow: inset 4px 0 0 var(--rental-color);
-  background: color-mix(in srgb, var(--rental-color) 10%, var(--surface-2));
+  border-radius: 6px;
+  box-shadow: inset 3px 0 0 var(--rental-color);
+  background: var(--surface-2);
   color: var(--text);
   font: inherit;
   font-size: 12px;
@@ -590,17 +954,7 @@ body:has(.home)::before {
   cursor: pointer;
 }
 .rental-strip:hover {
-  background: color-mix(in srgb, var(--rental-color) 20%, var(--surface-2));
-}
-.rental-strip .grow {
-  min-width: 0;
-}
-.rental-strip strong,
-.rental-strip small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  background: color-mix(in srgb, var(--rental-color) 12%, var(--surface-2));
 }
 .rental-strip small {
   color: var(--muted);
@@ -640,11 +994,10 @@ body:has(.home)::before {
 .item {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 8px 9px;
-  box-shadow: var(--shadow);
+  border-radius: 10px;
+  padding: 8px 10px 9px;
   display: grid;
-  gap: 4px;
+  gap: 3px;
   cursor: grab;
   touch-action: manipulation;
   user-select: none;
@@ -664,16 +1017,30 @@ body:has(.home)::before {
 .item.ai-suggested {
   border-left: 3px solid var(--ai);
 }
+.item:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
 .item .head {
   display: flex;
   gap: 6px;
-  align-items: flex-start;
+  align-items: center;
+  min-height: 20px;
+}
+/* What the card is, as a small grey caption: colour is kept for the days and the warnings. */
+.item .kind {
+  flex: 1;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 .item .title {
   font-weight: 600;
-  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.item.overlay .head .title {
+  flex: 1;
 }
 .item .meta {
   display: flex;
@@ -682,13 +1049,22 @@ body:has(.home)::before {
   font-size: 12px;
   color: var(--muted);
 }
+/* The card's tools come up on hover or focus; a touch screen shows them all the time. */
 .item .tools {
   display: flex;
-  gap: 2px;
-  opacity: 0.6;
+  gap: 0;
+  margin: -6px -6px -6px 0;
+  opacity: 0;
+  transition: opacity 0.12s;
 }
-.item:hover .tools {
+.item:hover .tools,
+.item:focus-within .tools {
   opacity: 1;
+}
+@media (hover: none) {
+  .item .tools {
+    opacity: 0.7;
+  }
 }
 .badge {
   display: inline-flex;
@@ -737,6 +1113,19 @@ a.badge:hover {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+.todo-group {
+  margin: 10px 0 2px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.todo-group.warn {
+  color: var(--warn);
+}
+.todo-icon.warn {
+  color: var(--warn);
 }
 .todo-list li {
   display: flex;
@@ -855,18 +1244,21 @@ a.badge:hover {
 .entry-done input {
   width: auto;
 }
+/* A warning is one line with an icon, not a coloured block. */
 .issue {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
   font-size: 12px;
-  border-radius: 6px;
-  padding: 3px 6px;
+}
+.issue .icon {
+  margin-top: 2px;
 }
 .issue.warn {
-  background: var(--warn-soft);
   color: var(--warn);
 }
 .issue.info {
-  background: var(--info-soft);
-  color: var(--info);
+  color: var(--muted);
 }
 
 .leg {
@@ -875,17 +1267,29 @@ a.badge:hover {
   gap: 6px;
   font-size: 12px;
   color: var(--muted);
-  padding: 4px 4px 4px 14px;
-  /* Dots between the cards, like the route on the logo. */
-  border-left: 3px dotted var(--accent);
-  margin-left: 13px;
-  min-height: 30px;
+  padding: 3px 4px 3px 12px;
+  /* A thin line between the cards. */
+  border-left: 1px solid var(--border);
+  margin-left: 16px;
+  min-height: 26px;
 }
+/* How you get there reads as text; a click changes it. */
 .leg select {
   width: auto;
-  padding: 1px 4px;
+  padding: 0 2px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
   font-size: 12px;
-  border-radius: 6px;
+  appearance: none;
+  cursor: pointer;
+}
+.leg select:hover,
+.leg select:focus {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
 }
 .leg input {
   width: 56px;
@@ -1148,8 +1552,17 @@ legend {
   .splitter {
     display: none;
   }
-  .board {
-    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  .map-show {
+    display: none;
+  }
+  .workspace.map-hidden {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace.map-hidden[data-tab="map"] .map-pane {
+    display: block;
+  }
+  .sync-status .label {
+    display: none;
   }
   .grid2,
   .grid3 {
