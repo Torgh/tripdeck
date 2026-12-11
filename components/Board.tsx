@@ -31,9 +31,9 @@ import { daySummary } from "@/lib/dayRail";
 import { routeKey } from "@/lib/geo";
 import { LOCALE } from "@/lib/i18n";
 import { ideasForFreeDays, type FreeDay } from "@/lib/ideaFit";
-import { todayIndex } from "@/lib/itinerary";
+import { navigationUrl, todayIndex } from "@/lib/itinerary";
 import { dayColor } from "@/lib/mapLayers";
-import { rentalsOf, type RentalDay } from "@/lib/rentals";
+import { defaultModeTo, rentalsOf, type RentalDay } from "@/lib/rentals";
 import { nightsOf, stayColorIndex, type Night } from "@/lib/stays";
 import { containersOf, useStore } from "@/lib/store";
 import { formatDayLabel, formatDistance, formatDuration, formatHm } from "@/lib/time";
@@ -657,6 +657,7 @@ function ColumnBody({ itemIds, empty, children }: { itemIds: string[]; empty: st
 
 function SortableItem(
   props: BoardHandlers & {
+    trip: Trip;
     item: Item;
     entry?: TimelineEntry;
     warnings: Map<string, Issue[]>;
@@ -664,11 +665,14 @@ function SortableItem(
     ai: boolean;
   },
 ) {
-  const { item, entry, warnings } = props;
+  const { item, entry, warnings, trip } = props;
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: item.id,
     data: { type: "item" },
   });
+  // Head for the card the way the plan travels there (as the phone's Navigate does).
+  const mode = entry?.fromId ? getLeg(trip, entry.fromId, item.id).mode : defaultModeTo(trip, item.id);
+  const nav = navigationUrl(item, mode);
   return (
     <div
       ref={setNodeRef}
@@ -681,6 +685,7 @@ function SortableItem(
         entry={entry}
         issues={[...(entry?.issues ?? []), ...(warnings.get(item.id) ?? [])]}
         highlighted={props.highlightId === item.id}
+        nav={nav}
         ghost={isDragging}
         ai={props.ai}
         onHighlight={props.onHighlight}
@@ -696,6 +701,8 @@ interface CardProps extends Pick<BoardHandlers, "onHighlight" | "onEdit" | "onSu
   entry?: TimelineEntry;
   issues: Issue[];
   highlighted: boolean;
+  /** Google Maps directions to the card. */
+  nav?: string;
   ghost: boolean;
   ai: boolean;
 }
@@ -711,6 +718,7 @@ function sameCard(a: CardProps, b: CardProps) {
   return (
     a.item === b.item &&
     a.highlighted === b.highlighted &&
+    a.nav === b.nav &&
     a.ghost === b.ghost &&
     a.ai === b.ai &&
     a.onHighlight === b.onHighlight &&
@@ -728,6 +736,7 @@ const ItemCard = memo(function ItemCard({
   entry,
   issues,
   highlighted,
+  nav,
   ghost,
   ai,
   onHighlight,
@@ -771,6 +780,20 @@ const ItemCard = memo(function ItemCard({
             </button>
           )}
         </span>
+        {nav && (
+          <a
+            className="icon-btn nav"
+            href={nav}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={t("phoneDay.navigate", { title: item.title })}
+            title={t("phoneDay.navigate", { title: item.title })}
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <Icon name="navigate" size={15} />
+          </a>
+        )}
       </div>
       <div className="title">{item.title}</div>
       <div className="meta">

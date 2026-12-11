@@ -1047,6 +1047,16 @@ body:has(.home)::before {
   font-size: 12px;
   color: var(--muted);
 }
+/* Navigate stays in view: it is what you reach for on the way. */
+.item .icon-btn.nav {
+  margin: -6px -6px -6px 0;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.item .icon-btn.nav:hover {
+  background: var(--accent);
+  color: var(--accent-text);
+}
 /* The card's tools come up on hover or focus; a touch screen shows them all the time. */
 .item .tools {
   display: flex;
