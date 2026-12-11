@@ -67,6 +67,7 @@ describe.skipIf(!bun)("MCP server", () => {
         "audit_trip",
         "climate",
         "create_trip",
+        "get_item",
         "get_trip",
         "list_trips",
         "move_day",
@@ -542,6 +543,50 @@ describe.skipIf(!bun)("MCP server", () => {
     // "" clears a detail.
     await ok("update_item", { trip_id: tripId, item_id: ferry, transport: { kind: "ferry", number: "" } });
     expect(await ok("get_trip", { trip_id: tripId })).toMatch(/ferry Playa del Carmen → Cozumel/);
+  });
+
+  it("shows long notes whole on request and changes only part of them", async () => {
+    const tripId = idIn(await ok("create_trip", { name: "Notes", destination: "Mexico", start_date: "2027-02-15", days: 1 }), /trip_id ([\w-]+)/);
+    const head = "Meet at Amigo Tours downtown, Isabel La Católica 61-A, at 05:15. ";
+    const tail = "PIN in GYG app. Free cancellation until 05:30 14 Feb.";
+    const notes = head + "x".repeat(200) + " " + tail;
+    const tour = idIn(await ok("add_item", { trip_id: tripId, day: 1, type: "activity", title: "Tolantongo", notes }), /\[([\w-]+)\]/);
+
+    // get_trip cuts long notes and says so; get_item shows them whole.
+    const plan = await ok("get_trip", { trip_id: tripId });
+    expect(plan).toContain(`more characters – get_item shows them all`);
+    expect(plan).not.toContain(tail);
+    const card = await ok("get_item", { trip_id: tripId, item_id: tour });
+    expect(card).toContain(`Notes:\n${notes}`);
+    expect(card).toContain("day 1");
+
+    // A partial edit keeps what the agent never saw.
+    await ok("update_item", {
+      trip_id: tripId,
+      item_id: tour,
+      notes_edit: [{ old: "Amigo Tours downtown, Isabel La Católica 61-A", new: "La Casa de los Abuelos, Hamburgo 87" }],
+      notes_append: "Old meeting point no longer valid.",
+    });
+    const saved = () => JSON.parse(fs.readFileSync(path.join(home, "trips", `${tripId}.json`), "utf8")).items[tour].notes;
+    expect(saved()).toBe(notes.replace("Amigo Tours downtown, Isabel La Católica 61-A", "La Casa de los Abuelos, Hamburgo 87") + "\nOld meeting point no longer valid.");
+
+    // Edits that do not match exactly once, or that clash with notes, change nothing.
+    const before = saved();
+    for (const args of [
+      { notes_edit: [{ old: "Isabel La Católica", new: "?" }] },
+      { notes_edit: [{ old: "x", new: "y" }] },
+      { notes: "all new", notes_append: "more" },
+      { notes_edit: [{ old: "PIN", new: "y".repeat(2000) }] },
+    ]) {
+      expect((await call("update_item", { trip_id: tripId, item_id: tour, ...args })).isError).toBe(true);
+    }
+    expect(saved()).toBe(before);
+
+    // Appending to a card without notes starts them.
+    const bare = idIn(await ok("add_item", { trip_id: tripId, day: 0, type: "place", title: "Bare" }), /\[([\w-]+)\]/);
+    await ok("update_item", { trip_id: tripId, item_id: bare, notes_append: "First line." });
+    expect(await ok("get_item", { trip_id: tripId, item_id: bare })).toContain("Ideas");
+    expect(await ok("get_item", { trip_id: tripId, item_id: bare })).toContain("Notes:\nFirst line.");
   });
 
   it("reports invalid requests as tool errors instead of crashing", async () => {
