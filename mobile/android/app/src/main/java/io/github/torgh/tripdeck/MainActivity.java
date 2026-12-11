@@ -2,6 +2,7 @@ package io.github.torgh.tripdeck;
 
 import android.content.res.Configuration;
 import android.os.Bundle;
+import androidx.activity.EdgeToEdge;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
@@ -10,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         matchSystemBars(getResources().getConfiguration());
     }
 

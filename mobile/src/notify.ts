@@ -82,7 +82,12 @@ export async function syncReminders(trips: Trip[], lang: Lang, enabled: boolean)
         title: r.title,
         body: r.body,
         largeBody: r.body,
-        schedule: { at: r.at },
+        // Inexact on purpose: an exact alarm makes schedule() open the "Alarms & reminders" settings
+        // whenever that permission is off, and each resume schedules again – the app could not be left.
+        // A reminder for the evening before does not need the exact minute; allowWhileIdle still
+        // delivers it while the phone sleeps.
+        schedule: { at: r.at, allowWhileIdle: true },
+        isExactNotification: false,
         extra: { tripId: trip.id, dayIndex: r.dayIndex },
       })),
     });

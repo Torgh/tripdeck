@@ -133,7 +133,7 @@ Environment variables still work and take precedence over Settings: `GOOGLE_CLIE
 
 The phone app only reads trips; you still plan on the PC.
 
-To build it you need Node.js, JDK 21 and Android Studio (SDK and emulator). Start an emulator or connect a phone with USB debugging, then:
+It runs on Android 8.0 or newer. To build it you need Node.js 24 or newer, JDK 21 and Android Studio 2026.1.4 or newer (Android SDK 37 and an emulator); it is built with Capacitor 9 (Gradle 9.8, Android Gradle Plugin 9.4). Start an emulator or connect a phone with USB debugging, then:
 
 ```bash
 bun run android    # build the web part, copy it into mobile/android, ask which device, install and start
