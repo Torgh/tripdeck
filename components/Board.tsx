@@ -78,10 +78,18 @@ export interface BoardHandlers {
   onAdd: (container: ContainerId, type?: Item["type"]) => void;
   onSuggest: (container: ContainerId, anchorItemId?: string) => void;
   onOptimize: (dayId: string) => void;
-  /** Open a day (or Ideas) on the board: alone, or `beside` the one open. */
-  onShow: (container: ContainerId, beside: boolean) => void;
+  /**
+   * Open a day (or Ideas) on the board: `only` it, `toggle` it beside the open ones (Ctrl-click), or the
+   * `range` of days from the last one opened to it (Shift-click).
+   */
+  onShow: (container: ContainerId, how: ShowHow) => void;
   onHide: (container: ContainerId) => void;
 }
+
+export type ShowHow = "only" | "toggle" | "range";
+
+/** How a click on a day in the list opens it. */
+const showHow = (e: React.MouseEvent): ShowHow => (e.shiftKey ? "range" : e.ctrlKey || e.metaKey ? "toggle" : "only");
 
 interface BoardProps extends BoardHandlers {
   trip: Trip;
@@ -90,7 +98,7 @@ interface BoardProps extends BoardHandlers {
   timelines: DayTimeline[];
   warnings: Map<string, Issue[]>;
   highlightId?: string;
-  /** The days (or Ideas) open on the board, one or two. */
+  /** The days (or Ideas) open on the board. */
   shown: ContainerId[];
   /** Warnings on each day's cards, by day index. */
   warnCounts: number[];
@@ -104,7 +112,7 @@ function findIn(containers: Containers, id: string): ContainerId | undefined {
 }
 
 /**
- * The trip's plan: the list of days on the left, and the one or two days open next to it. Cards are
+ * The trip's plan: the list of days on the left, and the days open next to it. Cards are
  * dragged within and between the open days, or onto a day in the list; days are dragged in the list.
  */
 export function Board(props: BoardProps) {
@@ -352,7 +360,7 @@ function RailDay({
       className={`rail-day${open ? " open" : ""}${isToday ? " today" : ""}${cardOver ? " drop" : ""}${isDragging ? " dragging" : ""}`}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       title={`${title}${day.label ? ` · ${day.label}` : ""}\n${summary}\n${t("board.railDayHint")}`}
-      onClick={(e) => onShow(day.id, e.ctrlKey || e.metaKey)}
+      onClick={(e) => onShow(day.id, showHow(e))}
     >
       <span className="dot" style={{ background: dayColor(dayIndex) }} />
       <span className="rail-chip" aria-hidden>
@@ -382,7 +390,7 @@ function RailIdeas({ shown, onShow, ideasCount }: BoardProps & { ideasCount: num
       aria-pressed={open}
       className={`rail-day rail-ideas${open ? " open" : ""}${isOver ? " drop" : ""}`}
       title={`${t("common.ideas")} · ${ideasCount}`}
-      onClick={(e) => onShow(IDEAS, e.ctrlKey || e.metaKey)}
+      onClick={(e) => onShow(IDEAS, showHow(e) === "range" ? "toggle" : showHow(e))}
     >
       <Icon name="bulb" />
       <span className="rail-chip" aria-hidden>

@@ -174,9 +174,9 @@ export const es: Messages = {
   },
   board: {
     railTitle: "Días",
-    railHint: "Ctrl-clic: dos lado a lado",
+    railHint: "Ctrl-clic: añadir · Mayús-clic: un rango",
     railDrop: "Arrastra una tarjeta a un día de esta lista para moverla allí.",
-    railDayHint: "Clic para ver este día · Ctrl-clic: junto al abierto · arrastra para moverlo",
+    railDayHint: "Clic para ver este día · Ctrl-clic: añadirlo a los abiertos · Mayús-clic: todos los días hasta este · arrastra para moverlo",
     railEmpty: "Aún sin tarjetas",
     railCards: plural({ one: "{n} tarjeta", other: "{n} tarjetas" }),
     railWarnings: plural({ one: "{n} aviso", other: "{n} avisos" }),

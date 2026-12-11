@@ -173,9 +173,9 @@ export const en = {
   },
   board: {
     railTitle: "Days",
-    railHint: "Ctrl-click: two side by side",
+    railHint: "Ctrl-click: add · Shift-click: a range",
     railDrop: "Drag a card onto a day in this list to move it there.",
-    railDayHint: "Click to show this day · Ctrl-click to show it next to the open one · drag to move it",
+    railDayHint: "Click to show this day · Ctrl-click to add it to the open ones · Shift-click for every day up to it · drag to move it",
     railEmpty: "No cards yet",
     railCards: plural({ one: "{n} card", other: "{n} cards" }),
     railWarnings: plural({ one: "{n} warning", other: "{n} warnings" }),

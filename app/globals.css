@@ -777,7 +777,7 @@ body:has(.home)::before {
   }
 }
 
-/* The open days: side by side when there is room, else one under the other. */
+/* The open days: as many side by side as fit, the rest on the next rows. */
 .board-days {
   container: days / inline-size;
   flex: 1;
@@ -791,10 +791,8 @@ body:has(.home)::before {
   align-content: start;
   align-items: start;
 }
-@container board (min-width: 860px) {
-  .board-days[data-count="2"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.board-days:not([data-count="1"]) {
+  grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr));
 }
 .column {
   min-width: 0;

@@ -20,7 +20,7 @@ import { outlineLine } from "@/lib/outline";
 import { tripTodos } from "@/lib/todo";
 import { IDEAS, type ContainerId, type Item } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
-import { Board } from "./Board";
+import { Board, type ShowHow } from "./Board";
 import { ExportMenu } from "./ExportMenu";
 import { Icon } from "./Icon";
 import type { EditorTarget } from "./ItemEditor";
@@ -166,10 +166,20 @@ export function TripView({ tripId }: { tripId: string | null }) {
   /** Ideas first, then the days in trip order. */
   const inOrder = (ids: ContainerId[]) =>
     [...ids].sort((a, b) => trip.days.findIndex((d) => d.id === a) - trip.days.findIndex((d) => d.id === b));
-  const onShow = (id: ContainerId, beside: boolean) => {
-    if (!beside) return setPicked([id]);
+  /** The day opened last: where a Shift-click range starts. */
+  const anchor = picked[picked.length - 1] ?? shown[0];
+  const onShow = (id: ContainerId, how: ShowHow) => {
+    if (how === "only") return setPicked([id]);
+    if (how === "range" && id !== IDEAS) {
+      const a = trip.days.findIndex((d) => d.id === anchor);
+      const b = trip.days.findIndex((d) => d.id === id);
+      if (a < 0 || b < 0) return setPicked([id]);
+      const range = trip.days.slice(Math.min(a, b), Math.max(a, b) + 1).map((d) => d.id);
+      // The anchor stays last, so the next Shift-click starts from it again.
+      return setPicked([...range.filter((x) => x !== anchor), anchor]);
+    }
     if (shown.includes(id)) return setPicked(shown.length > 1 ? shown.filter((x) => x !== id) : shown);
-    setPicked(inOrder([shown[shown.length - 1], id]));
+    setPicked([...shown, id]);
   };
   const onHide = (id: ContainerId) => setPicked(shown.filter((x) => x !== id));
   const onReveal = (itemId: string) => {
@@ -288,7 +298,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
           warnings={warnings}
           ai={ai}
           highlightId={highlightId}
-          shown={shown}
+          shown={inOrder(shown)}
           warnCounts={warnCounts}
           onShow={onShow}
           onHide={onHide}
