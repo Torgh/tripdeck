@@ -110,8 +110,9 @@ p {
 
 .appbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
   padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 10px;
   background: var(--surface);
   border-bottom: 3px solid transparent;
@@ -127,21 +128,56 @@ p {
   flex: 1;
   min-width: 0;
 }
-/* Budget and Entry: as tall as the trip's name and destination together. */
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.icon {
+  flex: none;
+}
+/* Budget, Entry and Reminders: labelled buttons, on a row of their own under the trip's name when upright. */
+.appbar-tabs {
+  display: flex;
+  gap: 6px;
+  flex-basis: 100%;
+}
 .appbar-tab {
   position: relative;
-  flex: none;
-  width: 48px;
-  height: 48px;
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 10px;
   background: var(--surface-2);
-  font-size: 26px;
-  line-height: 1;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.appbar-tab .icon {
+  color: var(--muted);
+}
+/* Something to sort out shows at once, in the warning colour. */
+.appbar-tab.todo {
+  border-color: var(--sun-line);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-weight: 600;
+}
+.appbar-tab.todo .icon {
+  color: inherit;
 }
 .appbar-tab[aria-current="true"] {
   background: var(--accent);
   border-color: var(--accent);
+  color: var(--accent-text);
+}
+.appbar-tab[aria-current="true"] .icon {
+  color: inherit;
 }
 .appbar-tab:active {
   opacity: 0.7;
@@ -212,12 +248,74 @@ p {
 
 .icon-btn {
   flex: none;
+  display: inline-grid;
+  place-items: center;
   width: 44px;
   height: 44px;
   border: none;
   border-radius: 50%;
   background: transparent;
+  color: var(--text);
   font-size: 20px;
+}
+.icon-btn.accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* ---------- Bottom sheet (a held trip's menu) ---------- */
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(15 23 42 / 0.4);
+}
+.sheet {
+  width: 100%;
+  max-width: 520px;
+  padding: 8px 8px calc(env(safe-area-inset-bottom, 0px) + 12px);
+  border-radius: 16px 16px 0 0;
+  background: var(--surface);
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.2);
+}
+.sheet-title {
+  padding: 10px 12px 8px;
+  font-weight: 700;
+}
+.sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+}
+.sheet-item:active,
+.sheet-item:focus-visible {
+  background: var(--surface-2);
+  outline: none;
+}
+.sheet-item.danger {
+  color: var(--warn);
+}
+.list-group {
+  margin: 6px 2px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 /* ---------- Trip list ---------- */
@@ -237,16 +335,6 @@ p {
   border-radius: 14px;
   background: transparent;
   text-align: left;
-}
-/* At the end of a list, the slot keeps the trip tiles' width (they have a bin beside them). */
-.next-slot,
-.next-slot-row > .trip-deck {
-  flex: 1;
-  min-width: 0;
-  margin-right: 48px;
-}
-.next-slot-row {
-  margin-top: 4px;
 }
 .first-plus {
   flex: none;
@@ -316,6 +404,8 @@ p {
 .trip-card {
   position: relative;
   z-index: 1;
+  -webkit-touch-callout: none;
+  user-select: none;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -412,6 +502,10 @@ p {
 .day-chip.today .chip-weekday {
   color: inherit;
   font-weight: 600;
+}
+/* A day's line: only in the list of days beside the plan on a tablet. */
+.chip-sum {
+  display: none;
 }
 .day-chip.ideas {
   width: auto;
@@ -561,19 +655,43 @@ p {
   color: var(--muted);
 }
 
+/* A warning is one line with an icon, not a coloured block. */
 .issue {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
   margin: 0 14px 8px;
-  padding: 6px 10px;
-  border-radius: 8px;
   font-size: 13px;
 }
+.issue .icon {
+  margin-top: 2px;
+}
 .issue.warn {
-  background: var(--warn-soft);
   color: var(--warn);
 }
 .issue.info {
-  background: var(--info-soft);
-  color: var(--info);
+  color: var(--muted);
+}
+
+/* Today's next card: marked, with its two big buttons. */
+.card.next {
+  border: 1.5px solid var(--accent);
+}
+.next-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.next-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+.next-actions .btn:only-child {
+  grid-column: 1 / -1;
 }
 
 .card-details {
@@ -644,7 +762,7 @@ p {
   border-bottom: 1px solid var(--border);
 }
 .map-frame {
-  height: 35vh;
+  height: 45vh;
   min-height: 180px;
   transition: height 0.2s ease;
 }
@@ -652,6 +770,29 @@ p {
   height: 0;
   min-height: 0;
   overflow: hidden;
+}
+/* The collapsed map: a bar saying what it would show. */
+.map-show {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 14px;
+  border: none;
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+}
+.map-show .grow {
+  display: grid;
+}
+.map-show strong {
+  font-size: 15px;
+}
+.map-pane.collapsed .map-bar {
+  display: none;
 }
 .map-pane.full {
   position: fixed;
@@ -930,14 +1071,46 @@ p {
 /* A wide screen, or a phone held sideways: days and plan on the left, the map on the right the whole height,
    as in the desktop app. A hidden map leaves its bar above the plan. */
 @media (min-width: 900px), (orientation: landscape) and (min-width: 560px) {
-  .screen.map-open {
+  /* The days as a list down the left edge, as on the PC: the plan gets the whole height. */
+  .screen {
     display: grid;
-    grid-template-columns: minmax(320px, 1fr) minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-areas:
       "bar bar"
       "days map"
-      "plan map";
+      "days plan";
+  }
+  .screen > .appbar {
+    grid-area: bar;
+  }
+  .screen > .day-strip {
+    grid-area: days;
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+    border-bottom: none;
+    border-right: 1px solid var(--border);
+    padding-right: 8px;
+  }
+  .screen > .map-pane {
+    grid-area: map;
+  }
+  .screen > .content {
+    grid-area: plan;
+  }
+  .appbar-tabs {
+    flex-basis: auto;
+  }
+  .appbar-tab {
+    flex: none;
+  }
+  .screen.map-open {
+    grid-template-columns: auto minmax(300px, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "bar bar bar"
+      "days plan map";
   }
   .screen.map-open > .appbar {
     grid-area: bar;
@@ -965,6 +1138,37 @@ p {
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 4px);
   }
 
+  /* A tablet: each day with its line, the PC's list of days. */
+  @media (min-width: 1000px) {
+    .day-strip {
+      width: 240px;
+    }
+    .day-chip:not(.ideas) {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      align-items: center;
+      width: 100%;
+      padding: 6px 10px 6px 6px;
+      text-align: left;
+    }
+    .day-chip:not(.ideas) .chip-weekday,
+    .day-chip:not(.ideas) .chip-date {
+      grid-column: 1;
+      justify-self: center;
+    }
+    .chip-sum {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      grid-column: 2;
+      grid-row: 1 / 3;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+  }
+
   /* Without a map beside it the plan would stretch edge to edge; keep it a readable width. */
   .content {
     padding-left: max(12px, env(safe-area-inset-left, 0px), calc((100% - 760px) / 2));
@@ -986,20 +1190,15 @@ p {
     display: none;
   }
   .appbar-tab {
-    width: 40px;
-    height: 40px;
-    font-size: 22px;
+    min-height: 34px;
+    font-size: 13px;
   }
   .day-strip {
     padding-top: 6px;
     padding-bottom: 6px;
   }
   .day-chip {
-    display: flex;
-    align-items: baseline;
-    gap: 4px;
-    width: auto;
-    padding: 4px 10px;
+    padding: 3px 0;
   }
   .chip-date {
     font-size: 16px;

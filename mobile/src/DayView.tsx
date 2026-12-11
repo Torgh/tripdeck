@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Icon } from "@/components/Icon";
 import { navigationUrl } from "@/lib/itinerary";
 import type { RentalDay } from "@/lib/rentals";
 import { defaultModeTo, rentalSummary } from "@/lib/rentals";
@@ -18,6 +19,8 @@ interface DayProps {
   night: Night;
   rentals: RentalDay[];
   isToday: boolean;
+  /** Today's next card (not over yet): shown first-class, with big Navigate and Voucher buttons. */
+  nextId?: string;
   /** The card picked on the map (or tapped here), highlighted in the list. */
   highlightId?: string;
   onSelect: (itemId: string) => void;
@@ -27,7 +30,7 @@ interface DayProps {
   cash?: string;
 }
 
-export function DayView({ trip, timeline, warnings, night, rentals, isToday, highlightId, onSelect, spent, cash }: DayProps) {
+export function DayView({ trip, timeline, warnings, night, rentals, isToday, nextId, highlightId, onSelect, spent, cash }: DayProps) {
   const t = useT();
   const lang = useLang();
   const { dayIndex, base, entries } = timeline;
@@ -97,6 +100,7 @@ export function DayView({ trip, timeline, warnings, night, rentals, isToday, hig
                 lang={lang}
                 issues={[...entry.issues, ...(warnings.get(item.id) ?? [])]}
                 highlighted={item.id === highlightId}
+                next={item.id === nextId}
                 onSelect={onSelect}
               />
             </li>
@@ -245,11 +249,12 @@ interface CardProps {
   entry?: TimelineEntry;
   issues: Issue[];
   highlighted: boolean;
+  next?: boolean;
   onSelect: (itemId: string) => void;
   lang: Lang;
 }
 
-function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, onSelect, lang }: CardProps) {
+function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, next, onSelect, lang }: CardProps) {
   const t = useT();
   const attach = useAttach();
   const attached = attach?.count(item.id) ?? 0;
@@ -271,7 +276,7 @@ function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, onSelect, 
   const details = Boolean(item.notes || item.tips || links.length || item.aiReason || prep);
 
   return (
-    <article id={`card-${item.id}`} className={`card type-${item.type}${highlighted ? " highlight" : ""}`}>
+    <article id={`card-${item.id}`} className={`card type-${item.type}${highlighted ? " highlight" : ""}${next ? " next" : ""}`}>
       <div className="card-row">
         <button
           className="card-main"
@@ -289,6 +294,11 @@ function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, onSelect, 
             </div>
           )}
           <div className="card-body">
+            {next && (
+              <div className="next-label">
+                {t("phoneDay.next")} · {t(`cardKind.${item.type}`)}
+              </div>
+            )}
             <div className="card-title">
               <span aria-hidden>{itemIcon(item)}</span> {item.title}
             </div>
@@ -315,7 +325,7 @@ function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, onSelect, 
           </div>
           {details && <span className="chevron" aria-hidden>{open ? "▴" : "▾"}</span>}
         </button>
-        {attach && (
+        {attach && !next && (
           <button
             className={`nav-btn attach-btn${attached ? " has" : ""}`}
             aria-label={t("attachments.button", { title: item.title, n: attached })}
@@ -324,16 +334,35 @@ function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, onSelect, 
             📎{attached > 0 && <span className="appbar-count">{attached}</span>}
           </button>
         )}
-        {nav && (
+        {nav && !next && (
           <a className="nav-btn" href={nav} target="_blank" rel="noreferrer" aria-label={t("phoneDay.navigate", { title: item.title })}>
-            🧭
+            <Icon name="navigate" size={20} />
           </a>
         )}
       </div>
 
+      {next && (nav || attach) && (
+        <div className="next-actions">
+          {nav && (
+            <a className="btn primary" href={nav} target="_blank" rel="noreferrer" aria-label={t("phoneDay.navigate", { title: item.title })}>
+              <Icon name="navigate" size={18} />
+              {t("phoneDay.navigateShort")}
+            </a>
+          )}
+          {attach && (
+            <button className="btn" onClick={() => attach.open(item.id)} aria-label={t("attachments.button", { title: item.title, n: attached })}>
+              <Icon name="ticket" size={18} />
+              {t("phoneDay.voucher")}
+              {attached > 0 && ` · ${attached}`}
+            </button>
+          )}
+        </div>
+      )}
+
       {issues.map((issue, i) => (
         <div key={i} className={`issue ${issue.level}`}>
-          {issue.level === "warn" ? "⚠️" : "ℹ️"} {issue.message}
+          <Icon name={issue.level === "warn" ? "warn" : "info"} size={14} />
+          <span>{issue.message}</span>
         </div>
       ))}
 
