@@ -24,8 +24,8 @@ export interface Marker {
 
 /** Pin width plus a little room. */
 const PIN_SPREAD_PX = 24;
-/** Pins closer than this on screen cover each other. */
-const OVERLAP_PX = 20;
+/** Pins closer than this on screen cover each other (a pin is about 26 px wide). */
+const OVERLAP_PX = 28;
 
 /**
  * How far to the side to draw each pin so pins that land on the same spot of the screen at this zoom

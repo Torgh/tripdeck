@@ -44,10 +44,7 @@ export function OsmMap({
     const map = mapRef.current;
     if (!map) return;
     const pins = [...pinsRef.current.values()];
-    const shifts = screenShifts(
-      pins.filter((p) => !p.data.stop),
-      (p) => map.project(toLngLat(p.data.position)),
-    );
+    const shifts = screenShifts(pins, (p) => map.project(toLngLat(p.data.position)));
     for (const p of pins) p.marker.setOffset([shifts.get(p) ?? 0, 0]);
   };
   const spreadRef = useRef(spreadPins);
