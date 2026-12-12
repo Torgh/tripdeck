@@ -90,6 +90,19 @@ describe("tripBudget", () => {
     expect(budgetSummary(b)).toBe("€510 · €420 paid · €90 to pay");
   });
 
+  it("spreads a stay over its nights and keeps a return flight off the days", () => {
+    const flight = (id: string, price?: string): Item => ({ ...card(id, price, { type: "transport" }), booking: { price, reference: "9xzt3l" } });
+    const hotel = { ...card("hotel", "€300", { type: "stay" }), stay: { nights: 3 } };
+    // The last night runs past the end of the plan: what is left stays on the last day.
+    const late = { ...card("late", "€100", { type: "stay" }), stay: { nights: 4 } };
+    const trip = tripWith([[flight("out", "€1,000"), hotel], [card("dinner", "€40", { type: "food" })], [], [late, { ...flight("back"), booking: { reference: "9XZT3L " } }]]);
+    const b = tripBudget(trip, rates);
+    expect(b.total).toBe(1440);
+    expect(b.tripWide).toBe(1000);
+    expect(b.byDay).toEqual([100, 140, 100, 100]);
+    expect(b.lines.map((l) => l.item.id)).toEqual(["out", "hotel", "dinner", "late"]);
+  });
+
   it("leaves out prices without a currency or without a rate, and says so", () => {
     const trip = tripWith([[card("a", "€10"), card("b", "1500"), card("c", "100 VND")]]);
     const b = tripBudget(trip, rates);

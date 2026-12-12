@@ -130,8 +130,14 @@ export function BudgetDialog({
               </ul>
             </section>
             <section>
-              <h3>{t("budgetDialog.byDay")}</h3>
+              <h3 title={t("budgetDialog.byDayHint")}>{t("budgetDialog.byDay")}</h3>
               <ul className="budget-list">
+                {budget.tripWide > 0 && (
+                  <li>
+                    <span className="grow">{t("budgetDialog.tripWide")}</span>
+                    {m(budget.tripWide)}
+                  </li>
+                )}
                 {budget.byDay.map((amount, i) =>
                   amount > 0 ? (
                     <li key={trip.days[i].id}>

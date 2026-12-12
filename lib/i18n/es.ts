@@ -517,6 +517,8 @@ export const es: Messages = {
     noPrices: "Aún no hay precios. Añade un precio a la reserva de una tarjeta («€189», «1 500 THB») y aparecerá aquí.",
     byKind: "Por tipo",
     byDay: "Por día",
+    tripWide: "Todo el viaje (billetes de ida y vuelta)",
+    byDayHint: "Alojamientos repartidos por noches; los billetes de varios días del viaje cuentan una vez, para todo el viaje.",
     prices: "Precios",
     inIdeas: "En Ideas (no cuentan)",
     startDay: "Los alojamientos y alquileres cuentan el día en que empiezan.",

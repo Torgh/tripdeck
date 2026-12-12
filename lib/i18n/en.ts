@@ -508,6 +508,8 @@ export const en = {
     noPrices: "No prices yet. Add a price to a card's booking – “€189”, “1 500 THB” – and it shows up here.",
     byKind: "By kind",
     byDay: "By day",
+    tripWide: "Whole trip (return tickets)",
+    byDayHint: "Stays spread over their nights; tickets for several days of the trip are counted once, for the whole trip.",
     prices: "Prices",
     inIdeas: "In Ideas (not counted)",
     startDay: "Stays and rentals count on the day they start.",

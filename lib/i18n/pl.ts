@@ -552,6 +552,8 @@ export const pl: Messages = {
     noPrices: "Brak cen. Dodaj cenę w rezerwacji karty – „€189”, „1 500 THB” – a pojawi się tutaj.",
     byKind: "Według rodzaju",
     byDay: "Według dnia",
+    tripWide: "Cała podróż (bilety w obie strony)",
+    byDayHint: "Noclegi rozłożone na noce; bilety na kilka dni podróży liczone raz, dla całej podróży.",
     prices: "Ceny",
     inIdeas: "W Pomysłach (nie liczone)",
     startDay: "Noclegi i wynajem liczą się w dniu rozpoczęcia.",
