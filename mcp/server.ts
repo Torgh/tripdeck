@@ -389,6 +389,9 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
   lines.push(...entryLines(trip));
   const nights = nightsOf(trip);
   const freeDays = new Map(ideasForFreeDays(trip, timelines).map((f) => [f.dayIndex, f]));
+  // Said once, above the days, instead of on every leg planned from a typical week.
+  const daysAt = lines.length;
+  let sampled = false;
 
   timelines.forEach((tl, d) => {
     const day = trip.days[d];
@@ -412,8 +415,9 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
         const rides = from && freshRoute(trip, from, item);
         if (rides?.transit?.length) {
           lines.push(
-            `     via ${rides.transit.map((s) => transitStepLine(s)).join(" → ")}${rides.walkMin ? ` · 🚶 ${rides.walkMin} min on foot` : ""}${rides.at ? ` · timetable for ${rides.at}` : ""}${rides.sampledOn ? ` (not published yet – same weekday on ${rides.sampledOn})` : ""}`,
+            `     via ${rides.transit.map((s) => transitStepLine(s)).join(" → ")}${rides.walkMin ? ` · 🚶 ${rides.walkMin} min on foot` : ""}${rides.sampledOn ? " · typical week" : rides.at ? ` · timetable for ${rides.at}` : ""}`,
           );
+          if (rides.sampledOn) sampled = true;
         }
       }
       lines.push(
@@ -439,6 +443,14 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
     lines.push("");
   });
 
+  if (sampled) {
+    lines.splice(
+      daysAt,
+      0,
+      "Public transport: the timetables for these dates are not published yet, so legs marked \"typical week\" are planned on the same weekday of a recent week – check them closer to the trip.",
+      "",
+    );
+  }
   lines.push("## Ideas (unscheduled, day 0)");
   if (!trip.ideas.length) lines.push("(empty)");
   for (const id of trip.ideas) {
