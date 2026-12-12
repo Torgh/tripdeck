@@ -639,9 +639,24 @@ body:has(.home)::before {
   border-radius: 50%;
 }
 .rail-ideas,
+.rail-tool,
 .rail-add {
   color: var(--muted);
   align-items: center;
+}
+/* The trip's own views under the days: an icon, a word and a short line. */
+.rail-tool {
+  justify-content: center;
+}
+.rail-tool .rail-text strong {
+  color: var(--text);
+  font-weight: 500;
+}
+.rail-tool.attention {
+  color: var(--warn);
+}
+.rail-tool.attention .rail-text small {
+  color: var(--warn);
 }
 .rail-add {
   justify-content: center;
@@ -768,7 +783,8 @@ body:has(.home)::before {
   .rail .rail-day {
     padding: 8px;
   }
-  .rail-add {
+  .rail-add,
+  .rail-tool {
     justify-content: flex-start;
   }
 }

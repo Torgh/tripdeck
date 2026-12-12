@@ -57,7 +57,7 @@ import {
   type Trip,
 } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { Menu } from "./Menu";
 
 /** Hues kept apart from DAY_COLORS so a stay never looks like a day. */
@@ -102,6 +102,20 @@ interface BoardProps extends BoardHandlers {
   shown: ContainerId[];
   /** Warnings on each day's cards, by day index. */
   warnCounts: number[];
+  /** The trip's own views, kept in the list under the days: entry rules, climate, budget, summary. */
+  tools?: RailTool[];
+}
+
+/** A view of the whole trip, one click away in the list of days. */
+export interface RailTool {
+  key: string;
+  icon: IconName;
+  label: string;
+  /** A short line under it: the budget so far, what is still open. */
+  detail?: string;
+  /** Something needs doing there: drawn in the warning colour. */
+  attention?: boolean;
+  onOpen: () => void;
 }
 
 type Containers = Record<ContainerId, string[]>;
@@ -314,12 +328,32 @@ function DayRail(props: BoardProps & { today?: number; ideasCount: number }) {
           <RailDay key={day.id} {...props} dayIndex={i} isToday={i === props.today} />
         ))}
       </SortableContext>
-      <div className="rail-sep" />
-      <RailIdeas {...props} />
+      {/* Right under the last day: that is where the new one appears. */}
       <button className="rail-add" onClick={() => addDay(trip.id)} title={t("board.addDay")}>
         <Icon name="plus" size={14} />
         <span className="rail-text">{t("board.addDay")}</span>
       </button>
+      <div className="rail-sep" />
+      <RailIdeas {...props} />
+      {props.tools?.length ? (
+        <>
+          <div className="rail-sep" />
+          {props.tools.map((tool) => (
+            <button
+              key={tool.key}
+              className={`rail-day rail-tool${tool.attention ? " attention" : ""}`}
+              title={tool.detail ? `${tool.label} · ${tool.detail}` : tool.label}
+              onClick={tool.onOpen}
+            >
+              <Icon name={tool.icon} />
+              <span className="rail-text">
+                <strong>{tool.label}</strong>
+                {tool.detail && <small>{tool.detail}</small>}
+              </span>
+            </button>
+          ))}
+        </>
+      ) : null}
       <p className="rail-tip">{t("board.railDrop")}</p>
     </nav>
   );
