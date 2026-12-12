@@ -1047,6 +1047,13 @@ body:has(.home)::before {
   font-weight: 500;
   color: var(--muted);
 }
+/* Transport kinds are written for a sentence ("lot", "prom"): capitalised here. */
+.item .kind-word {
+  display: inline-block;
+}
+.item .kind-word::first-letter {
+  text-transform: uppercase;
+}
 .item .title {
   font-weight: 600;
   min-width: 0;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { routeKey } from "./geo";
-import { buildLayers, fitPoints, spreadPins, syncPins, type Marker } from "./mapLayers";
+import { buildLayers, fitPoints, screenShifts, syncPins, type Marker } from "./mapLayers";
 import type { Item, Trip } from "./types";
 
 const hotel: Item = { id: "h", type: "stay", title: "Hotel", location: { lat: 21.162, lng: -86.823 }, stay: { nights: 2 } };
@@ -153,12 +153,15 @@ describe("buildLayers with several days", () => {
   });
 });
 
-describe("spreadPins", () => {
-  it("sets pins on the same spot side by side and leaves the rest alone", () => {
-    const pin = (key: string, lat: number, lng: number): Marker =>
-      ({ key, item: hotel, position: { lat, lng }, label: key, color: "", title: key }) as Marker;
-    const [a, b, c, far] = spreadPins([pin("1", 35.85, 14.48), pin("2", 35.8501, 14.4801), pin("3", 35.85, 14.48), pin("4", 35.9, 14.5)]);
-    expect([a.shiftPx, b.shiftPx, c.shiftPx]).toEqual([-24, 0, 24]);
-    expect(far.shiftPx).toBeUndefined();
+describe("screenShifts", () => {
+  it("sets pins on the same spot of the screen side by side and leaves the rest alone", () => {
+    const pts = [
+      { x: 100, y: 100 },
+      { x: 108, y: 104 },
+      { x: 100, y: 90 },
+      { x: 300, y: 100 },
+    ];
+    const shifts = screenShifts(pts, (p) => p);
+    expect(pts.map((p) => shifts.get(p))).toEqual([-24, 0, 24, undefined]);
   });
 });

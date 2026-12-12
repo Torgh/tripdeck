@@ -20,27 +20,31 @@ export interface Marker {
   stop?: boolean;
   /** That place's name (the card is its tour). */
   stopName?: string;
-  /** Pixels to the side, so pins on the same spot (a flight and the rental at the airport) don't hide each other. */
-  shiftPx?: number;
 }
 
 /** Pin width plus a little room. */
 const PIN_SPREAD_PX = 24;
+/** Pins closer than this on screen cover each other. */
+const OVERLAP_PX = 20;
 
-/** Pins on the same spot, side by side in their order instead of one on top of the other. */
-export function spreadPins(markers: Marker[]): Marker[] {
-  const groups: Marker[][] = [];
-  for (const m of markers) {
-    if (m.stop) continue;
-    const group = groups.find((g) => haversineM(g[0].position, m.position) < SAME_SPOT_M);
-    if (group) group.push(m);
-    else groups.push([m]);
+/**
+ * How far to the side to draw each pin so pins that land on the same spot of the screen at this zoom
+ * (a flight and the rental at the airport) sit side by side instead of one on top of the other.
+ * `project` gives a pin's place on screen; pins left out of `pins` aren't moved.
+ */
+export function screenShifts<P>(pins: P[], project: (pin: P) => { x: number; y: number }): Map<P, number> {
+  const groups: { at: { x: number; y: number }; pins: P[] }[] = [];
+  for (const pin of pins) {
+    const at = project(pin);
+    const group = groups.find((g) => Math.hypot(g.at.x - at.x, g.at.y - at.y) < OVERLAP_PX);
+    if (group) group.pins.push(pin);
+    else groups.push({ at, pins: [pin] });
   }
-  const shift = new Map<Marker, number>();
+  const shifts = new Map<P, number>();
   for (const g of groups) {
-    if (g.length > 1) g.forEach((m, i) => shift.set(m, Math.round((i - (g.length - 1) / 2) * PIN_SPREAD_PX)));
+    if (g.pins.length > 1) g.pins.forEach((p, i) => shifts.set(p, Math.round((i - (g.pins.length - 1) / 2) * PIN_SPREAD_PX)));
   }
-  return markers.map((m) => (shift.has(m) ? { ...m, shiftPx: shift.get(m) } : m));
+  return shifts;
 }
 
 export interface Line {
@@ -212,6 +216,6 @@ export function buildLayers(trip: Trip, days: string | readonly string[] | null,
     }
   }
 
-  return { markers: spreadPins(markers), lines };
+  return { markers, lines };
 }
 

@@ -476,7 +476,7 @@ function DayColumn(
         <span className="day-dot" style={{ background: dayColor(dayIndex) }} />
         <div className="grow day-title">
           <h2>
-            {t("common.day", { day: dayIndex + 1 })}
+            <span className="nowrap">{t("common.day", { day: dayIndex + 1 })}</span>
             {tl?.date && <span className="nowrap"> · {formatDayLabel(tl.date, lang)}</span>}
             {day.label && <span className="day-label"> · {day.label}</span>}
           </h2>
@@ -765,7 +765,8 @@ const ItemCard = memo(function ItemCard({
     >
       <div className="head">
         <span className="kind">
-          <span aria-hidden>{itemIcon(item)}</span> {item.transport?.kind ? t(`transportKind.${item.transport.kind}`) : t(`cardKind.${item.type}`)}
+          <span aria-hidden>{itemIcon(item)}</span>{" "}
+          <span className="kind-word">{item.transport?.kind ? t(`transportKind.${item.transport.kind}`) : t(`cardKind.${item.type}`)}</span>
         </span>
         <span className="tools">
           <button className="icon-btn" aria-label={t("common.edit")} title={t("common.edit")} onClick={stop(() => onEdit(item.id))}>

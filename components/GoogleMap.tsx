@@ -81,10 +81,8 @@ export function GoogleMap({
             zIndex={highlightId === m.item.id ? 1000 : undefined}
             onClick={() => onMarkerClick?.(m.item.id)}
           >
-            <div style={m.shiftPx ? { transform: `translateX(${m.shiftPx}px)` } : undefined}>
-              <div className={pinClass(m, highlightId)} style={{ background: m.color }}>
-                <span>{m.label}</span>
-              </div>
+            <div className={pinClass(m, highlightId)} style={{ background: m.color }}>
+              <span>{m.label}</span>
             </div>
           </AdvancedMarker>
         ))}
