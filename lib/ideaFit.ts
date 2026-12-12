@@ -33,15 +33,20 @@ export function isFreeDay(trip: Trip, tl: DayTimeline): boolean {
 }
 
 /**
- * Where day `dayIndex` is spent: the stay you wake up in, the stay you sleep in that night, and the
- * places on the day itself. Empty for a day with nothing located.
+ * Where day `dayIndex` is spent: the stay you sleep in that night, the places on the day itself and
+ * where its flights and ferries arrive. The stay you wake up in counts only when you sleep there
+ * again: on a day you move on, its time to spare is spent at the new place, not the one you left.
+ * Empty for a day with nothing located.
  */
 function dayPoints(trip: Trip, dayIndex: number): LatLng[] {
   const day = trip.days[dayIndex];
   const cards = day.itemIds.map((id) => trip.items[id]).filter((i): i is Item => !!i);
-  const stays = [findBase(trip, dayIndex), findBase(trip, dayIndex + 1)];
-  // A flight or ferry leaves you where it arrives, not at the airport you left from.
-  const located = cards.flatMap((i) => [i.location, i.transport?.toLocation]);
+  const morning = findBase(trip, dayIndex);
+  const night = findBase(trip, dayIndex + 1);
+  const moving = !!night && morning?.id !== night.id;
+  const stays = moving ? [night] : [morning, night];
+  // A flight or ferry leaves you where it arrives, not at the airport or pier you left from.
+  const located = cards.flatMap((i) => (i.type === "transport" ? [i.transport?.toLocation] : [i.location]));
   return [...stays.map((s) => s?.location), ...located].filter((l): l is LatLng => !!l && Number.isFinite(l.lat));
 }
 
