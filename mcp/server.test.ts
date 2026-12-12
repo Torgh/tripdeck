@@ -357,9 +357,19 @@ describe.skipIf(!bun)("MCP server", () => {
     };
     fs.writeFileSync(file, JSON.stringify(saved));
 
-    expect(await ok("get_trip", { trip_id: tripId })).toContain(
+    const plan = await ok("get_trip", { trip_id: tripId });
+    expect(plan).toContain(
       "via 12:53 🚆 ARL: Suvarnabhumi → Phaya Thai (7 stops) → 🚇 Silom: Siam → Surasak (5 stops) · 🚶 12 min on foot · timetable for 2027-01-11 12:45",
     );
+    expect(plan).not.toContain("typical week");
+
+    // Planned on a recent week while the trip's timetables are not out: said once, above the days.
+    saved.legs[`${airport}>${hotel}`].result.sampledOn = "2026-10-26";
+    fs.writeFileSync(file, JSON.stringify(saved));
+    const sampled = await ok("get_trip", { trip_id: tripId });
+    expect(sampled).toContain("(5 stops) · 🚶 12 min on foot · typical week\n");
+    expect(sampled).toMatch(/not published yet, so legs marked "typical week"[^\n]*\n\n## Day 1/);
+    expect(sampled.match(/not published yet/g)).toHaveLength(1);
   });
 
   it("lists what is still to sort out and where each night is spent", async () => {
