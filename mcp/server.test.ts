@@ -241,7 +241,7 @@ describe.skipIf(!bun)("MCP server", () => {
     const plan = await ok("get_trip", { trip_id: tripId });
     expect(plan).toContain("## Budget");
     expect(plan).toContain("Total €460 · €420 paid · €40 to pay · €60 over €400 (EUR)");
-    expect(plan).toContain("Per day: day 1 €420, day 2 €40");
+    expect(plan).toContain("Per day (stays spread over their nights): day 1 €420, day 2 €40");
     expect(plan).toMatch(/Price without a currency, not counted: Kayak .* "1500"/);
     expect(plan).toContain("booked: €420 (paid)");
   });

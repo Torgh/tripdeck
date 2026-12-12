@@ -268,7 +268,8 @@ function budgetLines(b: Budget): string[] {
   const m = (n: number) => formatMoney(n, b.currency);
   const lines = ["## Budget", `Total ${budgetSummary(b)} (${b.currency}${b.ratesDate ? `, ECB rates of ${b.ratesDate}` : ""})`];
   const days = b.byDay.map((n, i) => (n > 0 ? `day ${i + 1} ${m(n)}` : "")).filter(Boolean);
-  if (days.length) lines.push(`Per day: ${days.join(", ")}`);
+  if (b.tripWide > 0) lines.push(`Whole trip (tickets on several days, e.g. a return flight): ${m(b.tripWide)}`);
+  if (days.length) lines.push(`Per day (stays spread over their nights): ${days.join(", ")}`);
   if (b.unconverted.length) lines.push(`⚠️ Not in the total – no exchange rate for ${b.unconverted.join(", ")}`);
   for (const { item, text } of b.noCurrency) lines.push(`⚠️ Price without a currency, not counted: ${item.title} [${item.id}] "${text}"`);
   for (const need of b.cash) {

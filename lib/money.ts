@@ -181,8 +181,36 @@ export interface Budget {
   ratesDate?: string;
   total: number;
   paid: number;
+  /**
+   * Per day: a stay's price spread over its nights and a rental's over its days; tickets for the
+   * whole trip (`tripWide`) left out.
+   */
   byDay: number[];
+  /**
+   * Tickets that serve several days of the trip – one booking number on cards of different days, such
+   * as a return flight: in the total, but on no day.
+   */
+  tripWide: number;
   byType: Partial<Record<ItemType, number>>;
+}
+
+/** Booking numbers that appear on cards of more than one day: a return flight, a multi-leg ticket. */
+function multiDayReferences(trip: Trip): Set<string> {
+  const days = new Map<string, Set<number>>();
+  trip.days.forEach((day, i) =>
+    day.itemIds.forEach((id) => {
+      const ref = trip.items[id]?.booking?.reference?.trim().toUpperCase();
+      if (ref) days.set(ref, (days.get(ref) ?? new Set()).add(i));
+    }),
+  );
+  return new Set([...days].filter(([, d]) => d.size > 1).map(([ref]) => ref));
+}
+
+/** How many days, from the day it starts, a card's price is spread over: a stay's nights, a rental's days. */
+function priceDays(item: Item): number {
+  if (item.type === "stay") return Math.max(1, item.stay?.nights ?? 1);
+  if (item.type === "rental") return Math.max(1, item.rental?.days ?? 1);
+  return 1;
 }
 
 /** The trip's currency: the one chosen, else the most used one among its prices, else euros. */
@@ -214,7 +242,8 @@ export function foreignCurrencies(trip: Trip, base: string): string[] {
 
 /**
  * What the trip costs, from the prices on its cards, in the budget's currency. A stay or rental is
- * counted once, on the day it starts. What is still paid on site (`booking.onSite`, e.g. a cenote's
+ * one line, on the day it starts; per day, its price is spread over its nights or days, and a ticket
+ * whose booking number is on cards of several days (a return flight) is counted for the whole trip. What is still paid on site (`booking.onSite`, e.g. a cenote's
  * entrance) counts too, as still to pay. Cards in Ideas are listed but not counted.
  */
 export function tripBudget(trip: Trip, rates?: Rates): Budget {
@@ -230,8 +259,10 @@ export function tripBudget(trip: Trip, rates?: Rates): Budget {
     total: 0,
     paid: 0,
     byDay: trip.days.map(() => 0),
+    tripWide: 0,
     byType: {},
   };
+  const shared = multiDayReferences(trip);
   const unconverted = new Set<string>();
   const cash = new Map<string, CashNeed>();
   const addLine = (item: Item, text: string | undefined, dayIndex: number | undefined, onSite: boolean) => {
@@ -269,7 +300,13 @@ export function tripBudget(trip: Trip, rates?: Rates): Budget {
     if (price.currency && price.currency !== currency) budget.ratesDate = rates?.date;
     budget.total += line.converted;
     if (line.paid) budget.paid += line.converted;
-    budget.byDay[dayIndex] += line.converted;
+    const ref = item.booking?.reference?.trim().toUpperCase();
+    if (!onSite && ref && shared.has(ref)) budget.tripWide += line.converted;
+    else {
+      // What is paid on site is paid on the day; a stay's price is spread over its nights.
+      const days = onSite ? 1 : Math.min(priceDays(item), budget.byDay.length - dayIndex);
+      for (let d = 0; d < days; d++) budget.byDay[dayIndex + d] += line.converted / days;
+    }
     budget.byType[item.type] = (budget.byType[item.type] ?? 0) + line.converted;
   };
   const add = (id: string, dayIndex?: number) => {

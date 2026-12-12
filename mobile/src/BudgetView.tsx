@@ -86,7 +86,16 @@ export function BudgetView({ trip, budget, onDay }: { trip: Trip; budget: Budget
           )}
 
           <h3 className="budget-heading">{t("budgetDialog.byDay")}</h3>
+          <p className="muted small">{t("budgetDialog.byDayHint")}</p>
           <ul className="budget-list">
+            {budget.tripWide > 0 && (
+              <li>
+                <div>
+                  <span className="grow">{t("budgetDialog.tripWide")}</span>
+                  <span>{m(budget.tripWide)}</span>
+                </div>
+              </li>
+            )}
             {budget.byDay.map((amount, i) =>
               amount > 0 ? (
                 <li key={trip.days[i].id}>
