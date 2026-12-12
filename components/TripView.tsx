@@ -8,7 +8,7 @@ import { useConfig } from "@/lib/config";
 import { computeClockNotes, mergeIssues } from "@/lib/clock";
 import { dayWarnings } from "@/lib/dayRail";
 import { computeDiveWarnings } from "@/lib/diveSafety";
-import { entryState } from "@/lib/entry";
+import { entryActions, entryState } from "@/lib/entry";
 import { useElevations, useHydrated, useRouteLegs, useTimeZones, useTripBudget } from "@/lib/hooks";
 import { formatMoney } from "@/lib/money";
 import { useTrip } from "@/lib/store";
@@ -20,7 +20,7 @@ import { outlineLine } from "@/lib/outline";
 import { tripTodos } from "@/lib/todo";
 import { IDEAS, type ContainerId, type Item } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
-import { Board, type ShowHow } from "./Board";
+import { Board, type RailTool, type ShowHow } from "./Board";
 import { ExportMenu } from "./ExportMenu";
 import { Icon } from "./Icon";
 import type { EditorTarget } from "./ItemEditor";
@@ -199,6 +199,47 @@ export function TripView({ tripId }: { tripId: string | null }) {
     Object.values(trip.items).some((i) => i.location && i.type !== "transport") || !!trip.outline?.some((s) => s.location);
   const close = () => setDialog(null);
 
+  // The trip's own views, a click away under the days instead of in the "…" menu.
+  const openEntry = entryActions(trip).length;
+  const tools: RailTool[] = [
+    {
+      key: "entry",
+      icon: "passport",
+      label: t("trip.entry"),
+      detail:
+        entry?.kind === "none"
+          ? t("trip.entryNone")
+          : entry?.kind === "stale"
+            ? t("trip.entryOutdated")
+            : openEntry
+              ? t("trip.entryOpen", { n: openEntry })
+              : t("trip.entryDone"),
+      attention: entry?.kind === "stale" || openEntry > 0,
+      onOpen: () => setDialog({ kind: "entry" }),
+    },
+    ...(budget
+      ? [
+          {
+            key: "budget",
+            icon: "wallet" as const,
+            label: t("trip.budget"),
+            detail:
+              budget.lines.length || budget.limit
+                ? budget.limit
+                  ? t("trip.budgetOf", { total: formatMoney(budget.total, budget.currency), limit: formatMoney(budget.limit, budget.currency) })
+                  : formatMoney(budget.total, budget.currency)
+                : undefined,
+            attention: !!budget.limit && budget.total > budget.limit,
+            onOpen: () => setDialog({ kind: "budget" }),
+          },
+        ]
+      : []),
+    ...(hasPlaces ? [{ key: "climate", icon: "cloud" as const, label: t("trip.climate"), onOpen: () => setDialog({ kind: "climate" }) }] : []),
+    ...(trip.days.length > 0
+      ? [{ key: "summary", icon: "list" as const, label: t("trip.summary"), onOpen: () => setDialog({ kind: "summary" }) }]
+      : []),
+  ];
+
   return (
     <div className="trip">
       <header className="topbar">
@@ -277,14 +318,6 @@ export function TripView({ tripId }: { tripId: string | null }) {
             button={<Icon name="more" />}
             entries={[
               { label: t("trip.tripSettings"), onSelect: () => setDialog({ kind: "settings" }) },
-              {
-                label: t(entry?.kind === "none" ? "trip.entryRules" : entry?.kind === "stale" ? "trip.entryRulesStale" : "trip.entry"),
-                hint: entry?.kind === "stale" ? t("trip.entryStale") : undefined,
-                onSelect: () => setDialog({ kind: "entry" }),
-              },
-              hasPlaces && { label: t("trip.climate"), hint: t("trip.climateTitle"), onSelect: () => setDialog({ kind: "climate" }) },
-              trip.days.length > 0 && { label: t("trip.summary"), onSelect: () => setDialog({ kind: "summary" }) },
-              !!budget && { label: t("trip.budget"), onSelect: () => setDialog({ kind: "budget" }) },
               { label: t("trip.settingsShort"), hint: t("trip.appSettings"), onSelect: () => router.push("/settings") },
             ]}
           />
@@ -300,6 +333,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
           highlightId={highlightId}
           shown={inOrder(shown)}
           warnCounts={warnCounts}
+          tools={tools}
           onShow={onShow}
           onHide={onHide}
           onReveal={onReveal}
