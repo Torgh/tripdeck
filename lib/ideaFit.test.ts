@@ -38,6 +38,22 @@ describe("ideasForFreeDays", () => {
     expect(free[1].ideas[1].km).toBeGreaterThan(10);
   });
 
+  it("on a day you move on, suggests ideas near the new stay, not the one you left or where you set off", () => {
+    // Two nights in Cancún, then a flight from Cancún to Tulum's airport and a stay in Tulum.
+    const cancun = at("cancun", "stay", 21.162, -86.823, { stay: { nights: 2 } });
+    const flight = at("flight", "transport", 21.0365, -86.877, {
+      startTime: "08:00",
+      durationMin: 60,
+      transport: { kind: "flight", toLocation: { lat: 20.2, lng: -87.47 } },
+    });
+    const tulumStay = at("tulumStay", "stay", 20.2124, -87.4538, { stay: { nights: 2 } });
+    const tulumBeach = at("beach", "place", 20.2, -87.43);
+    const trip = withIdeas([[cancun], [], [flight, tulumStay]], [market, tulumBeach]);
+    const free = ideasForFreeDays(trip, computeTripTimeline(trip));
+    expect(free.find((f) => f.dayIndex === 1)?.ideas.map((n) => n.item.id)).toEqual(["market"]);
+    expect(free.find((f) => f.dayIndex === 2)?.ideas.map((n) => n.item.id)).toEqual(["beach"]);
+  });
+
   it("counts a morning-only plan as time to spare, and needs located ideas", () => {
     const trip = withIdeas([[at("walk", "place", 21.16, -86.82, { startTime: "09:00", durationMin: 120 })]], [market]);
     const [tl] = computeTripTimeline(trip);
