@@ -369,7 +369,7 @@ describe.skipIf(!bun)("MCP server", () => {
       idIn(await ok("add_item", { trip_id: tripId, day, ...args }), /\[([\w-]+)\]/);
     await add(1, { type: "stay", title: "Hongkhao Village", lat: 18.76, lng: 99.0, stay_nights: 1 });
     const dives = await add(2, { type: "activity", title: "Big Blue Best-Of", booking: { provider: "Big Blue", status: "pending" } });
-    await add(2, { type: "transport", title: "Ferry", transport: { kind: "ferry" }, booking: { status: "todo" } });
+    const ferry = await add(2, { type: "transport", title: "Ferry", transport: { kind: "ferry" }, booking: { status: "todo" } });
 
     const plan = await ok("get_trip", { trip_id: tripId });
     expect(plan).toContain(
@@ -379,6 +379,14 @@ describe.skipIf(!bun)("MCP server", () => {
     // Day 2 ends on the ferry, so its night is on the way; nothing is missing.
     expect(plan).toMatch(/Night: on the way – Ferry/);
     expect(plan).toContain("status: ⏳ Waiting for confirmation");
+
+    // A book-by date puts it first, with the date; "" clears it.
+    await ok("update_item", { trip_id: tripId, item_id: ferry, booking: { book_by: "2027-01-05" } });
+    const byDate = await ok("get_trip", { trip_id: tripId });
+    expect(byDate).toContain("## To sort out\n- Ferry (day 2): to book – by 2027-01-05\n- Big Blue Best-Of");
+    expect(byDate).toContain("book by 2027-01-05");
+    await ok("update_item", { trip_id: tripId, item_id: ferry, booking: { book_by: "" } });
+    expect(await ok("get_trip", { trip_id: tripId })).not.toContain("book by");
 
     await ok("update_item", { trip_id: tripId, item_id: dives, booking: { status: "confirmed" } });
     const confirmed = await ok("get_trip", { trip_id: tripId });

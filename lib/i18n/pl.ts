@@ -274,6 +274,8 @@ export const pl: Messages = {
     onSite: "Do zapłaty na miejscu",
     onSitePlaceholder: "600 MXN",
     onSiteHint: "Wstęp, opłata za park, dopłata na miejscu – z walutą",
+    bookBy: "Zarezerwuj do",
+    bookByHint: "Ostatni dzień na rezerwację lub potwierdzenie",
     cashOnly: "Tylko gotówka",
     rentalTitle: "Wynajem: {vehicle}",
     untitled: "Bez nazwy",
@@ -773,6 +775,7 @@ export const pl: Messages = {
     toBook: "{title} ({where}): do zarezerwowania",
     noReference: "{title} ({where}): brak numeru rezerwacji",
     pending: "{title} ({where}): czeka na potwierdzenie",
+    by: " – do {date}",
   },
   status: {
     tomorrow: "Zaczyna się jutro",

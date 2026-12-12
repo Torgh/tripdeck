@@ -117,6 +117,11 @@ export function TodoDialog({
                   <span className={`badge status-${todo.status}`}>
                     {BOOKING_STATUS_ICON[todo.status]} {t(`bookingStatus.${todo.status}`)}
                   </span>
+                  {todo.item.booking?.bookBy && (
+                    <span className="badge status-pending" style={{ marginLeft: 4 }}>
+                      {t("todoDialog.by", { date: formatDayLabel(dayDate(todo.item.booking.bookBy, 0), lang) })}
+                    </span>
+                  )}
                   {todo.item.booking?.provider && <span className="muted"> · {todo.item.booking.provider}</span>}
                 </span>
                 <button className="btn small" onClick={() => onEdit(todo.item.id)}>

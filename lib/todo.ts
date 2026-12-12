@@ -26,11 +26,25 @@ export function missingReference(item: Item): boolean {
   return !!b.provider?.trim() || !!b.price?.trim();
 }
 
+/** The date a to-do has to be done by, if it has one: an entry deadline or a booking's book-by date. */
+export function todoDueBy(todo: Todo): string | undefined {
+  if (todo.kind === "entry") return todo.requirement.dueBy;
+  if (todo.kind === "booking") return todo.item.booking?.bookBy;
+  return undefined;
+}
+
 /**
- * Entry formalities first (earliest deadline first), then in trip order: bookings to make or confirm
- * (Ideas last), booking numbers still to fill in, and nights with nowhere to sleep.
+ * What has a deadline first, earliest first (entry formalities, bookings with a book-by date); then
+ * the other entry formalities, and in trip order: bookings to make or confirm (Ideas last), booking
+ * numbers still to fill in, and nights with nowhere to sleep.
  */
 export function tripTodos(trip: Trip): Todo[] {
+  const todos = unsortedTodos(trip);
+  // Array.sort is stable: what has no deadline keeps its order.
+  return todos.sort((a, b) => (todoDueBy(a) ?? "9999").localeCompare(todoDueBy(b) ?? "9999"));
+}
+
+function unsortedTodos(trip: Trip): Todo[] {
   const out: Todo[] = entryActions(trip).map((a) => ({ kind: "entry", ...a }));
   const nights = nightsOf(trip);
   const booking = (id: string, dayIndex?: number) => {
@@ -61,5 +75,7 @@ export function todoLabel(todo: Todo, lang: Lang = "en"): string {
   if (todo.kind === "night") return t("todo.night", { day: todo.dayIndex + 1 });
   if (todo.kind === "reference") return t("todo.noReference", { title: todo.item.title, where: t("todo.day", { day: todo.dayIndex + 1 }) });
   const where = todo.dayIndex === undefined ? t("todo.ideas") : t("todo.day", { day: todo.dayIndex + 1 });
-  return t(todo.status === "todo" ? "todo.toBook" : "todo.pending", { title: todo.item.title, where });
+  const label = t(todo.status === "todo" ? "todo.toBook" : "todo.pending", { title: todo.item.title, where });
+  const by = todo.item.booking?.bookBy;
+  return by ? label + t("todo.by", { date: by }) : label;
 }

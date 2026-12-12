@@ -596,10 +596,7 @@ export function ItemEditor({
                   />
                 </label>
                 <PriceField booking={draft.booking} onChange={(booking) => set({ booking })} />
-                <BookingStatusField
-                  value={draft.booking?.status}
-                  onChange={(status) => set({ booking: { ...draft.booking, status } })}
-                />
+                <BookingStatusField booking={draft.booking} onChange={(booking) => set({ booking })} />
               </div>
               <div className="small muted">
                 {t("editor.rentalHint", {
@@ -679,10 +676,7 @@ export function ItemEditor({
                 />
               </label>
               <PriceField booking={draft.booking} onChange={(booking) => set({ booking })} />
-              <BookingStatusField
-                value={draft.booking?.status}
-                onChange={(status) => set({ booking: { ...draft.booking, status } })}
-              />
+              <BookingStatusField booking={draft.booking} onChange={(booking) => set({ booking })} />
             </div>
           </fieldset>}
 
@@ -808,27 +802,40 @@ function PriceField({ booking, onChange }: { booking?: Booking; onChange: (booki
   );
 }
 
-/** Confirmed, waiting for confirmation, or still to book – the last two show up in the trip's to-do list. */
-function BookingStatusField({
-  value,
-  onChange,
-}: {
-  value?: BookingStatus;
-  onChange: (status: BookingStatus | undefined) => void;
-}) {
+/**
+ * Confirmed, waiting for confirmation, or still to book – the last two show up in the trip's to-do
+ * list, by their book-by date when they have one.
+ */
+function BookingStatusField({ booking, onChange }: { booking?: Booking; onChange: (booking: Booking) => void }) {
   const t = useT();
+  const status = booking?.status;
   return (
-    <label>
-      {t("editor.status")}
-      <select value={value ?? ""} onChange={(e) => onChange((e.target.value || undefined) as BookingStatus | undefined)}>
-        <option value="">{t("editor.notSet")}</option>
-        {BOOKING_STATUSES.map((s) => (
-          <option key={s} value={s}>
-            {BOOKING_STATUS_ICON[s]} {t(`bookingStatus.${s}`)}
-          </option>
-        ))}
-      </select>
-    </label>
+    <>
+      <label>
+        {t("editor.status")}
+        <select
+          value={status ?? ""}
+          onChange={(e) => onChange({ ...booking, status: (e.target.value || undefined) as BookingStatus | undefined })}
+        >
+          <option value="">{t("editor.notSet")}</option>
+          {BOOKING_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {BOOKING_STATUS_ICON[s]} {t(`bookingStatus.${s}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {(status === "todo" || status === "pending" || booking?.bookBy) && (
+        <label title={t("editor.bookByHint")}>
+          {t("editor.bookBy")}
+          <input
+            type="date"
+            value={booking?.bookBy ?? ""}
+            onChange={(e) => onChange({ ...booking, bookBy: e.target.value || undefined })}
+          />
+        </label>
+      )}
+    </>
   );
 }
 

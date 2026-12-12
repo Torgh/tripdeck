@@ -263,6 +263,8 @@ export const en = {
     onSite: "To pay on site",
     onSitePlaceholder: "600 MXN",
     onSiteHint: "Entrance or park fees, a balance due on arrival – with the currency",
+    bookBy: "Book by",
+    bookByHint: "The last day to book or confirm it",
     cashOnly: "Cash only",
     rentalTitle: "{vehicle} rental",
     untitled: "Untitled",
@@ -728,6 +730,7 @@ export const en = {
     toBook: "{title} ({where}): to book",
     noReference: "{title} ({where}): no booking number yet",
     pending: "{title} ({where}): waiting for confirmation",
+    by: " – by {date}",
   },
   status: {
     tomorrow: "Starts tomorrow",
