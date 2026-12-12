@@ -328,6 +328,8 @@ export const en = {
     booking: "Booking",
     provider: "Provider",
     bookingRef: "Reference",
+    noReference: "The confirmation has no booking number",
+    noReferencePlaceholder: "no number – the operator gives none",
     link: "Link",
     notes: "Notes",
     setDeparture: "Set the departure time to enter the arrival time.",

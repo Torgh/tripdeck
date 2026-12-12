@@ -205,6 +205,11 @@ export interface Booking {
    * it is still to book or waiting, To sort out lists it by this date, together with the entry deadlines.
    */
   bookBy?: string;
+  /**
+   * The operator gives no booking number – the confirmation (a WhatsApp message, an e-mail) has none.
+   * Set only by the traveller or with their consent; To sort out then stops asking for the number.
+   */
+  noReference?: boolean;
 }
 
 export interface AiTips {

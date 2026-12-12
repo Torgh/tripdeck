@@ -588,13 +588,7 @@ export function ItemEditor({
                     ))}
                   </datalist>
                 </label>
-                <label>
-                  {t("editor.reference")}
-                  <input
-                    value={draft.booking?.reference ?? ""}
-                    onChange={(e) => set({ booking: { ...draft.booking, reference: e.target.value || undefined } })}
-                  />
-                </label>
+                <ReferenceField label={t("editor.reference")} booking={draft.booking} onChange={(booking) => set({ booking })} />
                 <PriceField booking={draft.booking} onChange={(booking) => set({ booking })} />
                 <BookingStatusField booking={draft.booking} onChange={(booking) => set({ booking })} />
               </div>
@@ -660,13 +654,7 @@ export function ItemEditor({
                   ))}
                 </datalist>
               </label>
-              <label>
-                {t("editor.bookingRef")}
-                <input
-                  value={draft.booking?.reference ?? ""}
-                  onChange={(e) => set({ booking: { ...draft.booking, reference: e.target.value || undefined } })}
-                />
-              </label>
+              <ReferenceField label={t("editor.bookingRef")} booking={draft.booking} onChange={(booking) => set({ booking })} />
               <label>
                 {t("editor.link")}
                 <input
@@ -725,6 +713,37 @@ function ArrivalField({ draft, onDuration }: { draft: Item; onDuration: (min: nu
         />
         {t("editor.nextDay")}
       </label>
+    </div>
+  );
+}
+
+/**
+ * The booking number, or – when the confirmation has none (an operator that confirms by WhatsApp) –
+ * a tick that says so, so To sort out stops asking for it.
+ */
+function ReferenceField({ label, booking, onChange }: { label: string; booking?: Booking; onChange: (booking: Booking) => void }) {
+  const t = useT();
+  return (
+    <div style={{ display: "grid", gap: 4 }}>
+      <label>
+        {label}
+        <input
+          value={booking?.reference ?? ""}
+          placeholder={booking?.noReference ? t("editor.noReferencePlaceholder") : undefined}
+          onChange={(e) => onChange({ ...booking, reference: e.target.value || undefined })}
+        />
+      </label>
+      {!booking?.reference?.trim() && (
+        <label className="row small" style={{ gap: 4 }}>
+          <input
+            type="checkbox"
+            style={{ width: "auto" }}
+            checked={!!booking?.noReference}
+            onChange={(e) => onChange({ ...booking, noReference: e.target.checked || undefined })}
+          />
+          {t("editor.noReference")}
+        </label>
+      )}
     </div>
   );
 }

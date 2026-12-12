@@ -20,7 +20,7 @@ const REFERENCED: ItemType[] = ["stay", "transport", "rental", "activity", "dive
 /** Booked (or bought) but without its booking number – something to look up in the confirmation. */
 export function missingReference(item: Item): boolean {
   const b = item.booking;
-  if (!b || b.reference?.trim() || !REFERENCED.includes(item.type)) return false;
+  if (!b || b.reference?.trim() || b.noReference || !REFERENCED.includes(item.type)) return false;
   if (b.status === "todo" || b.status === "pending") return false;
   // A provider or a price says it was booked somewhere; a bare "confirmed" (a museum) may need no number.
   return !!b.provider?.trim() || !!b.price?.trim();

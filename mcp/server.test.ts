@@ -393,6 +393,13 @@ describe.skipIf(!bun)("MCP server", () => {
     expect(confirmed).not.toContain("Big Blue Best-Of (day 2): waiting");
     // Confirmed with Big Blue, but its booking number is still to be filled in.
     expect(confirmed).toContain("- Big Blue Best-Of (day 2): no booking number yet");
+    // The operator gives no number: with the user's consent, it stops asking; false undoes it.
+    await ok("update_item", { trip_id: tripId, item_id: dives, booking: { no_reference: true } });
+    const noNumber = await ok("get_trip", { trip_id: tripId });
+    expect(noNumber).not.toContain("Big Blue Best-Of (day 2): no booking number yet");
+    expect(noNumber).toContain("no booking number (the operator gives none)");
+    await ok("update_item", { trip_id: tripId, item_id: dives, booking: { no_reference: false } });
+    expect(await ok("get_trip", { trip_id: tripId })).toContain("- Big Blue Best-Of (day 2): no booking number yet");
     await ok("update_item", { trip_id: tripId, item_id: dives, booking: { reference: "BBD-001595" } });
     expect(await ok("get_trip", { trip_id: tripId })).not.toContain("Big Blue Best-Of (day 2)");
   });
