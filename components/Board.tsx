@@ -328,6 +328,11 @@ function DayRail(props: BoardProps & { today?: number; ideasCount: number }) {
           <RailDay key={day.id} {...props} dayIndex={i} isToday={i === props.today} />
         ))}
       </SortableContext>
+      {/* Right under the last day: that is where the new one appears. */}
+      <button className="rail-add" onClick={() => addDay(trip.id)} title={t("board.addDay")}>
+        <Icon name="plus" size={14} />
+        <span className="rail-text">{t("board.addDay")}</span>
+      </button>
       <div className="rail-sep" />
       <RailIdeas {...props} />
       {props.tools?.length ? (
@@ -347,13 +352,8 @@ function DayRail(props: BoardProps & { today?: number; ideasCount: number }) {
               </span>
             </button>
           ))}
-          <div className="rail-sep" />
         </>
       ) : null}
-      <button className="rail-add" onClick={() => addDay(trip.id)} title={t("board.addDay")}>
-        <Icon name="plus" size={14} />
-        <span className="rail-text">{t("board.addDay")}</span>
-      </button>
       <p className="rail-tip">{t("board.railDrop")}</p>
     </nav>
   );
