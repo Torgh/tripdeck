@@ -204,7 +204,7 @@ export const pl: Messages = {
       many: "Dzień {day} · {n} kart",
       other: "Dzień {day} · {n} karty",
     }),
-    addDay: "+ Dzień",
+    addDay: "Dodaj dzień",
     ideasTitle: "💡 Pomysły i nieprzypisane",
     suggest: "✨ Podpowiedz",
     nearby: "🔍 W pobliżu",

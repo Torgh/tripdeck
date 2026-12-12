@@ -194,7 +194,7 @@ export const es: Messages = {
     onSiteTitle: "A pagar allí",
     onSiteCashTitle: "A pagar allí, solo en efectivo",
     dayItems: plural({ one: "Día {day} · {n} tarjeta", other: "Día {day} · {n} tarjetas" }),
-    addDay: "+ Día",
+    addDay: "Añadir día",
     ideasTitle: "💡 Ideas y sin programar",
     suggest: "✨ Sugerir",
     nearby: "🔍 Cerca",

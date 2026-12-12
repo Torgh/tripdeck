@@ -193,7 +193,7 @@ export const en = {
     onSiteTitle: "Still to pay on site",
     onSiteCashTitle: "Still to pay on site, cash only",
     dayItems: plural({ one: "Day {day} · {n} item", other: "Day {day} · {n} items" }),
-    addDay: "+ Day",
+    addDay: "Add day",
     ideasTitle: "💡 Ideas & unscheduled",
     suggest: "✨ Suggest",
     nearby: "🔍 Nearby",
