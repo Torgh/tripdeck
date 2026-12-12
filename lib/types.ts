@@ -200,6 +200,11 @@ export interface Booking {
   onSite?: string;
   /** The place takes only cash for `onSite`: the budget lists it under cash to bring. */
   cash?: boolean;
+  /**
+   * YYYY-MM-DD: the last day to book or confirm it (seats sell out, an operator's deadline). While
+   * it is still to book or waiting, To sort out lists it by this date, together with the entry deadlines.
+   */
+  bookBy?: string;
 }
 
 export interface AiTips {

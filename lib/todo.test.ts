@@ -24,6 +24,34 @@ describe("tripTodos", () => {
     ]);
   });
 
+  it("puts bookings with a book-by date first, earliest first, among the entry deadlines", () => {
+    const by = (item: Item, bookBy: string): Item => ({ ...item, booking: { ...item.booking, bookBy } });
+    const trip = tripWith([[stay("hotel", 3), card("dives", "pending")], [by(card("ferry", "todo"), "2027-02-20")], [by(card("tour", "todo"), "2027-01-05")]]);
+    trip.entry = {
+      passports: ["PL"],
+      routeKey: "",
+      checkedAt: "",
+      countries: [
+        {
+          code: "MX",
+          name: "Mexico",
+          summary: "",
+          requirements: [
+            { level: "action", kind: "form", title: "Tax", dueBy: "2027-02-01" },
+            { level: "action", kind: "form", title: "Form" },
+          ],
+        },
+      ],
+    } as unknown as NonNullable<typeof trip.entry>;
+    expect(tripTodos(trip).map((x) => todoLabel(x))).toEqual([
+      "tour (day 3): to book – by 2027-01-05",
+      "Mexico: Tax – by 2027-02-01",
+      "ferry (day 2): to book – by 2027-02-20",
+      "Mexico: Form",
+      "dives (day 1): waiting for confirmation",
+    ]);
+  });
+
   it("has nothing to do for a booked-up trip", () => {
     expect(tripTodos(tripWith([[stay("hotel", 1), card("dives", "confirmed")], [card("museum")]]))).toEqual([]);
   });

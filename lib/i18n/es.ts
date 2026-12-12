@@ -264,6 +264,8 @@ export const es: Messages = {
     onSite: "A pagar allí",
     onSitePlaceholder: "600 MXN",
     onSiteHint: "Entradas, tasas de parque, un saldo a la llegada – con la moneda",
+    bookBy: "Reservar antes del",
+    bookByHint: "Último día para reservar o confirmar",
     cashOnly: "Solo efectivo",
     rentalTitle: "Alquiler: {vehicle}",
     untitled: "Sin título",
@@ -738,6 +740,7 @@ export const es: Messages = {
     toBook: "{title} ({where}): por reservar",
     noReference: "{title} ({where}): falta el número de reserva",
     pending: "{title} ({where}): pendiente de confirmación",
+    by: " – antes del {date}",
   },
   status: {
     tomorrow: "Empieza mañana",
