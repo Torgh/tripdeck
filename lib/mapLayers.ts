@@ -22,6 +22,31 @@ export interface Marker {
   stopName?: string;
 }
 
+/** Pin width plus a little room. */
+const PIN_SPREAD_PX = 24;
+/** Pins closer than this on screen cover each other (a pin is about 26 px wide). */
+const OVERLAP_PX = 28;
+
+/**
+ * How far to the side to draw each pin so pins that land on the same spot of the screen at this zoom
+ * (a flight and the rental at the airport) sit side by side instead of one on top of the other.
+ * `project` gives a pin's place on screen; pins left out of `pins` aren't moved.
+ */
+export function screenShifts<P>(pins: P[], project: (pin: P) => { x: number; y: number }): Map<P, number> {
+  const groups: { at: { x: number; y: number }; pins: P[] }[] = [];
+  for (const pin of pins) {
+    const at = project(pin);
+    const group = groups.find((g) => Math.hypot(g.at.x - at.x, g.at.y - at.y) < OVERLAP_PX);
+    if (group) group.pins.push(pin);
+    else groups.push({ at, pins: [pin] });
+  }
+  const shifts = new Map<P, number>();
+  for (const g of groups) {
+    if (g.pins.length > 1) g.pins.forEach((p, i) => shifts.set(p, Math.round((i - (g.pins.length - 1) / 2) * PIN_SPREAD_PX)));
+  }
+  return shifts;
+}
+
 export interface Line {
   key: string;
   path: LatLng[];

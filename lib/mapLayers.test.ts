@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { routeKey } from "./geo";
-import { buildLayers, fitPoints, syncPins, type Marker } from "./mapLayers";
+import { buildLayers, fitPoints, screenShifts, syncPins, type Marker } from "./mapLayers";
 import type { Item, Trip } from "./types";
 
 const hotel: Item = { id: "h", type: "stay", title: "Hotel", location: { lat: 21.162, lng: -86.823 }, stay: { nights: 2 } };
@@ -150,5 +150,18 @@ describe("buildLayers with several days", () => {
     const ids = (days: string[]) => buildLayers(t, days).markers.filter((m) => !m.stop).map((m) => m.item.id);
     expect(ids(["d1", "d2"])).toEqual(["h", "t"]);
     expect(ids(["d2", "ideas"])).toEqual(["t", "i"]);
+  });
+});
+
+describe("screenShifts", () => {
+  it("sets pins on the same spot of the screen side by side and leaves the rest alone", () => {
+    const pts = [
+      { x: 100, y: 100 },
+      { x: 108, y: 104 },
+      { x: 100, y: 90 },
+      { x: 300, y: 100 },
+    ];
+    const shifts = screenShifts(pts, (p) => p);
+    expect(pts.map((p) => shifts.get(p))).toEqual([-24, 0, 24, undefined]);
   });
 });

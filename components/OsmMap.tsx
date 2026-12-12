@@ -4,7 +4,7 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import type { LatLng } from "@/lib/types";
-import { fitPoints, pinClass, syncPins, type MapLayers, type Marker } from "@/lib/mapLayers";
+import { fitPoints, pinClass, screenShifts, syncPins, type MapLayers, type Marker } from "@/lib/mapLayers";
 
 /** Free vector tiles, no key needed. */
 const STYLE = "https://tiles.openfreemap.org/styles/liberty";
@@ -39,6 +39,18 @@ export function OsmMap({
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const pinsRef = useRef(new Map<string, Pin>());
+  /** Pins on the same spot of the screen side by side; again after every zoom. */
+  const spreadPins = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const pins = [...pinsRef.current.values()];
+    const shifts = screenShifts(pins, (p) => map.project(toLngLat(p.data.position)));
+    for (const p of pins) p.marker.setOffset([shifts.get(p) ?? 0, 0]);
+  };
+  const spreadRef = useRef(spreadPins);
+  useEffect(() => {
+    spreadRef.current = spreadPins;
+  });
   const [loaded, setLoaded] = useState(false);
   const clickRef = useRef(onMarkerClick);
   useEffect(() => {
@@ -57,6 +69,7 @@ export function OsmMap({
       // Without it the WebGL canvas comes out blank when printed.
       canvasContextAttributes: { preserveDrawingBuffer: staticView },
     });
+    map.on("zoom", () => spreadRef.current());
     if (!staticView) map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     map.on("load", () => {
       map.addSource("legs", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -135,6 +148,7 @@ export function OsmMap({
       },
       remove: (pin) => pin.marker.remove(),
     });
+    spreadRef.current();
   }, [layers, highlightId]);
 
   // Fit to the visible stops when the selection changes
