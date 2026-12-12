@@ -368,7 +368,14 @@ function RailDay({
         <strong>{date ? date.getUTCDate() : dayIndex + 1}</strong>
       </span>
       <span className="rail-text">
-        <strong>{title}</strong>
+        {date ? (
+          <strong>
+            <span className="rail-num">{dayIndex + 1}</span>
+            {formatDayLabel(date, lang)}
+          </strong>
+        ) : (
+          <strong>{title}</strong>
+        )}
         <small>{summary}</small>
       </span>
       {warn > 0 && (
@@ -470,7 +477,7 @@ function DayColumn(
         <div className="grow day-title">
           <h2>
             {t("common.day", { day: dayIndex + 1 })}
-            {tl?.date && ` · ${formatDayLabel(tl.date, lang)}`}
+            {tl?.date && <span className="nowrap"> · {formatDayLabel(tl.date, lang)}</span>}
             {day.label && <span className="day-label"> · {day.label}</span>}
           </h2>
           <div className="day-sub">
@@ -523,7 +530,7 @@ function DayColumn(
           </button>
         )}
       </div>
-      {props.rentals?.map((r) => (
+      {props.rentals?.filter((r) => r.phase !== "pickup").map((r) => (
         <RentalStrip key={r.rental.id} rental={r} color={props.rentalColors.get(r.rental.id)} onReveal={props.onReveal} />
       ))}
       <ColumnBody {...props} empty={t("board.dayEmpty")}>
@@ -601,9 +608,9 @@ function NightStrip({
     );
   }
   const { stay, night: n, nights } = night;
-  const checkIn = stay.stay?.checkIn ? t("board.checkInFrom", { time: stay.stay.checkIn }) : t("board.checkIn");
   const checkOut = stay.stay?.checkOut ? t("board.checkOutBy", { time: stay.stay.checkOut }) : t("board.checkOut");
-  const detail = [nights === 1 ? t("board.oneNight") : t("board.nightOf", { n, nights }), n === 1 && checkIn, n === nights && checkOut]
+  // The first night's check-in is on the stay's card, in the same column.
+  const detail = [nights === 1 ? t("board.oneNight") : t("board.nightOf", { n, nights }), n === nights && checkOut]
     .filter(Boolean)
     .join(" · ");
   return (
@@ -758,7 +765,7 @@ const ItemCard = memo(function ItemCard({
     >
       <div className="head">
         <span className="kind">
-          {item.transport?.kind ? t(`transportKind.${item.transport.kind}`) : t(`cardKind.${item.type}`)}
+          <span aria-hidden>{itemIcon(item)}</span> {item.transport?.kind ? t(`transportKind.${item.transport.kind}`) : t(`cardKind.${item.type}`)}
         </span>
         <span className="tools">
           <button className="icon-btn" aria-label={t("common.edit")} title={t("common.edit")} onClick={stop(() => onEdit(item.id))}>
@@ -968,8 +975,8 @@ const LegRow = memo(function LegRow({
         <span>{t("board.addLocations")}</span>
       )}
       {directions && (
-        <a href={directions} target="_blank" rel="noreferrer" title={t("board.directions")} style={{ marginLeft: "auto" }}>
-          ↗
+        <a className="leg-route" href={directions} target="_blank" rel="noreferrer" title={t("board.directions")}>
+          {t("board.routeLink")} ↗
         </a>
       )}
       {fresh?.transit?.length ? <TransitRoute route={fresh} /> : null}

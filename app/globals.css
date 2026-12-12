@@ -665,6 +665,18 @@ body:has(.home)::before {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.rail-num {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: 6px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
 .rail-text small {
   font-size: 12px;
   color: var(--muted);
@@ -846,6 +858,10 @@ body:has(.home)::before {
   font-size: 12px;
   color: var(--muted);
 }
+.day-sub > span,
+.nowrap {
+  white-space: nowrap;
+}
 /* The day's start time reads as text; a click edits it. */
 .day-sub label {
   display: inline-flex;
@@ -1024,12 +1040,11 @@ body:has(.home)::before {
   align-items: center;
   min-height: 20px;
 }
-/* What the card is, as a small grey caption: colour is kept for the days and the warnings. */
+/* What the card is: its icon and a word. Colour is kept for the days and the warnings. */
 .item .kind {
   flex: 1;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--muted);
 }
 .item .title {
@@ -1047,10 +1062,10 @@ body:has(.home)::before {
   font-size: 12px;
   color: var(--muted);
 }
-/* Navigate stays in view: it is what you reach for on the way. */
+/* Navigate stays in view – it is what you reach for on the way – but quietly. */
 .item .icon-btn.nav {
   margin: -6px -6px -6px 0;
-  background: var(--accent-soft);
+  background: none;
   color: var(--accent);
 }
 .item .icon-btn.nav:hover {
@@ -1069,9 +1084,10 @@ body:has(.home)::before {
 .item:focus-within .tools {
   opacity: 1;
 }
-@media (hover: none) {
+/* A touch screen has no hover: the tools are always there. */
+@media (hover: none), (pointer: coarse) {
   .item .tools {
-    opacity: 0.7;
+    opacity: 1;
   }
 }
 .badge {
@@ -1281,13 +1297,15 @@ a.badge:hover {
   margin-left: 16px;
   min-height: 26px;
 }
-/* How you get there reads as text; a click changes it. */
+/* How you get there: quiet, with a small arrow that says a click changes it. */
 .leg select {
   width: auto;
-  padding: 0 2px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: none;
+  padding: 0 16px 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%23888' stroke-width='1.4'/%3E%3C/svg%3E")
+    no-repeat right 5px center;
   color: inherit;
   font-size: 12px;
   appearance: none;
@@ -1295,9 +1313,12 @@ a.badge:hover {
 }
 .leg select:hover,
 .leg select:focus {
-  border-color: var(--border);
-  background: var(--surface);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
   color: var(--text);
+}
+.leg-route {
+  margin-left: auto;
+  white-space: nowrap;
 }
 .leg input {
   width: 56px;

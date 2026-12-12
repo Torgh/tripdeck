@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { routeKey } from "./geo";
-import { buildLayers, fitPoints, syncPins, type Marker } from "./mapLayers";
+import { buildLayers, fitPoints, spreadPins, syncPins, type Marker } from "./mapLayers";
 import type { Item, Trip } from "./types";
 
 const hotel: Item = { id: "h", type: "stay", title: "Hotel", location: { lat: 21.162, lng: -86.823 }, stay: { nights: 2 } };
@@ -150,5 +150,15 @@ describe("buildLayers with several days", () => {
     const ids = (days: string[]) => buildLayers(t, days).markers.filter((m) => !m.stop).map((m) => m.item.id);
     expect(ids(["d1", "d2"])).toEqual(["h", "t"]);
     expect(ids(["d2", "ideas"])).toEqual(["t", "i"]);
+  });
+});
+
+describe("spreadPins", () => {
+  it("sets pins on the same spot side by side and leaves the rest alone", () => {
+    const pin = (key: string, lat: number, lng: number): Marker =>
+      ({ key, item: hotel, position: { lat, lng }, label: key, color: "", title: key }) as Marker;
+    const [a, b, c, far] = spreadPins([pin("1", 35.85, 14.48), pin("2", 35.8501, 14.4801), pin("3", 35.85, 14.48), pin("4", 35.9, 14.5)]);
+    expect([a.shiftPx, b.shiftPx, c.shiftPx]).toEqual([-24, 0, 24]);
+    expect(far.shiftPx).toBeUndefined();
   });
 });

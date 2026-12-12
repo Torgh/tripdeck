@@ -128,6 +128,7 @@ export function MapView({ layers, fitKey, highlightId, onPinTap }: Props) {
       pin.style.background = m.color;
       pin.firstElementChild!.textContent = m.label;
       marker.setLngLat(toLngLat(m.position));
+      marker.setOffset([m.shiftPx ?? 0, 0]);
     };
     syncPins(pinsRef.current, layers.markers, {
       create: (m) => {

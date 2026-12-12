@@ -20,6 +20,27 @@ export interface Marker {
   stop?: boolean;
   /** That place's name (the card is its tour). */
   stopName?: string;
+  /** Pixels to the side, so pins on the same spot (a flight and the rental at the airport) don't hide each other. */
+  shiftPx?: number;
+}
+
+/** Pin width plus a little room. */
+const PIN_SPREAD_PX = 24;
+
+/** Pins on the same spot, side by side in their order instead of one on top of the other. */
+export function spreadPins(markers: Marker[]): Marker[] {
+  const groups: Marker[][] = [];
+  for (const m of markers) {
+    if (m.stop) continue;
+    const group = groups.find((g) => haversineM(g[0].position, m.position) < SAME_SPOT_M);
+    if (group) group.push(m);
+    else groups.push([m]);
+  }
+  const shift = new Map<Marker, number>();
+  for (const g of groups) {
+    if (g.length > 1) g.forEach((m, i) => shift.set(m, Math.round((i - (g.length - 1) / 2) * PIN_SPREAD_PX)));
+  }
+  return markers.map((m) => (shift.has(m) ? { ...m, shiftPx: shift.get(m) } : m));
 }
 
 export interface Line {
@@ -191,6 +212,6 @@ export function buildLayers(trip: Trip, days: string | readonly string[] | null,
     }
   }
 
-  return { markers, lines };
+  return { markers: spreadPins(markers), lines };
 }
 
