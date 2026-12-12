@@ -108,6 +108,16 @@ export function auditTrip(trip: Trip, timelines: DayTimeline[]): Finding[] {
         fix: "update_item transport.to_place_query (keep kind, from, to and number)",
       });
     }
+    if (d !== undefined && item.dive?.prep && !item.dive.prep.details?.trim()) {
+      out.push({
+        level: "check",
+        kind: "dive",
+        message: `${name(item)} (${where(d)}) has only the summary of its dive preparation: on the phone, away from the computer DiveDeck runs on, that is all there is to read.`,
+        itemId: id,
+        dayIndex: d,
+        fix: "read the preparation from DiveDeck (get_trip_plans) and save_dive_prep details with its text",
+      });
+    }
   }
 
   // Travel times that are only straight-line estimates, and the timeline's own warnings.

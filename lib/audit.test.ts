@@ -78,6 +78,17 @@ describe("auditTrip", () => {
     expect(kinds("dives")).toEqual(["no-currency", "status-vs-notes"]);
   });
 
+  it("flags a dive preparation the phone could only show as a summary", () => {
+    const prep = { status: "check" as const, summary: "First cenotes.", url: "http://localhost:3001/trips/t#card-d", updatedAt: "" };
+    const cave = { ...dives, notes: undefined, booking: undefined, dive: { dives: 2, gas: "air" as const, prep } };
+    const prepFindings = (item: Item) => {
+      const t2 = tripWith([[item]]);
+      return auditTrip(t2, computeTripTimeline(t2)).filter((f) => f.kind === "dive" && f.itemId === "dives");
+    };
+    expect(prepFindings(cave).map((f) => f.fix)).toEqual([expect.stringContaining("save_dive_prep details")]);
+    expect(prepFindings({ ...cave, dive: { ...cave.dive, prep: { ...prep, details: "- Rule of thirds" } } })).toEqual([]);
+  });
+
   it("flags travel times that are only straight-line estimates", () => {
     const leg = findings.find((f) => f.kind === "estimated-leg" && f.itemId === "hotel")!;
     expect(leg.level).toBe("check");
