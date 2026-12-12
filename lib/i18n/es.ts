@@ -330,6 +330,8 @@ export const es: Messages = {
     booking: "Reserva",
     provider: "Proveedor",
     bookingRef: "Referencia",
+    noReference: "La confirmación no tiene número de reserva",
+    noReferencePlaceholder: "sin número – el operador no lo da",
     link: "Enlace",
     notes: "Notas",
     setDeparture: "Indica la hora de salida para poder introducir la de llegada.",

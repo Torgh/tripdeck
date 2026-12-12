@@ -85,7 +85,7 @@ export function auditTrip(trip: Trip, timelines: DayTimeline[]): Finding[] {
         message: `${name(item)} (${where(d)}) is booked${item.booking?.provider ? ` with ${item.booking.provider}` : ""} but has no booking number.`,
         itemId: id,
         dayIndex: d,
-        fix: "find it in the confirmation (mail, app) and update_item booking.reference – never guess it",
+        fix: "find it in the confirmation (mail, app) and update_item booking.reference – never guess it; if the confirmation has none, ask the user about booking.no_reference",
       });
     }
     if (d !== undefined && !item.location) {

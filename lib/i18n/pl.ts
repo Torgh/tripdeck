@@ -340,6 +340,8 @@ export const pl: Messages = {
     booking: "Rezerwacja",
     provider: "Dostawca",
     bookingRef: "Numer rezerwacji",
+    noReference: "Potwierdzenie nie ma numeru rezerwacji",
+    noReferencePlaceholder: "brak numeru – operator go nie podaje",
     link: "Link",
     notes: "Notatki",
     setDeparture: "Ustaw godzinę odjazdu, aby wpisać godzinę przybycia.",

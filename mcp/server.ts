@@ -111,7 +111,7 @@ How to work:
 - Days with time to spare: get_trip lists the ideas near them ("Time to spare – ideas nearby"). Offer them to the user, and move the ones they want with move_item.
 - Before reordering a day, call optimize_day for real travel times, then decide (meals, sunset, heat, opening hours) and apply with reorder_day. Explain your reasoning briefly.
 - Booking confirmations: if you have Gmail (or another mail) tools, search for confirmations (Booking.com, GetYourGuide, Viator, Airbnb, airlines, ferries, car / scooter rentals, dive centres), then add one card per booking on the right day with provider, reference, times and price. Never invent booking numbers.
-- Booking status: booking.status "confirmed", "pending" (paid or requested, not confirmed yet) or "todo" (still to book); booking.book_by is the last day to book or confirm it, when there is one (an operator's deadline, ferries or tours that sell out in season) – ask the user rather than invent it. get_trip lists the pending and to-book ones, bookings without their booking number, and nights with nowhere to sleep, under "To sort out", what has a deadline first – mention them.
+- Booking status: booking.status "confirmed", "pending" (paid or requested, not confirmed yet) or "todo" (still to book); booking.book_by is the last day to book or confirm it, when there is one (an operator's deadline, ferries or tours that sell out in season) – ask the user rather than invent it. get_trip lists the pending and to-book ones, bookings without their booking number, and nights with nowhere to sleep, under "To sort out", what has a deadline first – mention them. When a confirmation really has no booking number (some operators confirm by WhatsApp without one), ask the user and, if they agree, set booking.no_reference instead of a made-up number.
 - Checking a plan: audit_trip goes through the whole trip in one call – notes that contradict the booking status, missing booking numbers, arrival places and locations, travel times that are only estimates, prices without a currency, timing, dive and clock warnings, nights without a bed, entry rules. Run it when the user asks to check or tidy a trip, or before the trip; go through the findings with them and fix what they agree to.
 - Entry & paperwork (visas, passport rules, arrival forms, driving permits): research them on the web yourself for the trip's passports (update_trip passports – ask which passports when get_trip says they are not set) and save them with save_entry_check, whose description says what to look for. The board shows them under 🛂, the open ones with deadlines under "To sort out". When get_trip says they are missing or out of date, offer to check; mark one done with set_entry_done when the user says it is sorted. Never present entry rules from memory as certain.
 - Expenses during the trip (meals, taxis, tickets bought on the spot): add_expense with the amount and its currency, from receipts, bank notifications or what the user says; get_trip shows what was spent against the plan, and trip_summary recaps the trip.
@@ -244,6 +244,7 @@ function itemLine(item: Item, fullNotes = false): string {
       `booked: ${[item.booking.provider, item.booking.reference, item.booking.price].filter(Boolean).join(" ")}${item.booking.paid ? " (paid)" : ""}`,
     );
   }
+  if (item.booking?.noReference && !item.booking.reference) bits.push("no booking number (the operator gives none)");
   if (item.booking?.onSite) bits.push(`to pay on site: ${item.booking.onSite}${item.booking.cash ? " (cash only)" : ""}`);
   if (item.booking?.status) bits.push(`status: ${BOOKING_STATUS_ICON[item.booking.status]} ${BOOKING_STATUS_LABEL[item.booking.status]}`);
   if (item.booking?.bookBy) bits.push(`book by ${item.booking.bookBy}`);
@@ -575,6 +576,12 @@ const cardFields = {
         .describe(
           'YYYY-MM-DD: the last day to book or confirm it (seats sell out, the operator\'s deadline). To sort out lists it by this date; "" clears it',
         ),
+      no_reference: z
+        .boolean()
+        .optional()
+        .describe(
+          "The operator gives no booking number: the confirmation has none. Only when the user agrees, after you saw the confirmation; it stops To sort out asking for the number. false undoes it",
+        ),
       status: z
         .enum(["confirmed", "pending", "todo"])
         .optional()
@@ -674,8 +681,9 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
     item.tour = stops.length ? { stops } : undefined;
   }
   if (a.booking) {
-    const { on_site, book_by, ...rest } = a.booking;
+    const { on_site, book_by, no_reference, ...rest } = a.booking;
     item.booking = { ...item.booking, ...rest };
+    if (no_reference !== undefined) item.booking.noReference = no_reference || undefined;
     if (on_site !== undefined) item.booking.onSite = on_site || undefined;
     if (book_by !== undefined) item.booking.bookBy = book_by || undefined;
   }

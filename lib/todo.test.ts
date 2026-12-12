@@ -52,6 +52,12 @@ describe("tripTodos", () => {
     ]);
   });
 
+  it("stops asking for the booking number when the operator gives none", () => {
+    const dives: Item = { ...card("dives", "confirmed"), type: "dive", booking: { status: "confirmed", provider: "The Cenote Guy" } };
+    expect(tripTodos(tripWith([[dives]])).map((x) => todoLabel(x))).toEqual(["dives (day 1): no booking number yet"]);
+    expect(tripTodos(tripWith([[{ ...dives, booking: { ...dives.booking, noReference: true } }]]))).toEqual([]);
+  });
+
   it("has nothing to do for a booked-up trip", () => {
     expect(tripTodos(tripWith([[stay("hotel", 1), card("dives", "confirmed")], [card("museum")]]))).toEqual([]);
   });
