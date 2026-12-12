@@ -60,6 +60,21 @@ describe("computeDayTimeline", () => {
     expect(tl.entries[0].legEstimated).toBe(true);
   });
 
+  it("lets a few minutes' delay pass for a museum with nothing booked, not for a tour or a ticket", () => {
+    const walk: Item = { id: "w", type: "place", title: "Walk", startTime: "13:00", durationMin: 60 };
+    const lateBy = (next: Item, minutes: number) => {
+      const trip = tripWith([[walk, next]]);
+      trip.legs[legKey("w", next.id)] = { mode: "BOAT", manualMin: minutes };
+      return computeDayTimeline(trip, 0).entries[1].issues.map((i) => i.message);
+    };
+    const museum: Item = { id: "m", type: "place", title: "Museum", startTime: "14:00", durationMin: 90 };
+    expect(lateBy(museum, 8)).toEqual([]);
+    expect(lateBy(museum, 20)).toEqual([expect.stringMatching(/20 min after the fixed start 14:00/)]);
+    // A timed ticket, or a tour that leaves without you: 5 minutes is already worth knowing.
+    expect(lateBy({ ...museum, booking: { status: "confirmed" } }, 8)).toEqual([expect.stringMatching(/8 min after/)]);
+    expect(lateBy({ ...museum, type: "activity" }, 8)).toEqual([expect.stringMatching(/8 min after/)]);
+  });
+
   it("treats a stay's time as the earliest check-in, not an appointment", () => {
     const tour: Item = { id: "t", type: "activity", title: "Tour", startTime: "13:00", durationMin: 60 };
     const late: Item = { id: "s", type: "stay", title: "Resort", startTime: "14:00", stay: { nights: 1 } };

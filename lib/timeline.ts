@@ -53,6 +53,18 @@ export interface DayTimeline {
 
 /** Lateness tolerated before a fixed-time item is flagged. */
 const LATE_TOLERANCE_MIN = 5;
+/**
+ * …and for a place or a meal with nothing booked (a museum, a walk, lunch), whose time is a plan
+ * rather than an appointment: a few minutes later changes nothing.
+ */
+const SOFT_LATE_TOLERANCE_MIN = 15;
+
+/** A time you can be a few minutes late for: a place or a meal, with no ticket or table booked. */
+function softStart(item: Item): boolean {
+  if (item.type !== "place" && item.type !== "food") return false;
+  const b = item.booking;
+  return !b || !(b.status || b.reference?.trim() || b.provider?.trim() || b.price?.trim());
+}
 
 export function durationOf(item: Item): number {
   return item.durationMin ?? DEFAULT_DURATION_MIN[item.type];
@@ -192,7 +204,7 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
         issues.push({ level: "info", message: t("issue.beforeCheckIn", { at: formatHm(cursor), checkIn: formatHm(checkIn) }) });
       }
     } else if (fixedStart != null) {
-      if (cursor > fixedStart + LATE_TOLERANCE_MIN) {
+      if (cursor > fixedStart + (softStart(item) ? SOFT_LATE_TOLERANCE_MIN : LATE_TOLERANCE_MIN)) {
         issues.push({
           level: "warn",
           message: t("issue.late", { at: formatHm(cursor), min: Math.round(cursor - fixedStart), start: item.startTime! }),
