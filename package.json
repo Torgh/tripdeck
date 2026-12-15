@@ -24,7 +24,7 @@
     "node": ">=20.9"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.17.0",
+    "@anthropic-ai/sdk": "^1.20.0",
     "@capacitor/android": "^9.2.0",
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.2.0",
@@ -35,9 +35,9 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@vis.gl/react-google-maps": "^1.10.2",
-    "maplibre-gl": "^6.20.0",
+    "maplibre-gl": "^6.22.0",
     "nanoid": "^6.0.2",
-    "next": "^16.5.0",
+    "next": "^16.5.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -47,18 +47,18 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
-    "@types/google.maps": "^3.67.0",
-    "@types/node": "^26.6.11",
+    "@types/google.maps": "^3.67.1",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@typescript/native": "npm:typescript@^7.0.2",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "^10",
-    "eslint-config-next": "16.5.0",
+    "eslint-config-next": "16.5.1",
     "sharp": "^0.35.6",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   }
 }
