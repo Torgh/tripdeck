@@ -562,6 +562,11 @@ body:has(.home)::before {
   background: var(--surface);
   border-right: 1px solid var(--border);
 }
+/* The rail scrolls when the days do not fit: its rows keep their height instead of being squeezed
+   (a row's min-height would otherwise let it shrink under its two-line summary). */
+.rail > * {
+  flex-shrink: 0;
+}
 .rail-head {
   display: none;
   align-items: baseline;
