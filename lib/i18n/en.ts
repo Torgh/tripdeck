@@ -643,6 +643,10 @@ export const en = {
   },
   phoneDay: {
     next: "Next",
+    tomorrowLabel: "Done for today · tomorrow",
+    tomorrowAt: "at {time}",
+    tomorrowFrom: "from ~{time}",
+    tomorrowLeave: "leave ~{time}",
     navigateShort: "Navigate",
     voucher: "Voucher",
     onSite: "{amount} on site",

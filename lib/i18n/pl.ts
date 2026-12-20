@@ -687,6 +687,10 @@ export const pl: Messages = {
   },
   phoneDay: {
     next: "Następne",
+    tomorrowLabel: "Na dziś koniec · jutro",
+    tomorrowAt: "o {time}",
+    tomorrowFrom: "od ~{time}",
+    tomorrowLeave: "wyjście ~{time}",
     navigateShort: "Nawiguj",
     voucher: "Voucher",
     onSite: "{amount} na miejscu",

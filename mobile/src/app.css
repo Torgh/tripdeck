@@ -684,6 +684,27 @@ p {
   text-transform: uppercase;
   color: var(--accent);
 }
+/* Today is over: tomorrow's first card on top, a tap opens tomorrow. */
+.card.tomorrow {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 12px 40px 12px 14px;
+  border: 1.5px solid var(--accent);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.tomorrow-go {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  translate: 0 -50%;
+  font-size: 24px;
+  color: var(--accent);
+}
 .next-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
