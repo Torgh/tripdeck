@@ -37,7 +37,7 @@ import { defaultModeTo, rentalsOf, type RentalDay } from "@/lib/rentals";
 import { nightsOf, stayColorIndex, type Night } from "@/lib/stays";
 import { containersOf, useStore } from "@/lib/store";
 import { formatDayLabel, formatDistance, formatDuration, formatHm } from "@/lib/time";
-import { freshRoute, getLeg, type DayTimeline, type Issue, type TimelineEntry } from "@/lib/timeline";
+import { freshRoute, getLeg, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
 import { transitStepLine, vehicleIcon } from "@/lib/transit";
 import {
   BOOKING_STATUS_ICON,
@@ -724,6 +724,7 @@ function SortableItem(
       <ItemCard
         item={item}
         entry={entry}
+        tripId={trip.id}
         issues={[...(entry?.issues ?? []), ...(warnings.get(item.id) ?? [])]}
         highlighted={props.highlightId === item.id}
         nav={nav}
@@ -738,6 +739,7 @@ function SortableItem(
 }
 
 interface CardProps extends Pick<BoardHandlers, "onHighlight" | "onEdit" | "onSuggest"> {
+  tripId: string;
   item: Item;
   entry?: TimelineEntry;
   issues: Issue[];
@@ -749,7 +751,8 @@ interface CardProps extends Pick<BoardHandlers, "onHighlight" | "onEdit" | "onSu
 }
 
 const sameIssues = (a: Issue[], b: Issue[]) =>
-  a.length === b.length && a.every((x, i) => x.level === b[i].level && x.message === b[i].message);
+  a.length === b.length &&
+  a.every((x, i) => x.level === b[i].level && x.message === b[i].message && x.fix?.label === b[i].fix?.label);
 
 /**
  * The timeline and warnings are rebuilt on every edit, so a card compares what it shows from them:
@@ -757,6 +760,7 @@ const sameIssues = (a: Issue[], b: Issue[]) =>
  */
 function sameCard(a: CardProps, b: CardProps) {
   return (
+    a.tripId === b.tripId &&
     a.item === b.item &&
     a.highlighted === b.highlighted &&
     a.nav === b.nav &&
@@ -773,6 +777,7 @@ function sameCard(a: CardProps, b: CardProps) {
 }
 
 const ItemCard = memo(function ItemCard({
+  tripId,
   item,
   entry,
   issues,
@@ -786,6 +791,12 @@ const ItemCard = memo(function ItemCard({
 }: CardProps) {
   const t = useT();
   const pin = placeUrl(item);
+  const moveItem = useStore((s) => s.moveItem);
+  const updateDay = useStore((s) => s.updateDay);
+  const applyFix = (fix: IssueFix) => {
+    if (fix.dayStart) updateDay(tripId, fix.dayStart.dayId, { startTime: fix.dayStart.time });
+    if (fix.moveTo) moveItem(tripId, item.id, fix.moveTo.dayId);
+  };
   const stop = (fn: () => void) => (e: React.MouseEvent) => {
     e.stopPropagation();
     fn();
@@ -915,7 +926,21 @@ const ItemCard = memo(function ItemCard({
       {issues.map((i, n) => (
         <div key={n} className={`issue ${i.level}`}>
           <Icon name={i.level === "warn" ? "warn" : "info"} size={13} />
-          <span>{i.message}</span>
+          <span>
+            {i.message}
+            {i.fix && (
+              <>
+                {" "}
+                <button
+                  className="issue-fix"
+                  onClick={stop(() => applyFix(i.fix!))}
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  {i.fix.label}
+                </button>
+              </>
+            )}
+          </span>
         </div>
       ))}
     </article>

@@ -1327,6 +1327,18 @@ a.badge:hover {
 .issue.info {
   color: var(--muted);
 }
+/* A warning's one-click fix, right after it. */
+.issue-fix {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
 
 .leg {
   display: flex;

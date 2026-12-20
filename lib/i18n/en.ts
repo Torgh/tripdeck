@@ -713,6 +713,8 @@ export const en = {
     beforeCheckIn: "Arrives ~{at}, check-in from {checkIn}.",
     late: "Arrives ~{at}, {min} min after the fixed start {start}.",
     closedDay: "Closed on this weekday according to Google.",
+    fixStart: "Start the day at {time}",
+    fixMove: "Move to {day}",
     mayBeClosed: "May be closed {from}–{to}.",
   },
   clock: {
