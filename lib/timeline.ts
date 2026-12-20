@@ -2,7 +2,7 @@ import { estimateMinutes, routeKey } from "./geo";
 import { translator, type Lang } from "./i18n";
 import { defaultModeTo } from "./rentals";
 import { tripDayDate } from "./itinerary";
-import { formatHm, parseHm } from "./time";
+import { formatDayLabel, formatHm, parseHm } from "./time";
 import {
   DEFAULT_DURATION_MIN,
   isRoutable,
@@ -18,6 +18,15 @@ import {
 export interface Issue {
   level: "warn" | "info";
   message: string;
+  /** A one-click way to clear it, when there is an obvious one. */
+  fix?: IssueFix;
+}
+
+/** What the board's button next to a warning does: start the day earlier, or move the card to another day. */
+export interface IssueFix {
+  label: string;
+  dayStart?: { dayId: string; time: string };
+  moveTo?: { dayId: string };
 }
 
 export interface TimelineEntry {
@@ -159,6 +168,17 @@ export function opensOn(periods: OpeningPeriod[] | undefined, weekday: number): 
   return periods.some((p) => !p.close || p.open.day === weekday);
 }
 
+/** The trip's day nearest to `dayIndex` (the later one on a tie) on which the place opens. */
+function nearestOpenDay(trip: Trip, dayIndex: number, periods: OpeningPeriod[] | undefined): number | undefined {
+  for (let d = 1; d < trip.days.length; d++) {
+    for (const i of [dayIndex + d, dayIndex - d]) {
+      const date = i >= 0 && i < trip.days.length ? tripDayDate(trip, i) : undefined;
+      if (date && opensOn(periods, date.getUTCDay())) return i;
+    }
+  }
+  return undefined;
+}
+
 export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "en"): DayTimeline {
   const t = translator(lang);
   const day = trip.days[dayIndex];
@@ -205,9 +225,17 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
       }
     } else if (fixedStart != null) {
       if (cursor > fixedStart + (softStart(item) ? SOFT_LATE_TOLERANCE_MIN : LATE_TOLERANCE_MIN)) {
+        const lateMin = Math.round(cursor - fixedStart);
+        // Leaving earlier helps only when the delay builds up from the day's start, not from an earlier appointment.
+        const dayStart = (parseHm(day.startTime) ?? 9 * 60) - lateMin;
+        const fix =
+          !entries.some((e) => e.fixed) && dayStart >= 0
+            ? { label: t("issue.fixStart", { time: formatHm(dayStart) }), dayStart: { dayId: day.id, time: formatHm(dayStart) } }
+            : undefined;
         issues.push({
           level: "warn",
-          message: t("issue.late", { at: formatHm(cursor), min: Math.round(cursor - fixedStart), start: item.startTime! }),
+          message: t("issue.late", { at: formatHm(cursor), min: lateMin, start: item.startTime! }),
+          fix,
         });
       }
       start = fixedStart;
@@ -218,7 +246,12 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
     if (weekday === undefined) {
       // nothing to check against
     } else if (opensOn(periods, weekday) === false) {
-      issues.push({ level: "warn", message: t("issue.closedDay") });
+      const open = nearestOpenDay(trip, dayIndex, periods);
+      const fix =
+        open !== undefined
+          ? { label: t("issue.fixMove", { day: formatDayLabel(tripDayDate(trip, open)!, lang) }), moveTo: { dayId: trip.days[open].id } }
+          : undefined;
+      issues.push({ level: "warn", message: t("issue.closedDay"), fix });
     } else if (fixedStart == null && isOpenDuring(periods, weekday, start, end) === false) {
       issues.push({ level: "warn", message: t("issue.mayBeClosed", { from: formatHm(start), to: formatHm(end) }) });
     }

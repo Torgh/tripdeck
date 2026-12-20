@@ -135,4 +135,37 @@ describe("computeDayTimeline", () => {
     const tl = computeDayTimeline(tripWith([[museum]]), 0); // 2026-06-01 is a Monday
     expect(tl.entries[0].issues[0].message).toMatch(/Closed/);
   });
+
+  it("offers to move a closed place to the nearest day it opens", () => {
+    const museum: Item = {
+      id: "m",
+      type: "place",
+      title: "Museum",
+      place: { openingPeriods: [{ open: { day: 2, hour: 9, minute: 0 }, close: { day: 2, hour: 17, minute: 0 } }] },
+    };
+    // Mon 1 – Thu 4 June: it opens only on Tuesday, day 2.
+    const trip = tripWith([[], [], [museum], []]);
+    expect(computeDayTimeline(trip, 2).entries[0].issues[0].fix).toEqual({
+      label: "Move to Tue 2 Jun",
+      moveTo: { dayId: trip.days[1].id },
+    });
+    // A trip without a Tuesday has nowhere to move it.
+    const short = tripWith([[museum]]);
+    expect(computeDayTimeline(short, 0).entries[0].issues[0].fix).toBeUndefined();
+  });
+
+  it("offers to start the day earlier when the delay builds up from the start", () => {
+    const walk: Item = { id: "w", type: "place", title: "Walk", durationMin: 240 };
+    const tour: Item = { id: "t", type: "activity", title: "Tour", startTime: "13:00", durationMin: 60 };
+    const trip = tripWith([[walk, tour]]);
+    trip.legs[legKey("w", "t")] = { mode: "BOAT", manualMin: 30 };
+    // 09:00 + 4 h + 30 min = 13:30, half an hour late.
+    expect(computeDayTimeline(trip, 0).entries[1].issues[0].fix).toEqual({
+      label: "Start the day at 08:30",
+      dayStart: { dayId: trip.days[0].id, time: "08:30" },
+    });
+    // After a fixed appointment, leaving the hotel earlier changes nothing.
+    trip.items.w = { ...walk, startTime: "09:00" };
+    expect(computeDayTimeline(trip, 0).entries[1].issues[0].fix).toBeUndefined();
+  });
 });

@@ -716,6 +716,8 @@ export const es: Messages = {
     beforeCheckIn: "Llega ~{at}, check-in desde las {checkIn}.",
     late: "Llega ~{at}, {min} min después de la hora fija {start}.",
     closedDay: "Cerrado este día de la semana según Google.",
+    fixStart: "Empezar el día a las {time}",
+    fixMove: "Mover al {day}",
     mayBeClosed: "Puede estar cerrado {from}–{to}.",
   },
   clock: {
