@@ -10,6 +10,7 @@
   --accent-soft: #cffafe;
   --accent-text: #ffffff;
   --warn: #b45309;
+  --danger: #b91c1c;
   --warn-soft: #fef3c7;
   --info: #1d4ed8;
   --info-soft: #dbeafe;
@@ -37,6 +38,7 @@
     --muted: #ab9fc4;
     --accent: #22d3ee;
     --accent-soft: #083344;
+    --danger: #f87171;
     --accent-text: #042f3a;
     --warn: #fbbf24;
     --warn-soft: #3a2a07;
@@ -997,6 +999,11 @@ p {
 }
 .budget-bar.over > div {
   background: var(--warn);
+}
+/* A deadline already behind us. */
+.overdue-text {
+  color: var(--danger);
+  font-weight: 600;
 }
 .warn-text {
   color: var(--warn);

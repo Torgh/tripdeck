@@ -629,8 +629,13 @@ body:has(.home)::before {
   background: var(--accent-soft);
   border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }
-.rail-day.today .rail-text strong::after {
-  content: " ●";
+/* Today: the day's number in the logo's sunset, at the start of the label where a narrow rail never cuts it. */
+.rail-day.today .rail-num {
+  background: var(--sun-soft);
+  color: var(--sun-text);
+  box-shadow: inset 0 0 0 1px var(--sun-line);
+}
+.rail-day.today .rail-chip strong {
   color: var(--sun-text);
 }
 .rail-day.drop {
@@ -1151,6 +1156,12 @@ body:has(.home)::before {
 .badge.status-pending {
   background: var(--warn-soft);
   color: var(--warn);
+}
+/* A deadline already behind us. */
+.badge.overdue {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+  font-weight: 600;
 }
 .badge.status-todo {
   background: var(--info-soft);
@@ -1993,4 +2004,47 @@ legend {
 .summary-icon {
   font-size: 20px;
   line-height: 1.2;
+}
+
+/* After a change on the board: what happened, and a way back (Ctrl+Z works too). */
+.undo-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 6px 6px 6px 16px;
+  border-radius: 12px;
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: 0 8px 24px rgb(2 6 23 / 0.25);
+  font-size: 14px;
+}
+.undo-toast .grow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.undo-toast .undo-btn {
+  flex: none;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  /* The note is dark on a light page and light on a dark one. */
+  color: light-dark(#67e8f9, #0e7490);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.undo-toast .undo-btn:hover {
+  background: color-mix(in srgb, var(--surface) 14%, transparent);
+}
+.undo-toast .icon-btn {
+  color: inherit;
+  opacity: 0.7;
 }

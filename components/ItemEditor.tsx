@@ -7,6 +7,7 @@ import { centroid } from "@/lib/geo";
 import { formatMoney, parsePrice } from "@/lib/money";
 import { rentalSummary } from "@/lib/rentals";
 import { guessType, itemFieldsFromPlace } from "@/lib/places";
+import { undoable } from "@/lib/undo";
 import { newId, useStore } from "@/lib/store";
 import { tripDayDate, tripDayLabel } from "@/lib/itinerary";
 import { formatDuration, formatHm, isoDate, parseHm } from "@/lib/time";
@@ -196,10 +197,9 @@ export function ItemEditor({
               className="btn danger"
               style={{ marginRight: "auto" }}
               onClick={() => {
-                if (confirm(t("editor.deleteConfirm", { title: existing.title }))) {
-                  removeItem(trip.id, existing.id);
-                  onClose();
-                }
+                // No "are you sure?": Undo in the note that follows brings the card back.
+                undoable(trip.id, t("undo.deleted", { title: existing.title }), () => removeItem(trip.id, existing.id));
+                onClose();
               }}
             >
               {t("common.delete")}

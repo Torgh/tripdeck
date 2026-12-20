@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tripWith } from "./testUtils";
-import { todoLabel, tripTodos } from "./todo";
+import { isOverdue, todoLabel, tripTodos } from "./todo";
 import type { Item } from "./types";
 
 const card = (id: string, status?: "confirmed" | "pending" | "todo"): Item => ({
@@ -43,12 +43,24 @@ describe("tripTodos", () => {
         },
       ],
     } as unknown as NonNullable<typeof trip.entry>;
-    expect(tripTodos(trip).map((x) => todoLabel(x))).toEqual([
+    const dec20 = new Date(2026, 11, 20, 12);
+    expect(tripTodos(trip).map((x) => todoLabel(x, "en", dec20))).toEqual([
       "tour (day 3): to book – by 2027-01-05",
       "Mexico: Tax – by 2027-02-01",
       "ferry (day 2): to book – by 2027-02-20",
       "Mexico: Form",
       "dives (day 1): waiting for confirmation",
+    ]);
+  });
+
+  it("marks a deadline that has passed", () => {
+    const now = new Date(2027, 0, 6, 9); // the morning of 6 Jan
+    expect(isOverdue("2027-01-05", now)).toBe(true);
+    expect(isOverdue("2027-01-06", now)).toBe(false); // the deadline day itself is still in time
+    expect(isOverdue(undefined, now)).toBe(false);
+    const tour: Item = { ...card("tour", "todo"), booking: { status: "todo", bookBy: "2027-01-05" } };
+    expect(tripTodos(tripWith([[tour]])).map((x) => todoLabel(x, "en", now))).toEqual([
+      "tour (day 1): to book – by 2027-01-05 – OVERDUE",
     ]);
   });
 

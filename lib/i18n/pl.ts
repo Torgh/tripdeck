@@ -2,7 +2,17 @@ import type { Messages } from ".";
 import { plural } from "./plural";
 
 export const pl: Messages = {
+  undo: {
+    button: "Cofnij",
+    moved: "Przeniesiono „{title}”",
+    deleted: "Usunięto „{title}”",
+    dayAdded: "Dodano dzień {day}",
+    dayRemoved: "Usunięto dzień {day} – jego karty są w Pomysłach",
+    dayMoved: "Dzień {day} jest teraz dniem {to}",
+    dismiss: "Zamknij",
+  },
   common: {
+    overdue: "po terminie: {date}",
     loading: "Wczytywanie…",
     back: "Wstecz",
     save: "Zapisz",
@@ -215,7 +225,6 @@ export const pl: Messages = {
     bestOrder: "Znajdź najlepszą kolejność na ten dzień",
     optimize: "⚡ Optymalizuj",
     removeDayTitle: "Usuń dzień (jego karty trafią do Pomysłów)",
-    removeDayConfirm: "Usunąć dzień {day}? Jego karty trafią do Pomysłów.",
     today: "● Dziś",
     dayEmpty: "Przeciągnij tu miejsca",
     from: "Start: {place}",
@@ -280,7 +289,6 @@ export const pl: Messages = {
     rentalTitle: "Wynajem: {vehicle}",
     untitled: "Bez nazwy",
     addTitle: "Dodaj do podróży",
-    deleteConfirm: "Usunąć „{title}”?",
     details: "Szczegóły",
     aiTips: "💡 Porady AI",
     type: "Rodzaj",
@@ -411,6 +419,7 @@ export const pl: Messages = {
     addStay: "+ Dodaj nocleg",
   },
   exportMenu: {
+    title: "Eksport: kopia JSON, kalendarz, strona do odczytu, PDF",
     export: "Eksport",
     json: "Kopia zapasowa do ponownego importu",
     ics: "Kalendarz (.ics)",
@@ -780,6 +789,7 @@ export const pl: Messages = {
     altitudeAfter: "Wysokość {m} m {gap} po nurkowaniu – traktuj jak lot (≥{h} godz.).",
   },
   todo: {
+    overdue: " – PO TERMINIE",
     entry: "{country}: {title}",
     entryBy: "{country}: {title} – do {date}",
     night: "Noc po dniu {day}: jeszcze bez noclegu",

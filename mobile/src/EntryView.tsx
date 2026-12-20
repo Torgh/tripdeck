@@ -1,4 +1,5 @@
 import { entryActions, entryState, flag, hostOf } from "@/lib/entry";
+import { isOverdue } from "@/lib/todo";
 import { dayDate, formatDayLabel } from "@/lib/time";
 import type { EntryCheck, EntryLevel, Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
@@ -46,7 +47,11 @@ export function EntryView({ trip, entry }: { trip: Trip; entry?: EntryCheck }) {
                   <span className="grow">
                     {flag(country.code)} {r.title}
                   </span>
-                  {r.dueBy && <span className="warn-text small entry-due">{t("phoneEntry.by", { date: day(r.dueBy) })}</span>}
+                  {r.dueBy && (
+                    <span className={`small entry-due ${isOverdue(r.dueBy) ? "overdue-text" : "warn-text"}`}>
+                      {t(isOverdue(r.dueBy) ? "common.overdue" : "phoneEntry.by", { date: day(r.dueBy) })}
+                    </span>
+                  )}
                 </div>
               </li>
             ))}
@@ -75,7 +80,11 @@ export function EntryView({ trip, entry }: { trip: Trip; entry?: EntryCheck }) {
                     <span>
                       <strong>{r.title}</strong>
                       <span className="muted small"> · {t(`entryKind.${r.kind}`)}</span>
-                      {r.dueBy && !r.done && <span className="warn-text small">{t("phoneEntry.byDot", { date: day(r.dueBy) })}</span>}
+                      {r.dueBy && !r.done && (
+                        <span className={`small ${isOverdue(r.dueBy) ? "overdue-text" : "warn-text"}`}>
+                          {isOverdue(r.dueBy) ? ` · ${t("common.overdue", { date: day(r.dueBy) })}` : t("phoneEntry.byDot", { date: day(r.dueBy) })}
+                        </span>
+                      )}
                     </span>
                     {r.details && <span className="small">{r.details}</span>}
                     {r.url && (

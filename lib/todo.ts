@@ -1,4 +1,5 @@
 import { entryActions } from "./entry";
+import { localIsoDate } from "./itinerary";
 import { translator, type Lang } from "./i18n";
 import { nightsOf } from "./stays";
 import type { BookingStatus, EntryCountry, EntryRequirement, Item, ItemType, Trip } from "./types";
@@ -33,6 +34,11 @@ export function todoDueBy(todo: Todo): string | undefined {
   return undefined;
 }
 
+/** Whether a deadline ("YYYY-MM-DD") is already behind us by the device's calendar. */
+export function isOverdue(dueBy: string | undefined, now: Date = new Date()): boolean {
+  return !!dueBy && dueBy < localIsoDate(now);
+}
+
 /**
  * What has a deadline first, earliest first (entry formalities, bookings with a book-by date); then
  * the other entry formalities, and in trip order: bookings to make or confirm (Ideas last), booking
@@ -65,17 +71,18 @@ function unsortedTodos(trip: Trip): Todo[] {
   return out;
 }
 
-export function todoLabel(todo: Todo, lang: Lang = "en"): string {
+export function todoLabel(todo: Todo, lang: Lang = "en", now: Date = new Date()): string {
   const t = translator(lang);
+  const late = isOverdue(todoDueBy(todo), now) ? t("todo.overdue") : "";
   if (todo.kind === "entry") {
     const { country, requirement: r } = todo;
     const params = { country: country.name, title: r.title };
-    return r.dueBy ? t("todo.entryBy", { ...params, date: r.dueBy }) : t("todo.entry", params);
+    return (r.dueBy ? t("todo.entryBy", { ...params, date: r.dueBy }) : t("todo.entry", params)) + late;
   }
   if (todo.kind === "night") return t("todo.night", { day: todo.dayIndex + 1 });
   if (todo.kind === "reference") return t("todo.noReference", { title: todo.item.title, where: t("todo.day", { day: todo.dayIndex + 1 }) });
   const where = todo.dayIndex === undefined ? t("todo.ideas") : t("todo.day", { day: todo.dayIndex + 1 });
   const label = t(todo.status === "todo" ? "todo.toBook" : "todo.pending", { title: todo.item.title, where });
   const by = todo.item.booking?.bookBy;
-  return by ? label + t("todo.by", { date: by }) : label;
+  return (by ? label + t("todo.by", { date: by }) : label) + late;
 }

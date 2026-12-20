@@ -36,6 +36,7 @@ import { dayColor } from "@/lib/mapLayers";
 import { defaultModeTo, rentalsOf, type RentalDay } from "@/lib/rentals";
 import { nightsOf, stayColorIndex, type Night } from "@/lib/stays";
 import { containersOf, useStore } from "@/lib/store";
+import { undoable } from "@/lib/undo";
 import { formatDayLabel, formatDistance, formatDuration, formatHm } from "@/lib/time";
 import { freshRoute, getLeg, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
 import { transitStepLine, vehicleIcon } from "@/lib/transit";
@@ -219,7 +220,8 @@ export function Board(props: BoardProps) {
     if (a.data.current?.type === "column") {
       const from = trip.days.findIndex((d) => RAIL + d.id === a.id);
       const to = trip.days.findIndex((d) => RAIL + d.id === over?.id);
-      if (from >= 0 && to >= 0 && from !== to) moveDay(trip.id, from, to);
+      if (from >= 0 && to >= 0 && from !== to)
+        undoable(trip.id, t("undo.dayMoved", { day: from + 1, to: to + 1 }), () => moveDay(trip.id, from, to));
     } else if (dragRef.current) {
       let next = dragRef.current;
       const activeId = String(a.id);
@@ -237,7 +239,8 @@ export function Board(props: BoardProps) {
           if (oldIndex !== newIndex) next = { ...next, [container]: arrayMove(list, oldIndex, newIndex) };
         }
       }
-      setContainers(trip.id, next);
+      const title = trip.items[activeId]?.title ?? "";
+      undoable(trip.id, t("undo.moved", { title }), () => setContainers(trip.id, next));
     }
     updateDrag(null);
     setActive(null);
@@ -329,7 +332,11 @@ function DayRail(props: BoardProps & { today?: number; ideasCount: number }) {
         ))}
       </SortableContext>
       {/* Right under the last day: that is where the new one appears. */}
-      <button className="rail-add" onClick={() => addDay(trip.id)} title={t("board.addDay")}>
+      <button
+        className="rail-add"
+        onClick={() => undoable(trip.id, t("undo.dayAdded", { day: trip.days.length + 1 }), () => addDay(trip.id))}
+        title={t("board.addDay")}
+      >
         <Icon name="plus" size={14} />
         <span className="rail-text">{t("board.addDay")}</span>
       </button>
@@ -508,6 +515,10 @@ function DayColumn(
   const updateDay = useStore((s) => s.updateDay);
   const removeDay = useStore((s) => s.removeDay);
   const moveDay = useStore((s) => s.moveDay);
+  const shiftDay = (by: number) =>
+    undoable(trip.id, t("undo.dayMoved", { day: dayIndex + 1, to: dayIndex + 1 + by }), () =>
+      moveDay(trip.id, dayIndex, dayIndex + by),
+    );
   const { setNodeRef } = useDroppable({ id: COL + day.id, data: { type: "container" } });
   const entries = new Map(tl?.entries.map((e) => [e.itemId, e]));
   const located = day.itemIds.filter((id) => trip.items[id]?.location).length;
@@ -553,17 +564,15 @@ function DayColumn(
               disabled: located < 2,
               onSelect: () => props.onOptimize(day.id),
             },
-            dayIndex > 0 && { label: t("board.moveEarlier"), onSelect: () => moveDay(trip.id, dayIndex, dayIndex - 1) },
-            dayIndex < trip.days.length - 1 && {
-              label: t("board.moveLater"),
-              onSelect: () => moveDay(trip.id, dayIndex, dayIndex + 1),
-            },
+            dayIndex > 0 && { label: t("board.moveEarlier"), onSelect: () => shiftDay(-1) },
+            dayIndex < trip.days.length - 1 && { label: t("board.moveLater"), onSelect: () => shiftDay(1) },
             // A dated trip keeps at least one day; an early plan can go back to Ideas only.
             (trip.days.length > 1 || !trip.startDate) && {
               label: t("board.removeDay"),
               hint: t("board.removeDayTitle"),
               danger: true,
-              onSelect: () => confirm(t("board.removeDayConfirm", { day: dayIndex + 1 })) && removeDay(trip.id, day.id),
+              // No "are you sure?": its cards go to Ideas, and Undo brings the day back.
+              onSelect: () => undoable(trip.id, t("undo.dayRemoved", { day: dayIndex + 1 }), () => removeDay(trip.id, day.id)),
             },
           ]}
         />
@@ -612,7 +621,8 @@ function IdeasNearby({ trip, free, dayId }: { trip: Trip; free: FreeDay; dayId: 
           <span className="grow">
             {itemIcon(item)} {item.title} <span className="muted">· {km < 1 ? "<1" : Math.round(km)} km</span>
           </span>
-          <button className="btn small" title={t("board.moveHereTitle")} onClick={() => moveItem(trip.id, item.id, dayId)}>
+          <button className="btn small" title={t("board.moveHereTitle")} onClick={() => undoable(trip.id, t("undo.moved", { title: item.title }), () => moveItem(trip.id, item.id, dayId))}
+          >
             {t("board.moveHere")}
           </button>
         </div>
@@ -814,10 +824,11 @@ const ItemCard = memo(function ItemCard({
   const pin = placeUrl(item);
   const moveItem = useStore((s) => s.moveItem);
   const updateDay = useStore((s) => s.updateDay);
-  const applyFix = (fix: IssueFix) => {
-    if (fix.dayStart) updateDay(tripId, fix.dayStart.dayId, { startTime: fix.dayStart.time });
-    if (fix.moveTo) moveItem(tripId, item.id, fix.moveTo.dayId);
-  };
+  const applyFix = (fix: IssueFix) =>
+    undoable(tripId, fix.label, () => {
+      if (fix.dayStart) updateDay(tripId, fix.dayStart.dayId, { startTime: fix.dayStart.time });
+      if (fix.moveTo) moveItem(tripId, item.id, fix.moveTo.dayId);
+    });
   const stop = (fn: () => void) => (e: React.MouseEvent) => {
     e.stopPropagation();
     fn();

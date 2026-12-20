@@ -13,6 +13,8 @@ const PATHS = {
   lock: "M7 11V8a5 5 0 0110 0v3M6 11h12v9H6z",
   map: "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14",
   import: "M12 3v12M7 10l5 5 5-5M5 21h14",
+  /** Out of the app: an arrow up from a tray, unlike Import's arrow down onto a line. */
+  export: "M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 002 2h12a2 2 0 002-2v-5",
   wallet: "M3 7h15a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7zM3 7l12-4v4M16 13.5h.01",
   passport: "M6 3h12v18H6zM12 13a3 3 0 100-6 3 3 0 000 6zM9 17h6",
   bell: "M6 16v-5a6 6 0 1112 0v5l2 2H4l2-2zM10 21h4",
