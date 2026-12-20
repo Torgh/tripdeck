@@ -298,6 +298,8 @@ function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, next, onSe
   const t = useT();
   const attach = useAttach();
   const attached = attach?.count(item.id) ?? 0;
+  // An idea is not booked yet: no voucher to keep, unless one was already added.
+  const voucher = attach && (dayIndex >= 0 || attached > 0) ? attach : undefined;
   const [open, setOpen] = useState(false);
   const sub = subtitle(trip, item, dayIndex, t, lang);
   // Head for the card the way the plan travels there.
@@ -379,7 +381,7 @@ function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, next, onSe
       </div>
 
       {/* Only Navigate sits beside the title, so the title keeps the card's width; the rest is a quiet row. */}
-      {!next && (pin || attach) && (
+      {!next && (pin || voucher) && (
         <div className={`card-tools${entry ? " timed" : ""}`}>
           {pin && (
             <a className="tool-chip" href={pin} target="_blank" rel="noreferrer" aria-label={t("phoneDay.showOnMap", { title: item.title })}>
@@ -387,11 +389,11 @@ function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, next, onSe
               {t("phoneDay.showOnMapShort")}
             </a>
           )}
-          {attach && (
+          {voucher && (
             <button
               className={`tool-chip${attached ? " has" : ""}`}
               aria-label={t("attachments.button", { title: item.title, n: attached })}
-              onClick={() => attach.open(item.id)}
+              onClick={() => voucher.open(item.id)}
             >
               <Icon name="ticket" size={15} />
               {t("phoneDay.voucher")}
