@@ -31,7 +31,7 @@ import { daySummary } from "@/lib/dayRail";
 import { routeKey } from "@/lib/geo";
 import { LOCALE } from "@/lib/i18n";
 import { ideasForFreeDays, type FreeDay } from "@/lib/ideaFit";
-import { navigationUrl, placeUrl, todayIndex } from "@/lib/itinerary";
+import { navigationUrl, placeUrl, todayIndex, tripDayTitle } from "@/lib/itinerary";
 import { dayColor } from "@/lib/mapLayers";
 import { defaultModeTo, rentalsOf, type RentalDay } from "@/lib/rentals";
 import { nightsOf, stayColorIndex, type Night } from "@/lib/stays";
@@ -450,7 +450,14 @@ function RailIdeas({ shown, onShow, ideasCount }: BoardProps & { ideasCount: num
 
 function IdeasColumn(props: BoardProps & { itemIds: string[]; dragging: boolean }) {
   const t = useT();
+  const lang = useLang();
   const { setNodeRef } = useDroppable({ id: COL + IDEAS, data: { type: "container" } });
+  const { days, startDate } = props.trip;
+  // Where an idea can go without dragging it across the board.
+  const toDays = useMemo(
+    () => days.map((d, i) => ({ id: d.id, label: tripDayTitle({ startDate, days }, i, lang) })),
+    [days, startDate, lang],
+  );
   return (
     <section ref={setNodeRef} className="column">
       <div className="column-head">
@@ -471,7 +478,7 @@ function IdeasColumn(props: BoardProps & { itemIds: string[]; dragging: boolean 
       <ColumnBody {...props} empty={t("board.ideasEmpty")}>
         <SortableContext items={props.itemIds} strategy={verticalListSortingStrategy}>
           {props.itemIds.map((id) =>
-            props.trip.items[id] ? <SortableItem key={id} item={props.trip.items[id]} {...props} /> : null,
+            props.trip.items[id] ? <SortableItem key={id} item={props.trip.items[id]} {...props} toDays={toDays} /> : null,
           )}
         </SortableContext>
       </ColumnBody>
@@ -706,6 +713,7 @@ function SortableItem(
     warnings: Map<string, Issue[]>;
     highlightId?: string;
     ai: boolean;
+    toDays?: DayChoice[];
   },
 ) {
   const { item, entry, warnings, trip } = props;
@@ -732,12 +740,19 @@ function SortableItem(
         nav={nav}
         ghost={isDragging}
         ai={props.ai}
+        toDays={props.toDays}
         onHighlight={props.onHighlight}
         onEdit={props.onEdit}
         onSuggest={props.onSuggest}
       />
     </div>
   );
+}
+
+/** A day an idea can be moved to, as its menu names it. */
+interface DayChoice {
+  id: string;
+  label: string;
 }
 
 interface CardProps extends Pick<BoardHandlers, "onHighlight" | "onEdit" | "onSuggest"> {
@@ -750,6 +765,8 @@ interface CardProps extends Pick<BoardHandlers, "onHighlight" | "onEdit" | "onSu
   nav?: string;
   ghost: boolean;
   ai: boolean;
+  /** On an idea: the days it can be moved to from its menu. */
+  toDays?: DayChoice[];
 }
 
 const sameIssues = (a: Issue[], b: Issue[]) =>
@@ -768,6 +785,7 @@ function sameCard(a: CardProps, b: CardProps) {
     a.nav === b.nav &&
     a.ghost === b.ghost &&
     a.ai === b.ai &&
+    a.toDays === b.toDays &&
     a.onHighlight === b.onHighlight &&
     a.onEdit === b.onEdit &&
     a.onSuggest === b.onSuggest &&
@@ -787,6 +805,7 @@ const ItemCard = memo(function ItemCard({
   nav,
   ghost,
   ai,
+  toDays,
   onHighlight,
   onEdit,
   onSuggest,
@@ -824,6 +843,16 @@ const ItemCard = memo(function ItemCard({
             <button className="icon-btn" aria-label={t("board.tips")} title={t("board.tips")} onClick={stop(() => onEdit(item.id, "tips"))}>
               <Icon name="bulb" size={15} />
             </button>
+          )}
+          {!!toDays?.length && (
+            <span onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+              <Menu
+                label={t("board.toDay")}
+                className="icon-btn"
+                button={<Icon name="open" size={15} />}
+                entries={toDays.map((d) => ({ label: d.label, onSelect: () => moveItem(tripId, item.id, d.id) }))}
+              />
+            </span>
           )}
           {item.location && (
             <button
