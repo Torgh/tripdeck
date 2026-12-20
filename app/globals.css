@@ -1152,6 +1152,12 @@ body:has(.home)::before {
   background: var(--warn-soft);
   color: var(--warn);
 }
+/* A deadline already behind us. */
+.badge.overdue {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+  font-weight: 600;
+}
 .badge.status-todo {
   background: var(--info-soft);
   color: var(--info);

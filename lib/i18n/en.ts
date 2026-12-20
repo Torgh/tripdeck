@@ -3,6 +3,7 @@ import { plural } from "./plural";
 /** English, the reference: every other language has the same keys (see Messages). */
 export const en = {
   common: {
+    overdue: "overdue: {date}",
     loading: "Loading…",
     back: "Back",
     save: "Save",
@@ -734,6 +735,7 @@ export const en = {
     altitudeAfter: "At {m} m altitude {gap} after diving – treat like flying (≥{h} h).",
   },
   todo: {
+    overdue: " – OVERDUE",
     entry: "{country}: {title}",
     entryBy: "{country}: {title} – by {date}",
     night: "Night after day {day}: nowhere to sleep yet",
