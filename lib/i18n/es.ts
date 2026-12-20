@@ -652,6 +652,10 @@ export const es: Messages = {
   },
   phoneDay: {
     next: "Siguiente",
+    tomorrowLabel: "Hoy ya está · mañana",
+    tomorrowAt: "a las {time}",
+    tomorrowFrom: "desde ~{time}",
+    tomorrowLeave: "salida ~{time}",
     navigateShort: "Navegar",
     voucher: "Bono",
     onSite: "{amount} allí",

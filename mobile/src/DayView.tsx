@@ -21,6 +21,9 @@ interface DayProps {
   isToday: boolean;
   /** Today's next card (not over yet): shown first-class, with big Navigate and Voucher buttons. */
   nextId?: string;
+  /** Today is over: tomorrow's first card, shown at the top with when to set off. */
+  tomorrow?: TimelineEntry;
+  onTomorrow?: () => void;
   /** The card picked on the map (or tapped here), highlighted in the list. */
   highlightId?: string;
   onSelect: (itemId: string) => void;
@@ -30,16 +33,53 @@ interface DayProps {
   cash?: string;
 }
 
-export function DayView({ trip, timeline, warnings, night, rentals, isToday, nextId, highlightId, onSelect, spent, cash }: DayProps) {
+export function DayView({
+  trip,
+  timeline,
+  warnings,
+  night,
+  rentals,
+  isToday,
+  nextId,
+  tomorrow,
+  onTomorrow,
+  highlightId,
+  onSelect,
+  spent,
+  cash,
+}: DayProps) {
   const t = useT();
   const lang = useLang();
   const { dayIndex, base, entries } = timeline;
   // Rentals picked up today have their own card; the others are reminders.
   const ongoing = rentals.filter((r) => r.phase !== "pickup");
   const leaving = base && !(night.kind === "stay" && night.stay.id === base.id);
+  const first = tomorrow && trip.items[tomorrow.itemId];
 
   return (
     <>
+      {tomorrow && first && (
+        <button className="card tomorrow" onClick={onTomorrow}>
+          <span className="next-label">{t("phoneDay.tomorrowLabel")}</span>
+          <span className="card-title">
+            <span aria-hidden>{itemIcon(first)}</span> {first.title}
+          </span>
+          <span className="muted small">
+            {[
+              t(tomorrow.fixed ? "phoneDay.tomorrowAt" : "phoneDay.tomorrowFrom", { time: formatHm(tomorrow.start) }),
+              tomorrow.fromId &&
+                tomorrow.legMin != null &&
+                tomorrow.legMin >= 1 &&
+                t("phoneDay.tomorrowLeave", { time: formatHm(tomorrow.start - tomorrow.legMin) }),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+          <span className="tomorrow-go" aria-hidden>
+            ›
+          </span>
+        </button>
+      )}
       <div className="day-head">
         <h2>
           {t("common.day", { day: dayIndex + 1 })}

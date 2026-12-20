@@ -140,6 +140,11 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const nextId =
     selected >= 0 && selected === today ? timelines[selected].entries.find((e) => e.end > nowMin)?.itemId : undefined;
+  // Today is over (in the evening): tomorrow's first card, so you know when to set off.
+  const tomorrow =
+    selected >= 0 && selected === today && !nextId && selected < trip.days.length - 1
+      ? timelines[selected + 1].entries[0]
+      : undefined;
   const entryTodo = useMemo(() => entryActions(trip).length, [trip]);
   const reminders = useMemo(() => remindersOf(trip, lang, now), [trip, lang, now]);
   const { byItem: attachments, reload: reloadAttachments } = useAttachments(trip.id);
@@ -350,6 +355,8 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
               rentals={rentals[selected]}
               isToday={selected === today}
               nextId={nextId}
+              tomorrow={tomorrow}
+              onTomorrow={() => select(selected + 1)}
               highlightId={highlightId}
               onSelect={setHighlightId}
               spent={budget?.byDay[selected] ? formatMoney(budget.byDay[selected], budget.currency) : undefined}
