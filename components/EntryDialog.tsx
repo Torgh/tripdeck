@@ -11,6 +11,7 @@ import {
 } from "@/lib/entry";
 import { LOCALE } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
+import { isOverdue } from "@/lib/todo";
 import { dayDate, formatDayLabel } from "@/lib/time";
 import type { EntryLevel, Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
@@ -145,7 +146,11 @@ export function EntryDialog({ trip, onClose }: { trip: Trip; onClose: () => void
                     <span>
                       <strong>{r.title}</strong>
                       <span className="muted small"> · {t(`entryKind.${r.kind}`)} </span>
-                      {r.dueBy && !r.done && <span className="badge status-pending">{t("entry.by", { date: day(r.dueBy) })}</span>}
+                      {r.dueBy && !r.done && (
+                        <span className={`badge ${isOverdue(r.dueBy) ? "overdue" : "status-pending"}`}>
+                          {t(isOverdue(r.dueBy) ? "common.overdue" : "entry.by", { date: day(r.dueBy) })}
+                        </span>
+                      )}
                     </span>
                     {r.details && <div className="small">{r.details}</div>}
                     {r.url && (

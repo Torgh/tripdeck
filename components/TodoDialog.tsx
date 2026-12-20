@@ -4,7 +4,7 @@ import type { DayWarning } from "@/lib/dayRail";
 import { flag } from "@/lib/entry";
 import { tripDayTitle } from "@/lib/itinerary";
 import { dayDate, formatDayLabel } from "@/lib/time";
-import type { Todo } from "@/lib/todo";
+import { isOverdue, type Todo } from "@/lib/todo";
 import { BOOKING_STATUS_ICON, itemIcon, type Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import { Icon } from "./Icon";
@@ -75,9 +75,7 @@ export function TodoDialog({
                   {todo.requirement.dueBy && (
                     <>
                       <br />
-                      <span className="badge status-pending">
-                        {t("todoDialog.by", { date: formatDayLabel(dayDate(todo.requirement.dueBy, 0), lang) })}
-                      </span>
+                      <DueBadge dueBy={todo.requirement.dueBy} />
                     </>
                   )}
                 </span>
@@ -118,8 +116,8 @@ export function TodoDialog({
                     {BOOKING_STATUS_ICON[todo.status]} {t(`bookingStatus.${todo.status}`)}
                   </span>
                   {todo.item.booking?.bookBy && (
-                    <span className="badge status-pending" style={{ marginLeft: 4 }}>
-                      {t("todoDialog.by", { date: formatDayLabel(dayDate(todo.item.booking.bookBy, 0), lang) })}
+                    <span style={{ marginLeft: 4 }}>
+                      <DueBadge dueBy={todo.item.booking.bookBy} />
                     </span>
                   )}
                   {todo.item.booking?.provider && <span className="muted"> · {todo.item.booking.provider}</span>}
@@ -133,5 +131,17 @@ export function TodoDialog({
         </ul>
       )}
     </Modal>
+  );
+}
+
+/** "by Wed 16 Dec", or "overdue: Wed 16 Dec" in red once the day has passed. */
+function DueBadge({ dueBy }: { dueBy: string }) {
+  const t = useT();
+  const lang = useLang();
+  const date = formatDayLabel(dayDate(dueBy, 0), lang);
+  return isOverdue(dueBy) ? (
+    <span className="badge overdue">{t("common.overdue", { date })}</span>
+  ) : (
+    <span className="badge status-pending">{t("todoDialog.by", { date })}</span>
   );
 }

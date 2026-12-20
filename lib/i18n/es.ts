@@ -3,6 +3,7 @@ import { plural } from "./plural";
 
 export const es: Messages = {
   common: {
+    overdue: "vencido: {date}",
     loading: "Cargando…",
     back: "Atrás",
     save: "Guardar",
@@ -744,6 +745,7 @@ export const es: Messages = {
     altitudeAfter: "A {m} m de altitud {gap} después de bucear: trátalo como un vuelo (≥{h} h).",
   },
   todo: {
+    overdue: " – VENCIDO",
     entry: "{country}: {title}",
     entryBy: "{country}: {title} – antes del {date}",
     night: "Noche después del día {day}: aún sin alojamiento",
