@@ -673,6 +673,7 @@ export const en = {
     paid: "{price} ✓ paid",
     navigate: "Navigate to {title}",
     showOnMap: "Show {title} on the map",
+    showOnMapShort: "On the map",
     bestTime: "Best time:",
     tickets: "Tickets:",
     parking: "Parking:",

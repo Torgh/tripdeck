@@ -1246,18 +1246,42 @@ p {
   white-space: pre-line;
 }
 
-/* Vouchers & tickets (📎), kept on the phone */
-.attach-btn {
-  position: relative;
-  border: none;
-  background: var(--surface-2);
-  opacity: 0.6;
+/* Show on map and vouchers (kept on the phone): a quiet row under the card's text. */
+.card-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: -4px;
+  padding: 0 14px 12px;
 }
-.attach-btn + .nav-btn,
-.pin-btn + .nav-btn {
-  margin-left: -4px;
+/* Lined up with the title, past the time column. */
+.card-tools.timed {
+  padding-left: 72px;
 }
-/* Showing the place is the quieter of the two map buttons. */
+.tool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: none;
+}
+.tool-chip:active {
+  opacity: 0.7;
+}
+.tool-chip.has {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+/* The next card's pin beside its big buttons: quieter than Navigate. */
 .pin-btn {
   background: var(--surface-2);
   color: var(--accent);
@@ -1265,9 +1289,6 @@ p {
 .viewer-head .grow,
 .sheet .grow {
   flex: 1;
-}
-.attach-btn.has {
-  opacity: 1;
 }
 .sheet-backdrop {
   position: fixed;

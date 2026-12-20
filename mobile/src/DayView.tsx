@@ -325,16 +325,8 @@ function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, next, onSe
           </div>
           {details && <span className="chevron" aria-hidden>{open ? "▴" : "▾"}</span>}
         </button>
-        {attach && !next && (
-          <button
-            className={`nav-btn attach-btn${attached ? " has" : ""}`}
-            aria-label={t("attachments.button", { title: item.title, n: attached })}
-            onClick={() => attach.open(item.id)}
-          >
-            📎{attached > 0 && <span className="appbar-count">{attached}</span>}
-          </button>
-        )}
-        {pin && (
+        {/* The next card keeps its big buttons below; the pin stays beside them as an icon. */}
+        {pin && next && (
           <a className="nav-btn pin-btn" href={pin} target="_blank" rel="noreferrer" aria-label={t("phoneDay.showOnMap", { title: item.title })}>
             <Icon name="pin" size={20} />
           </a>
@@ -345,6 +337,29 @@ function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, next, onSe
           </a>
         )}
       </div>
+
+      {/* Only Navigate sits beside the title, so the title keeps the card's width; the rest is a quiet row. */}
+      {!next && (pin || attach) && (
+        <div className={`card-tools${entry ? " timed" : ""}`}>
+          {pin && (
+            <a className="tool-chip" href={pin} target="_blank" rel="noreferrer" aria-label={t("phoneDay.showOnMap", { title: item.title })}>
+              <Icon name="pin" size={15} />
+              {t("phoneDay.showOnMapShort")}
+            </a>
+          )}
+          {attach && (
+            <button
+              className={`tool-chip${attached ? " has" : ""}`}
+              aria-label={t("attachments.button", { title: item.title, n: attached })}
+              onClick={() => attach.open(item.id)}
+            >
+              <Icon name="ticket" size={15} />
+              {t("phoneDay.voucher")}
+              {attached > 0 && ` · ${attached}`}
+            </button>
+          )}
+        </div>
+      )}
 
       {next && (nav || attach) && (
         <div className="next-actions">
