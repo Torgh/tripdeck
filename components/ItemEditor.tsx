@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Icon } from "@/components/Icon";
 import { postJSON } from "@/lib/api";
 import { centroid } from "@/lib/geo";
 import { formatMoney, parsePrice } from "@/lib/money";
@@ -50,6 +51,9 @@ const NEW_RENTAL: RentalDetails = { vehicle: "car", days: 1 };
 const TRANSPORT_KINDS: TransportKind[] = ["flight", "ferry", "train", "bus", "car_rental", "boat", "other"];
 
 /** "Mon 12 Jan → Thu 15 Jan. " for a stay checked in on day `dayIndex`; empty in Ideas. */
+/** Card types whose booking section starts folded when it is empty. */
+const BOOKING_OPTIONAL = new Set<Item["type"]>(["place", "food"]);
+
 function stayRange(trip: Trip, dayIndex: number, nights: number, lang: Lang) {
   if (dayIndex < 0 || !trip.startDate) return "";
   const day = (i: number) => tripDayLabel(trip, i, lang);
@@ -109,6 +113,12 @@ export function ItemEditor({
   const [tipsState, setTipsState] = useState<{ loading: boolean; error?: string }>({ loading: false });
 
   const set = (patch: Partial<Item>) => setDraft((d) => ({ ...d, ...patch }));
+  // A viewpoint or a meal rarely has a booking: its empty section waits behind a button.
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const showBooking =
+    bookingOpen ||
+    !BOOKING_OPTIONAL.has(draft.type) ||
+    Object.values(draft.booking ?? {}).some((v) => v !== undefined && v !== "" && v !== false);
   const dayIndex = trip.days.findIndex((d) => d.itemIds.includes(draft.id));
 
   const pickPlace = (p: PlaceResult) =>
@@ -638,7 +648,13 @@ export function ItemEditor({
             </fieldset>
           )}
 
-          {draft.type !== "rental" && <fieldset>
+          {draft.type !== "rental" && !showBooking && (
+            <button type="button" className="btn add-booking" onClick={() => setBookingOpen(true)}>
+              <Icon name="plus" size={14} />
+              {t("editor.addBooking")}
+            </button>
+          )}
+          {draft.type !== "rental" && showBooking && <fieldset>
             <legend>{t("editor.booking")}</legend>
             <div className="grid2">
               <label>

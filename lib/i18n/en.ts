@@ -325,6 +325,7 @@ export const en = {
     checkOut: "Check-out by",
     stayHint: "The following days start from here.",
     booking: "Booking",
+    addBooking: "Booking and price",
     provider: "Provider",
     bookingRef: "Reference",
     noReference: "The confirmation has no booking number",

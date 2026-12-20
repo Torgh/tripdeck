@@ -327,6 +327,7 @@ export const es: Messages = {
     checkOut: "Check-out antes de",
     stayHint: "Los días siguientes empiezan desde aquí.",
     booking: "Reserva",
+    addBooking: "Reserva y precio",
     provider: "Proveedor",
     bookingRef: "Referencia",
     noReference: "La confirmación no tiene número de reserva",
