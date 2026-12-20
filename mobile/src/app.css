@@ -135,21 +135,22 @@ p {
 .icon {
   flex: none;
 }
-/* Budget, Entry and Reminders: labelled buttons, on a row of their own under the trip's name when upright. */
+/* Budget, Entry and Reminders: icons beside the trip's name when upright, so the day comes first; labelled
+   where the bar has room (sideways, tablet). Something to sort out shows as a count on the icon. */
 .appbar-tabs {
   display: flex;
   gap: 6px;
-  flex-basis: 100%;
 }
 .appbar-tab {
   position: relative;
-  flex: 1;
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  min-width: 40px;
   min-height: 40px;
-  padding: 0 10px;
+  padding: 0 9px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface-2);
@@ -160,6 +161,9 @@ p {
 }
 .appbar-tab .icon {
   color: var(--muted);
+}
+.tab-label {
+  display: none;
 }
 /* Something to sort out shows at once, in the warning colour. */
 .appbar-tab.todo {
@@ -1099,11 +1103,8 @@ p {
   .screen > .content {
     grid-area: plan;
   }
-  .appbar-tabs {
-    flex-basis: auto;
-  }
-  .appbar-tab {
-    flex: none;
+  .tab-label {
+    display: inline;
   }
   .screen.map-open {
     grid-template-columns: auto minmax(300px, 1fr) minmax(0, 1fr);

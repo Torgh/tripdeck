@@ -209,9 +209,14 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
           {/* In the bar, not at the end of the day strip, so they show whichever day is open. */}
           <div className="appbar-tabs">
             {hasBudget && (
-              <button className="appbar-tab" aria-current={selected === BUDGET_TAB} onClick={() => select(BUDGET_TAB)}>
+              <button
+                className="appbar-tab"
+                aria-label={t("phone.budget")}
+                aria-current={selected === BUDGET_TAB}
+                onClick={() => select(BUDGET_TAB)}
+              >
                 <Icon name="wallet" />
-                {t("phone.budget")}
+                <span className="tab-label">{t("phone.budget")}</span>
               </button>
             )}
             <button
@@ -221,8 +226,12 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
               onClick={() => select(ENTRY_TAB)}
             >
               <Icon name="passport" />
-              {t("phone.entryShort")}
-              {entryTodo > 0 && ` · ${entryTodo}`}
+              <span className="tab-label">{t("phone.entryShort")}</span>
+              {entryTodo > 0 && (
+                <span className="appbar-count" aria-hidden>
+                  {entryTodo}
+                </span>
+              )}
             </button>
             {trip.startDate && (
               <button
@@ -232,7 +241,7 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
                 onClick={() => select(REMINDERS_TAB)}
               >
                 <Icon name="bell" />
-                {t("reminders.tab")}
+                <span className="tab-label">{t("reminders.tab")}</span>
               </button>
             )}
           </div>
