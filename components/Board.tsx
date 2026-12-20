@@ -825,7 +825,7 @@ const ItemCard = memo(function ItemCard({
         </span>
         {pin && (
           <a
-            className="icon-btn nav pin"
+            className="icon-btn show-on-map"
             href={pin}
             target="_blank"
             rel="noreferrer"

@@ -1091,8 +1091,9 @@ body:has(.home)::before {
   background: none;
   color: var(--accent);
 }
-.item .icon-btn.nav.pin {
-  margin-right: 0;
+/* Showing the place is a quiet tool beside it, always in view like Navigate. */
+.item .icon-btn.show-on-map {
+  margin: -6px 0;
 }
 .item .icon-btn.nav:hover {
   background: var(--accent);
