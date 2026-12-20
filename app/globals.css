@@ -2024,7 +2024,8 @@ legend {
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: var(--accent-soft);
+  /* The note is dark on a light page and light on a dark one. */
+  color: light-dark(#67e8f9, #0e7490);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
