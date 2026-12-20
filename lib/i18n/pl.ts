@@ -717,6 +717,7 @@ export const pl: Messages = {
     paid: "{price} ✓ zapłacono",
     navigate: "Nawiguj do: {title}",
     showOnMap: "Pokaż na mapie: {title}",
+    showOnMapShort: "Na mapie",
     bestTime: "Najlepsza pora:",
     tickets: "Bilety:",
     parking: "Parking:",
