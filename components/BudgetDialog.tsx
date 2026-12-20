@@ -284,7 +284,7 @@ function ExpensesSection({ trip, spending }: { trip: Trip; spending: Spending })
         </select>
         <input
           value={draft.amount}
-          placeholder="350 THB"
+          placeholder={t("editor.example", { example: formatMoney(15, spending.currency) })}
           aria-label={t("budgetDialog.expenseAmount")}
           onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
           onKeyDown={(e) => e.key === "Enter" && add()}
@@ -300,7 +300,7 @@ function ExpensesSection({ trip, spending }: { trip: Trip; spending: Spending })
           {t("budgetDialog.addExpense")}
         </button>
       </div>
-      {draft.amount && !valid && <p className="small" style={{ color: "var(--warn)" }}>{t("editor.addCurrency")}</p>}
+      {draft.amount && !valid && <p className="small" style={{ color: "var(--warn)" }}>{t("editor.addCurrency", { example: formatMoney(15, spending.currency) })}</p>}
       {spending.lines.length > 0 && (
         <ul className="todo-list">
           {spending.lines.map(({ expense, money: amount, converted, dayIndex: d }) => (
