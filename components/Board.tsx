@@ -861,7 +861,10 @@ const ItemCard = memo(function ItemCard({
                 label={t("board.toDay")}
                 className="icon-btn"
                 button={<Icon name="open" size={15} />}
-                entries={toDays.map((d) => ({ label: d.label, onSelect: () => moveItem(tripId, item.id, d.id) }))}
+                entries={toDays.map((d) => ({
+                  label: d.label,
+                  onSelect: () => undoable(tripId, t("undo.moved", { title: item.title }), () => moveItem(tripId, item.id, d.id)),
+                }))}
               />
             </span>
           )}
