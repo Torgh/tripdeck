@@ -136,3 +136,18 @@ export function navigationUrl(item: Pick<Item, "location">, mode?: TravelMode): 
   if (travelMode) params.set("travelmode", travelMode);
   return `https://www.google.com/maps/dir/?${params}`;
 }
+
+/**
+ * Google Maps showing the card's place (its Google listing when it has one, else a pin), which the
+ * Maps app opens. Undefined when the card has neither coordinates nor an address.
+ */
+export function placeUrl(item: Pick<Item, "location">): string | undefined {
+  const loc = item.location;
+  if (!loc) return undefined;
+  const params = new URLSearchParams({ api: "1" });
+  if (Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) params.set("query", `${loc.lat},${loc.lng}`);
+  else if (loc.address) params.set("query", loc.address);
+  else return undefined;
+  if (loc.placeId) params.set("query_place_id", loc.placeId);
+  return `https://www.google.com/maps/search/?${params}`;
+}

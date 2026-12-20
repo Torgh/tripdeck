@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
-import { navigationUrl } from "@/lib/itinerary";
+import { navigationUrl, placeUrl } from "@/lib/itinerary";
 import type { RentalDay } from "@/lib/rentals";
 import { defaultModeTo, rentalSummary } from "@/lib/rentals";
 import type { Night } from "@/lib/stays";
@@ -263,11 +263,11 @@ function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, next, onSe
   // Head for the card the way the plan travels there.
   const mode = entry?.fromId ? getLeg(trip, entry.fromId, entry.itemId).mode : defaultModeTo(trip, item.id);
   const nav = navigationUrl(item, mode);
+  const pin = placeUrl(item);
   const b = item.booking;
   const links = [
     b?.url && { href: b.url, label: t("phoneDay.booking") },
     item.place?.websiteUri && { href: item.place.websiteUri, label: t("phoneDay.website") },
-    item.place?.googleMapsUri && { href: item.place.googleMapsUri, label: "Google Maps" },
   ].filter(Boolean) as { href: string; label: string }[];
   const prep = item.dive?.prep;
   // DiveDeck runs on the computer: a link to localhost opens nothing on the phone.
@@ -333,6 +333,11 @@ function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, next, onSe
           >
             📎{attached > 0 && <span className="appbar-count">{attached}</span>}
           </button>
+        )}
+        {pin && (
+          <a className="nav-btn pin-btn" href={pin} target="_blank" rel="noreferrer" aria-label={t("phoneDay.showOnMap", { title: item.title })}>
+            <Icon name="pin" size={20} />
+          </a>
         )}
         {nav && !next && (
           <a className="nav-btn" href={nav} target="_blank" rel="noreferrer" aria-label={t("phoneDay.navigate", { title: item.title })}>

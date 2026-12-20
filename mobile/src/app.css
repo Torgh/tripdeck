@@ -1253,8 +1253,14 @@ p {
   background: var(--surface-2);
   opacity: 0.6;
 }
-.attach-btn + .nav-btn {
+.attach-btn + .nav-btn,
+.pin-btn + .nav-btn {
   margin-left: -4px;
+}
+/* Showing the place is the quieter of the two map buttons. */
+.pin-btn {
+  background: var(--surface-2);
+  color: var(--accent);
 }
 .viewer-head .grow,
 .sheet .grow {
