@@ -393,6 +393,7 @@ export const es: Messages = {
     addStay: "+ Añadir alojamiento",
   },
   exportMenu: {
+    title: "Exportar: copia JSON, calendario, página de solo lectura, PDF",
     export: "Exportar",
     json: "Copia de seguridad para volver a importar",
     ics: "Calendario (.ics)",

@@ -390,6 +390,7 @@ export const en = {
     addStay: "+ Add stay",
   },
   exportMenu: {
+    title: "Export: JSON backup, calendar, read-only page, PDF",
     export: "Export",
     json: "Backup you can import again",
     ics: "Calendar (.ics)",

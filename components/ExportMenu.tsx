@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/useLang";
+import { Icon } from "./Icon";
 
 /** "Export" button with a small menu: JSON backup, calendar, read-only copy or printable PDF itinerary. */
 export function ExportMenu({
@@ -39,8 +40,15 @@ export function ExportMenu({
 
   return (
     <div className="menu" ref={ref}>
-      <button className="btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        ⬇ <span className="label">{t("exportMenu.export")}</span> ▾
+      <button
+        className="btn"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        title={t("exportMenu.title")}
+      >
+        <Icon name="export" />
+        <span className="label">{t("exportMenu.export")}</span> ▾
       </button>
       {open && (
         <div className="menu-list" role="menu">

@@ -418,6 +418,7 @@ export const pl: Messages = {
     addStay: "+ Dodaj nocleg",
   },
   exportMenu: {
+    title: "Eksport: kopia JSON, kalendarz, strona do odczytu, PDF",
     export: "Eksport",
     json: "Kopia zapasowa do ponownego importu",
     ics: "Kalendarz (.ics)",
