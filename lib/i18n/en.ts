@@ -182,6 +182,7 @@ export const en = {
     allDays: "All days",
   },
   board: {
+    toDay: "Move to a day…",
     railTitle: "Days",
     railHint: "Ctrl-click: add · Shift-click: a range",
     railDrop: "Drag a card onto a day in this list to move it there.",

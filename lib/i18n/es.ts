@@ -183,6 +183,7 @@ export const es: Messages = {
     allDays: "Todos los días",
   },
   board: {
+    toDay: "Mover a un día…",
     railTitle: "Días",
     railHint: "Ctrl-clic: añadir · Mayús-clic: un rango",
     railDrop: "Arrastra una tarjeta a un día de esta lista para moverla allí.",

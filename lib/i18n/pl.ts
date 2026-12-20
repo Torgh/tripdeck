@@ -188,6 +188,7 @@ export const pl: Messages = {
     allDays: "Wszystkie dni",
   },
   board: {
+    toDay: "Przenieś do dnia…",
     railTitle: "Dni",
     railHint: "Ctrl-klik: dodaj · Shift-klik: zakres",
     railDrop: "Przeciągnij kartę na dzień z tej listy, aby ją tam przenieść.",
