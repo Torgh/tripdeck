@@ -629,8 +629,13 @@ body:has(.home)::before {
   background: var(--accent-soft);
   border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }
-.rail-day.today .rail-text strong::after {
-  content: " ●";
+/* Today: the day's number in the logo's sunset, at the start of the label where a narrow rail never cuts it. */
+.rail-day.today .rail-num {
+  background: var(--sun-soft);
+  color: var(--sun-text);
+  box-shadow: inset 0 0 0 1px var(--sun-line);
+}
+.rail-day.today .rail-chip strong {
   color: var(--sun-text);
 }
 .rail-day.drop {
