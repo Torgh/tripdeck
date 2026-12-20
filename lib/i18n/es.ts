@@ -681,6 +681,7 @@ export const es: Messages = {
     returnAt: "Devolución: {place}",
     paid: "{price} ✓ pagado",
     navigate: "Navegar a {title}",
+    showOnMap: "Ver {title} en el mapa",
     bestTime: "Mejor momento:",
     tickets: "Entradas:",
     parking: "Aparcamiento:",

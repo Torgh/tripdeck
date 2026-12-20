@@ -31,7 +31,7 @@ import { daySummary } from "@/lib/dayRail";
 import { routeKey } from "@/lib/geo";
 import { LOCALE } from "@/lib/i18n";
 import { ideasForFreeDays, type FreeDay } from "@/lib/ideaFit";
-import { navigationUrl, todayIndex } from "@/lib/itinerary";
+import { navigationUrl, placeUrl, todayIndex } from "@/lib/itinerary";
 import { dayColor } from "@/lib/mapLayers";
 import { defaultModeTo, rentalsOf, type RentalDay } from "@/lib/rentals";
 import { nightsOf, stayColorIndex, type Night } from "@/lib/stays";
@@ -790,6 +790,7 @@ const ItemCard = memo(function ItemCard({
   onSuggest,
 }: CardProps) {
   const t = useT();
+  const pin = placeUrl(item);
   const moveItem = useStore((s) => s.moveItem);
   const updateDay = useStore((s) => s.updateDay);
   const applyFix = (fix: IssueFix) => {
@@ -833,6 +834,20 @@ const ItemCard = memo(function ItemCard({
             </button>
           )}
         </span>
+        {pin && (
+          <a
+            className="icon-btn nav pin"
+            href={pin}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={t("phoneDay.showOnMap", { title: item.title })}
+            title={t("phoneDay.showOnMap", { title: item.title })}
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <Icon name="pin" size={15} />
+          </a>
+        )}
         {nav && (
           <a
             className="icon-btn nav"

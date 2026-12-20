@@ -672,6 +672,7 @@ export const en = {
     returnAt: "Return: {place}",
     paid: "{price} ✓ paid",
     navigate: "Navigate to {title}",
+    showOnMap: "Show {title} on the map",
     bestTime: "Best time:",
     tickets: "Tickets:",
     parking: "Parking:",

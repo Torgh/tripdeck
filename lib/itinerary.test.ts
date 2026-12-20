@@ -4,6 +4,7 @@ import {
   localIsoDate,
   navigationUrl,
   nextTripId,
+  placeUrl,
   sortTrips,
   todayIndex,
   tripCountdown,
@@ -115,6 +116,25 @@ describe("navigationUrl", () => {
   it("needs somewhere to go", () => {
     expect(navigationUrl({})).toBeUndefined();
     expect(navigationUrl({ location: { lat: NaN, lng: NaN } })).toBeUndefined();
+  });
+});
+
+describe("placeUrl", () => {
+  it("shows the coordinates and the Google place", () => {
+    const url = new URL(placeUrl({ location: { lat: 19.36, lng: 98.44, placeId: "ChIJ" } })!);
+    expect(url.origin + url.pathname).toBe("https://www.google.com/maps/search/");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ api: "1", query: "19.36,98.44", query_place_id: "ChIJ" });
+  });
+
+  it("falls back to the address", () => {
+    const url = new URL(placeUrl({ location: { lat: NaN, lng: NaN, address: "Pai, Thailand" } })!);
+    expect(url.searchParams.get("query")).toBe("Pai, Thailand");
+    expect(url.searchParams.has("query_place_id")).toBe(false);
+  });
+
+  it("needs somewhere to show", () => {
+    expect(placeUrl({})).toBeUndefined();
+    expect(placeUrl({ location: { lat: NaN, lng: NaN } })).toBeUndefined();
   });
 });
 
