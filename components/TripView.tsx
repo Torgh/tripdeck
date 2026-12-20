@@ -28,6 +28,7 @@ import { Menu } from "./Menu";
 import { MapShowButton, Splitter, useMapWidth } from "./Splitter";
 import { SyncBadge } from "./SyncAgent";
 import { TripMap } from "./TripMap";
+import { UndoToast } from "./UndoToast";
 
 // Dialogs are downloaded after the board, not with it.
 const dialogs = {
@@ -395,6 +396,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
           onClose={close}
         />
       )}
+      <UndoToast tripId={trip.id} />
     </div>
   );
 }

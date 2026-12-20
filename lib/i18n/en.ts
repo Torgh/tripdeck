@@ -2,6 +2,15 @@ import { plural } from "./plural";
 
 /** English, the reference: every other language has the same keys (see Messages). */
 export const en = {
+  undo: {
+    button: "Undo",
+    moved: "Moved \"{title}\"",
+    deleted: "Deleted \"{title}\"",
+    dayAdded: "Added day {day}",
+    dayRemoved: "Removed day {day} – its cards are in Ideas",
+    dayMoved: "Day {day} is now day {to}",
+    dismiss: "Close",
+  },
   common: {
     overdue: "overdue: {date}",
     loading: "Loading…",
@@ -204,7 +213,6 @@ export const en = {
     bestOrder: "Find the best order for this day",
     optimize: "⚡ Optimize",
     removeDayTitle: "Remove day (its cards move to Ideas)",
-    removeDayConfirm: "Remove day {day}? Its cards move to Ideas.",
     today: "● Today",
     dayEmpty: "Drag places here",
     from: "From {place}",
@@ -269,7 +277,6 @@ export const en = {
     rentalTitle: "{vehicle} rental",
     untitled: "Untitled",
     addTitle: "Add to trip",
-    deleteConfirm: "Delete \"{title}\"?",
     details: "Details",
     aiTips: "💡 AI tips",
     type: "Type",

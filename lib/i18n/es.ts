@@ -2,6 +2,15 @@ import type { Messages } from ".";
 import { plural } from "./plural";
 
 export const es: Messages = {
+  undo: {
+    button: "Deshacer",
+    moved: "«{title}» movida",
+    deleted: "«{title}» eliminada",
+    dayAdded: "Día {day} añadido",
+    dayRemoved: "Día {day} eliminado – sus tarjetas están en Ideas",
+    dayMoved: "El día {day} es ahora el día {to}",
+    dismiss: "Cerrar",
+  },
   common: {
     overdue: "vencido: {date}",
     loading: "Cargando…",
@@ -205,7 +214,6 @@ export const es: Messages = {
     bestOrder: "Buscar el mejor orden para este día",
     optimize: "⚡ Optimizar",
     removeDayTitle: "Eliminar día (sus tarjetas pasan a Ideas)",
-    removeDayConfirm: "¿Eliminar el día {day}? Sus tarjetas pasan a Ideas.",
     today: "● Hoy",
     dayEmpty: "Arrastra lugares aquí",
     from: "Desde {place}",
@@ -270,7 +278,6 @@ export const es: Messages = {
     rentalTitle: "Alquiler: {vehicle}",
     untitled: "Sin título",
     addTitle: "Añadir al viaje",
-    deleteConfirm: "¿Eliminar «{title}»?",
     details: "Detalles",
     aiTips: "💡 Consejos de IA",
     type: "Tipo",

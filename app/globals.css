@@ -2005,3 +2005,46 @@ legend {
   font-size: 20px;
   line-height: 1.2;
 }
+
+/* After a change on the board: what happened, and a way back (Ctrl+Z works too). */
+.undo-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 6px 6px 6px 16px;
+  border-radius: 12px;
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: 0 8px 24px rgb(2 6 23 / 0.25);
+  font-size: 14px;
+}
+.undo-toast .grow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.undo-toast .undo-btn {
+  flex: none;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  /* The note is dark on a light page and light on a dark one. */
+  color: light-dark(#67e8f9, #0e7490);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.undo-toast .undo-btn:hover {
+  background: color-mix(in srgb, var(--surface) 14%, transparent);
+}
+.undo-toast .icon-btn {
+  color: inherit;
+  opacity: 0.7;
+}
