@@ -403,9 +403,11 @@ function RailDay({
       </span>
       <span className="rail-text">
         {date ? (
+          // The date first and the weekday after it, quieter: a narrow rail cuts the weekday, never the date.
           <strong>
             <span className="rail-num">{dayIndex + 1}</span>
-            {formatDayLabel(date, lang)}
+            {date.toLocaleDateString(LOCALE[lang], { day: "numeric", month: "short", timeZone: "UTC" })}{" "}
+            <span className="rail-weekday">{date.toLocaleDateString(LOCALE[lang], { weekday: "short", timeZone: "UTC" })}</span>
           </strong>
         ) : (
           <strong>{title}</strong>
