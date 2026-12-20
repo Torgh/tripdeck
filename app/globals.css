@@ -137,6 +137,12 @@ label {
   color: var(--ai);
   font-weight: 600;
 }
+/* The card editor's folded booking section. */
+.btn.add-booking {
+  justify-self: start;
+  border-style: dashed;
+  color: var(--accent);
+}
 .btn.ghost {
   border-color: transparent;
   background: transparent;
