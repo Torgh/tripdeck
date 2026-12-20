@@ -69,7 +69,12 @@ input,
 select,
 textarea {
   font: inherit;
-  color: inherit;
+  /* Not the label's grey: what is written must not look like a hint. */
+  color: var(--text);
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
 }
 
 input,

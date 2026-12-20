@@ -589,7 +589,7 @@ export function ItemEditor({
                   </datalist>
                 </label>
                 <ReferenceField label={t("editor.reference")} booking={draft.booking} onChange={(booking) => set({ booking })} />
-                <PriceField booking={draft.booking} onChange={(booking) => set({ booking })} />
+                <PriceField booking={draft.booking} currency={trip.budget?.currency} onChange={(booking) => set({ booking })} />
                 <BookingStatusField booking={draft.booking} onChange={(booking) => set({ booking })} />
               </div>
               <div className="small muted">
@@ -663,7 +663,7 @@ export function ItemEditor({
                   onChange={(e) => set({ booking: { ...draft.booking, url: e.target.value || undefined } })}
                 />
               </label>
-              <PriceField booking={draft.booking} onChange={(booking) => set({ booking })} />
+              <PriceField booking={draft.booking} currency={trip.budget?.currency} onChange={(booking) => set({ booking })} />
               <BookingStatusField booking={draft.booking} onChange={(booking) => set({ booking })} />
             </div>
           </fieldset>}
@@ -749,18 +749,28 @@ function ReferenceField({ label, booking, onChange }: { label: string; booking?:
 }
 
 /** The price as written, how the budget reads it, and whether it is paid. */
-function PriceField({ booking, onChange }: { booking?: Booking; onChange: (booking: Booking) => void }) {
+function PriceField({
+  booking,
+  currency = "EUR",
+  onChange,
+}: {
+  booking?: Booking;
+  /** The trip's budget currency: the examples are written in it. */
+  currency?: string;
+  onChange: (booking: Booking) => void;
+}) {
   const t = useT();
+  const example = { price: formatMoney(120, currency), onSite: formatMoney(10, currency) };
   const price = parsePrice(booking?.price);
   const onSite = parsePrice(booking?.onSite);
   const hint = !booking?.price
-    ? t("editor.priceHint")
+    ? t("editor.priceHint", { example: example.price })
     : !price
       ? t("editor.noAmount")
       : price.currency
         ? t("editor.budget", { amount: formatMoney(price.amount, price.currency) })
         : price.amount
-          ? t("editor.addCurrency")
+          ? t("editor.addCurrency", { example: example.price })
           : t("editor.free");
   return (
     <div style={{ display: "grid", gap: 4 }}>
@@ -768,7 +778,7 @@ function PriceField({ booking, onChange }: { booking?: Booking; onChange: (booki
         {t("editor.price")}
         <input
           value={booking?.price ?? ""}
-          placeholder="€189"
+          placeholder={t("editor.example", { example: example.price })}
           onChange={(e) => onChange({ ...booking, price: e.target.value || undefined })}
         />
       </label>
@@ -790,7 +800,7 @@ function PriceField({ booking, onChange }: { booking?: Booking; onChange: (booki
         {t("editor.onSite")}
         <input
           value={booking?.onSite ?? ""}
-          placeholder={t("editor.onSitePlaceholder")}
+          placeholder={t("editor.example", { example: example.onSite })}
           onChange={(e) => onChange({ ...booking, onSite: e.target.value || undefined })}
         />
       </label>
@@ -804,7 +814,7 @@ function PriceField({ booking, onChange }: { booking?: Booking; onChange: (booki
             : onSite?.currency
               ? t("editor.budget", { amount: formatMoney(onSite.amount, onSite.currency) })
               : onSite?.amount
-                ? t("editor.addCurrency")
+                ? t("editor.addCurrency", { example: example.onSite })
                 : t("editor.noAmount")}
         </span>
         <label className="row" style={{ gap: 4 }}>
