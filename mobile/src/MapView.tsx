@@ -67,6 +67,15 @@ export function MapView({ layers, fitKey, highlightId, onPinTap }: Props) {
       touchPitch: false,
     });
     map.on("zoom", () => spreadRef.current());
+    // MapLibre opens the compact attribution until the map is first dragged; on a phone it covers the
+    // bottom of the map. Start with the (i) only, once the real map's credits are in; a tap opens them.
+    const collapseAttribution = () => {
+      const attrib = map.getContainer().querySelector(".maplibregl-ctrl-attrib.maplibregl-compact");
+      if (!attrib || attrib.classList.contains("maplibregl-attrib-empty")) return;
+      attrib.classList.remove("maplibregl-compact-show");
+      map.off("idle", collapseAttribution);
+    };
+    map.on("idle", collapseAttribution);
     map.touchZoomRotate.disableRotation();
     // The route lines live in the style, so add them again whenever a style (re)loads.
     let waiting = false;
