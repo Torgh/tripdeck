@@ -552,11 +552,16 @@ function DayColumn(
         <span className="day-dot" style={{ background: themed(dayColor(dayIndex)) }} />
         <div className="grow day-title">
           <h2>
-            <span className="nowrap">{t("common.day", { day: dayIndex + 1 })}</span>
-            {tl?.date && <span className="nowrap"> · {formatDayLabel(tl.date, lang)}</span>}
+            {/* A narrow column breaks the line after the dot, not under the buttons. */}
+            <span className="nowrap">
+              {t("common.day", { day: dayIndex + 1 })}
+              {tl?.date && " ·"}
+            </span>
+            {tl?.date && <> <span className="nowrap">{formatDayLabel(tl.date, lang)}</span></>}
             {day.label && <span className="day-label"> · {day.label}</span>}
           </h2>
           <div className="day-sub">
+            {props.isToday && <span className="today-badge">{t("board.today")}</span>}
             <label title={t("board.dayStarts")}>
               {t("board.starts")}{" "}
               <input
@@ -573,7 +578,6 @@ function DayColumn(
             <DayWeather forecast={props.forecast.get(day.id)} />
           </div>
         </div>
-        {props.isToday && <span className="today-badge">{t("board.today")}</span>}
         <button className="icon-btn accent" aria-label={t("board.addCard")} title={t("board.addCard")} onClick={() => props.onAdd(day.id)}>
           <Icon name="plus" />
         </button>
