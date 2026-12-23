@@ -1057,6 +1057,7 @@ export const pl: Messages = {
     howTo: "Godziny wynikają z planu w tym telefonie.",
   },
   attachments: {
+    removeLater: "Usunąć „{name}” z telefonu? Z Dysku Google i komputera zniknie, gdy vouchery znów się zsynchronizują.",
     button: plural({ one: "Vouchery i bilety: {title} ({n})", few: "Vouchery i bilety: {title} ({n})", many: "Vouchery i bilety: {title} ({n})", other: "Vouchery i bilety: {title} ({n})" }),
     title: "Vouchery i bilety: {title}",
     empty: "Trzymaj tu voucher, bilet, kartę pokładową albo kod QR do tej karty – zrzut ekranu albo PDF z maila z potwierdzeniem. Otwiera się bez internetu.",

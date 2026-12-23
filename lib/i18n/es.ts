@@ -1022,6 +1022,7 @@ export const es: Messages = {
     howTo: "Las horas siguen el plan de este teléfono.",
   },
   attachments: {
+    removeLater: "¿Quitar «{name}» de este teléfono? De Google Drive y del PC desaparecerá cuando los vales vuelvan a sincronizarse.",
     button: plural({ one: "Bonos y billetes de {title} ({n})", other: "Bonos y billetes de {title} ({n})" }),
     title: "Bonos y billetes: {title}",
     empty: "Guarda aquí el bono, el billete, la tarjeta de embarque o el código QR de esta tarjeta: una captura o el PDF del correo de confirmación. Se abre sin conexión.",
