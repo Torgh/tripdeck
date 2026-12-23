@@ -17,7 +17,7 @@ import { rentalsOf } from "@/lib/rentals";
 import { nightsOf } from "@/lib/stays";
 import { useStore } from "@/lib/store";
 import { formatDuration, formatHm } from "@/lib/time";
-import { computeTripTimeline } from "@/lib/timeline";
+import { withoutIssues, computeTripTimeline } from "@/lib/timeline";
 import { tripTodos } from "@/lib/todo";
 import { containerOfItem, copyTrip } from "@/lib/tripOps";
 import { IDEAS, itemIcon, type ContainerId, type Trip } from "@/lib/types";
@@ -35,6 +35,8 @@ import { RemindersView } from "./RemindersView";
 import { DayView, IdeasView, type PlanActions } from "./DayView";
 import type { Dialog } from "./TripDialogs";
 import { useVoucherSyncFor } from "./voucherSync";
+import { journalPhotosOf } from "@/lib/journal";
+import { AfterTrip } from "@/components/AfterTrip";
 
 // The map library is big; load it only once a trip is open so the trip list starts instantly.
 const MapView = lazy(() => import("./MapView").then((m) => ({ default: m.MapView })));
@@ -44,6 +46,8 @@ export const IDEAS_TAB = -1;
 const BUDGET_TAB = -2;
 const ENTRY_TAB = -3;
 const REMINDERS_TAB = -4;
+/** What is left to do after the trip: where an ended one opens. */
+const AFTER_TAB = -5;
 
 /** Which menu is open: the trip's, the day's, a card's, or the days a card can be moved to. */
 type Sheet = { kind: "trip" | "day" | "add" } | { kind: "card" | "move"; itemId: string };
@@ -94,27 +98,31 @@ interface Props {
 export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }: Props) {
   const t = useT();
   const lang = useLang();
-  const [picked, setSelected] = useState(() => day ?? defaultDayIndex(trip, now));
+  const [picked, setSelected] = useState(() => day ?? (hasEnded(trip, now) ? AFTER_TAB : defaultDayIndex(trip, now)));
   // A re-imported trip can be shorter than the day that was open.
-  const selected = picked < 0 ? picked : Math.min(picked, trip.days.length - 1);
+  const ended = hasEnded(trip, now);
+  // The dates can be moved while it is open.
+  const selected = picked === AFTER_TAB && !ended ? 0 : picked < 0 ? picked : Math.min(picked, trip.days.length - 1);
   const today = todayIndex(trip, now);
 
-  const timelines = useMemo(() => computeTripTimeline(trip, lang), [trip, lang]);
+  // After the trip there is nothing left to sort out.
+  const timelines = useMemo(() => {
+    const computed = computeTripTimeline(trip, lang);
+    return ended ? withoutIssues(computed) : computed;
+  }, [trip, lang, ended]);
   // Routes, heights and time zones for what was added or moved here, as on the desktop.
   useRouteLegs(trip, timelines);
   useElevations(trip);
   useTimeZones(trip);
   const warnings = useMemo(
-    () => mergeIssues(computeDiveWarnings(trip, timelines, lang), computeClockNotes(trip, timelines, lang)),
-    [trip, timelines, lang],
+    () => (ended ? new Map() : mergeIssues(computeDiveWarnings(trip, timelines, lang), computeClockNotes(trip, timelines, lang))),
+    [trip, ended, timelines, lang],
   );
   const forecast = useForecast(trip, now);
   const nights = useMemo(() => nightsOf(trip), [trip]);
   const rentals = useMemo(() => rentalsOf(trip, lang), [trip, lang]);
   const budget = useTripBudget(trip);
-  const freeDays = useMemo(() => new Map(ideasForFreeDays(trip, timelines).map((f) => [f.dayId, f])), [trip, timelines]);
-  // After the trip there is nothing left to sort out.
-  const ended = hasEnded(trip, now);
+  const freeDays = useMemo(() => new Map((ended ? [] : ideasForFreeDays(trip, timelines)).map((f) => [f.dayId, f])), [trip, ended, timelines]);
   const todos = useMemo(() => (ended ? [] : tripTodos(trip)), [trip, ended]);
   const warnList = useMemo(() => (ended ? [] : dayWarnings(trip, timelines, warnings)), [trip, ended, timelines, warnings]);
   const sortOut = todos.length + warnList.length;
@@ -239,6 +247,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
     );
     select(selected + by);
   };
+  const copy = () => onCopy(copyTrip(trip, t("trip.copyName", { name: trip.name })));
   const exportCalendar = () => {
     const ics = tripCalendar(trip, timelines, { lang });
     if (ics) download(new Blob([ics], { type: "text/calendar;charset=utf-8" }), `${fileBase(trip.name)}.ics`);
@@ -337,6 +346,12 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
         </header>
 
         <div className="day-strip" ref={strip} role="tablist">
+          {ended && (
+            <button role="tab" aria-current={selected === AFTER_TAB} className="day-chip after" onClick={() => select(AFTER_TAB)}>
+              <Icon name="check" size={16} />
+              {t("afterTrip.title")}
+            </button>
+          )}
           {trip.days.map((day, i) => {
             const date = tripDayDate(trip, i);
             const warn = warnList.filter((w) => w.dayIndex === i).length;
@@ -443,6 +458,17 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
             <EntryView trip={trip} entry={trip.entry} onEdit={() => setDialog({ kind: "entry" })} />
           ) : selected === BUDGET_TAB && budget ? (
             <BudgetView trip={trip} budget={budget} onDay={select} onEdit={() => setDialog({ kind: "budget" })} onExpense={addExpense} />
+          ) : selected === AFTER_TAB ? (
+            <AfterTrip
+              trip={trip}
+              timelines={timelines}
+              budget={budget}
+              hasPhotos={(dayId) => attachments.has(journalPhotosOf(dayId))}
+              onJournal={(day) => setDialog({ kind: "journal", day })}
+              onSettle={() => setDialog({ kind: "budget", atSplit: true })}
+              onSummary={() => setDialog({ kind: "summary" })}
+              onCopy={copy}
+            />
           ) : selected < 0 ? (
             <IdeasView {...actions} trip={trip} highlightId={highlightId} onSelect={setHighlightId} />
           ) : (
@@ -496,7 +522,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
               { icon: "cloud", label: t("trip.climate"), onSelect: () => setDialog({ kind: "climate" }) },
               trip.days.length > 0 && { icon: "list", label: t("trip.summary"), onSelect: () => setDialog({ kind: "summary" }) },
               trip.days.length > 0 && { icon: "book", label: t("journal.title"), hint: t("journal.menuHint"), onSelect: () => setDialog({ kind: "journal" }) },
-              { icon: "copy", label: t("trip.copyTrip"), hint: t("trip.copyTripHint"), onSelect: () => onCopy(copyTrip(trip, t("trip.copyName", { name: trip.name }))) },
+              { icon: "copy", label: t("trip.copyTrip"), hint: t("trip.copyTripHint"), onSelect: copy },
               { icon: "export", label: t("phone.sendToPc"), hint: t("phone.sendToPcHint"), onSelect: onSend },
               !!trip.startDate && { icon: "export", label: t("exportMenu.ics"), hint: t("exportMenu.icsHint"), onSelect: exportCalendar },
               { icon: "export", label: t("exportMenu.share"), hint: t("exportMenu.shareHint"), onSelect: () => setDialog({ kind: "share" }) },

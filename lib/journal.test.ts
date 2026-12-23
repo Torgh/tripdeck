@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { journalHtml, withJournalNote } from "./journal";
+import { journalDays, journalHtml, withJournalNote } from "./journal";
 import { mergeTrips } from "./merge";
 import { tripWith } from "./testUtils";
 import { copyTrip } from "./tripOps";
@@ -28,5 +28,12 @@ describe("the trip's journal", () => {
   it("keeps notes written on both devices", () => {
     const merged = mergeTrips(trip, { ...trip, journal: withJournalNote(trip, one, "phone") }, { ...trip, journal: withJournalNote(trip, two, "pc") });
     expect(merged.journal).toEqual({ [one]: { note: "phone" }, [two]: { note: "pc" } });
+  });
+
+  it("knows which day is still to be written about", () => {
+    const none = () => false;
+    expect(journalDays(trip, none)).toEqual({ written: 0, next: 0 });
+    expect(journalDays({ ...trip, journal: withJournalNote(trip, one, "x") }, none)).toEqual({ written: 1, next: 1 });
+    expect(journalDays({ ...trip, journal: withJournalNote(trip, one, "x") }, (id) => id === two)).toEqual({ written: 2, next: 1 });
   });
 });

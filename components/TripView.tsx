@@ -14,7 +14,7 @@ import { formatMoney } from "@/lib/money";
 import { useStore, useTrip } from "@/lib/store";
 import { copyTrip } from "@/lib/tripOps";
 import { defaultDayIndex, hasEnded, tripDates } from "@/lib/itinerary";
-import { computeTripTimeline } from "@/lib/timeline";
+import { withoutIssues, computeTripTimeline } from "@/lib/timeline";
 import { download, fileBase } from "@/lib/download";
 import { tripCalendar } from "@/lib/ics";
 import { outlineLine } from "@/lib/outline";
@@ -33,6 +33,8 @@ import { SyncBadge } from "./SyncAgent";
 import { TripMap } from "./TripMap";
 import { UndoToast } from "./UndoToast";
 import { useVouchers } from "@/lib/useVouchers";
+import { journalPhotosOf } from "@/lib/journal";
+import { AfterTrip } from "./AfterTrip";
 
 // Dialogs are downloaded after the board, not with it.
 const dialogs = {
@@ -90,10 +92,11 @@ type Dialog =
   | { kind: "import" }
   | { kind: "settings" }
   | { kind: "todo" }
-  | { kind: "budget" }
+  | { kind: "budget"; atSplit?: boolean }
   | { kind: "entry" }
   | { kind: "climate" }
-  | { kind: "summary" | "packing" | "journal" }
+  | { kind: "journal"; day?: number }
+  | { kind: "summary" | "packing" }
   | { kind: "outline" }
   | { kind: "share" };
 
@@ -111,18 +114,21 @@ export function TripView({ tripId }: { tripId: string | null }) {
   const lang = useLang();
   const t = useT();
 
-  const timelines = useMemo(() => (trip ? computeTripTimeline(trip, lang) : []), [trip, lang]);
+  // After the trip there is nothing left to sort out.
+  const ended = !!trip && hasEnded(trip, new Date());
+  const timelines = useMemo(() => {
+    const computed = trip ? computeTripTimeline(trip, lang) : [];
+    return ended ? withoutIssues(computed) : computed;
+  }, [trip, lang, ended]);
   useRouteLegs(trip, timelines);
   usePrefetchDialogs();
   useElevations(trip);
   useTimeZones(trip);
 
   const warnings = useMemo(
-    () => (trip ? mergeIssues(computeDiveWarnings(trip, timelines, lang), computeClockNotes(trip, timelines, lang)) : new Map()),
-    [trip, timelines, lang],
+    () => (trip && !ended ? mergeIssues(computeDiveWarnings(trip, timelines, lang), computeClockNotes(trip, timelines, lang)) : new Map()),
+    [trip, ended, timelines, lang],
   );
-  // After the trip there is nothing left to sort out.
-  const ended = !!trip && hasEnded(trip, new Date());
   // One "now" for the page: the forecast only changes by the day.
   const [now] = useState(() => new Date());
   const forecast = useForecast(trip, now);
@@ -218,13 +224,21 @@ export function TripView({ tripId }: { tripId: string | null }) {
   // The trip's own views, a click away under the days instead of in the "…" menu.
   const openEntry = entryActions(trip).length;
   const packed = packingProgress(trip);
+  const copy = () => {
+    const copied = copyTrip(trip, t("trip.copyName", { name: trip.name }));
+    useStore.getState().saveTrip(copied);
+    router.push(`/trip?id=${copied.id}`);
+  };
   const tools: RailTool[] = [
+    // Back to it from a day.
+    ...(ended ? [{ key: "after", icon: "check" as const, label: t("afterTrip.title"), onOpen: () => setPicked([]) }] : []),
     {
       key: "entry",
       icon: "passport",
       label: t("trip.entry"),
-      detail:
-        entry?.kind === "none"
+      detail: ended
+        ? undefined
+        : entry?.kind === "none"
           ? t("trip.entryNone")
           : entry?.kind === "stale"
             ? t("trip.entryOutdated")
@@ -346,11 +360,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
               {
                 label: t("trip.copyTrip"),
                 hint: t("trip.copyTripHint"),
-                onSelect: () => {
-                  const copy = copyTrip(trip, t("trip.copyName", { name: trip.name }));
-                  useStore.getState().saveTrip(copy);
-                  router.push(`/trip?id=${copy.id}`);
-                },
+                onSelect: copy,
               },
               { label: t("trip.settingsShort"), hint: t("trip.appSettings"), onSelect: () => router.push("/settings") },
             ]}
@@ -370,6 +380,21 @@ export function TripView({ tripId }: { tripId: string | null }) {
           forecast={forecast}
           vouchers={vouchers}
           tools={tools}
+          lead={
+            ended &&
+            !picked.length && (
+              <AfterTrip
+                trip={trip}
+                timelines={timelines}
+                budget={budget}
+                hasPhotos={(dayId) => !!vouchers.get(journalPhotosOf(dayId))?.length}
+                onJournal={(day) => setDialog({ kind: "journal", day })}
+                onSettle={() => setDialog({ kind: "budget", atSplit: true })}
+                onSummary={() => setDialog({ kind: "summary" })}
+                onCopy={copy}
+              />
+            )
+          }
           onShow={onShow}
           onHide={onHide}
           onReveal={onReveal}
@@ -408,6 +433,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
         <BudgetDialog
           trip={trip}
           budget={budget}
+          atSplit={dialog.atSplit}
           onEdit={(itemId) => setDialog({ kind: "editor", target: { kind: "edit", itemId } })}
           onClose={close}
         />
@@ -416,7 +442,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
       {dialog?.kind === "outline" && <OutlineDialog trip={trip} onClose={close} />}
       {dialog?.kind === "share" && <ShareDialog trip={trip} timelines={timelines} onClose={close} />}
       {dialog?.kind === "packing" && <PackingDialog trip={trip} onClose={close} />}
-      {dialog?.kind === "journal" && <WebJournal trip={trip} onClose={close} />}
+      {dialog?.kind === "journal" && <WebJournal trip={trip} day={dialog.day} onClose={close} />}
       {dialog?.kind === "climate" && <ClimateDialog trip={trip} onClose={close} />}
       {dialog?.kind === "summary" && <SummaryDialog trip={trip} timelines={timelines} budget={budget} onClose={close} />}
       {dialog?.kind === "todo" && (

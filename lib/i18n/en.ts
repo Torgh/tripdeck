@@ -962,6 +962,17 @@ export const en = {
     noTrips: "There is no trip to add this to yet. Create or import one, then share it again.",
     skipped: plural({ one: "{n} file could not be read or is over 25 MB.", other: "{n} files could not be read or are over 25 MB." }),
   },
+  afterTrip: {
+    title: "After the trip",
+    intro: "The plan is still here, as it was.",
+    journal: "Finish the journal",
+    journalDays: "{n} of {days} days written",
+    journalDone: "Every day has something",
+    settle: "Settle up",
+    settleWho: "Say who travelled and who paid",
+    settled: "Everybody is even",
+    spent: "{amount} spent",
+  },
   climate: {
     title: "🌤️ Climate by month",
     noPlaces: "Add places to the trip (to the days or Ideas) to see the weather where you are going.",

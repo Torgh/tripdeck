@@ -12,6 +12,13 @@ export function withJournalNote(trip: Trip, dayId: string, note: string): Trip["
   return note.trim() ? { ...rest, [dayId]: { note } } : rest;
 }
 
+/** How many days have a note or photos, and the first one still without (else the last day). */
+export function journalDays(trip: Trip, hasPhotos: (dayId: string) => boolean): { written: number; next: number } {
+  const empty = trip.days.map((d) => !trip.journal?.[d.id]?.note && !hasPhotos(d.id));
+  const next = empty.indexOf(true);
+  return { written: empty.filter((e) => !e).length, next: next < 0 ? Math.max(0, trip.days.length - 1) : next };
+}
+
 /** What the day held, without where one slept and drove. */
 function highlights(trip: Trip, itemIds: string[]): Item[] {
   return itemIds.map((id) => trip.items[id]).filter((i) => i && i.type !== "stay" && i.type !== "rental");
