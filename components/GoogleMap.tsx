@@ -2,6 +2,7 @@
 
 import { AdvancedMarker, APIProvider, Map, Polyline, useMap } from "@vis.gl/react-google-maps";
 import { useEffect } from "react";
+import { onDark } from "@/lib/colors";
 import { fitPoints, pinClass, type MapLayers } from "@/lib/mapLayers";
 import type { LatLng } from "@/lib/types";
 
@@ -30,17 +31,19 @@ export function GoogleMap({
   highlightId?: string;
   onMarkerClick?: (itemId: string) => void;
 }) {
+  const darkMap = dark && !staticView;
+  const lineColor = (color: string) => (darkMap ? onDark(color) : color);
   return (
     <APIProvider apiKey={apiKey}>
       <Map
         // Google applies the colour scheme only when the map is created.
-        key={staticView ? "static" : dark ? "dark" : "light"}
+        key={staticView ? "static" : darkMap ? "dark" : "light"}
         mapId={mapId || "DEMO_MAP_ID"}
         defaultCenter={markers[0]?.position ?? { lat: 20, lng: 0 }}
         defaultZoom={markers.length ? 10 : 2}
         gestureHandling={staticView ? "none" : "greedy"}
         keyboardShortcuts={!staticView}
-        colorScheme={staticView || !dark ? "LIGHT" : "DARK"}
+        colorScheme={darkMap ? "DARK" : "LIGHT"}
         disableDefaultUI={staticView}
         mapTypeControl={false}
         streetViewControl={false}
@@ -50,7 +53,7 @@ export function GoogleMap({
           <Polyline
             key={l.key}
             path={l.path}
-            strokeColor={l.color}
+            strokeColor={lineColor(l.color)}
             strokeOpacity={l.dashed ? 0 : 0.85}
             strokeWeight={4}
             icons={
@@ -60,7 +63,7 @@ export function GoogleMap({
                       // Round dots, like the route on the TripDeck logo.
                       icon: {
                         path: CIRCLE,
-                        fillColor: l.color,
+                        fillColor: lineColor(l.color),
                         fillOpacity: 0.9,
                         strokeOpacity: 0,
                         scale: 2.5,

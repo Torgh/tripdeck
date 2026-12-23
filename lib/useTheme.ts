@@ -14,6 +14,9 @@ export function readThemeChoice(): ThemeChoice {
   }
 }
 
+/** The theme on screen now: the saved choice, else the system's. */
+export const currentTheme = (): Theme => resolveTheme(readThemeChoice(), window.matchMedia(DARK_QUERY).matches);
+
 function applyChoice(choice: ThemeChoice) {
   if (choice === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = choice;
@@ -58,9 +61,5 @@ export function useThemeChoice(): ThemeChoice {
 
 /** The theme actually shown, for things CSS cannot reach (e.g. the Google map). Light on the server. */
 export function useTheme(): Theme {
-  return useSyncExternalStore(
-    subscribe,
-    () => resolveTheme(readThemeChoice(), window.matchMedia(DARK_QUERY).matches),
-    () => "light",
-  );
+  return useSyncExternalStore(subscribe, currentTheme, () => "light");
 }

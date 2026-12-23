@@ -776,7 +776,8 @@ function PriceField({
   onChange: (booking: Booking) => void;
 }) {
   const t = useT();
-  const example = { price: formatMoney(120, currency), onSite: formatMoney(10, currency) };
+  const lang = useLang();
+  const example = { price: formatMoney(120, currency, lang), onSite: formatMoney(10, currency, lang) };
   const price = parsePrice(booking?.price);
   const onSite = parsePrice(booking?.onSite);
   const hint = !booking?.price
@@ -784,7 +785,7 @@ function PriceField({
     : !price
       ? t("editor.noAmount")
       : price.currency
-        ? t("editor.budget", { amount: formatMoney(price.amount, price.currency) })
+        ? t("editor.budget", { amount: formatMoney(price.amount, price.currency, lang) })
         : price.amount
           ? t("editor.addCurrency", { example: example.price })
           : t("editor.free");
@@ -828,7 +829,7 @@ function PriceField({
           {!booking?.onSite
             ? t("editor.onSiteHint")
             : onSite?.currency
-              ? t("editor.budget", { amount: formatMoney(onSite.amount, onSite.currency) })
+              ? t("editor.budget", { amount: formatMoney(onSite.amount, onSite.currency, lang) })
               : onSite?.amount
                 ? t("editor.addCurrency", { example: example.onSite })
                 : t("editor.noAmount")}

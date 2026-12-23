@@ -227,8 +227,8 @@ export function TripView({ tripId }: { tripId: string | null }) {
             detail:
               budget.lines.length || budget.limit
                 ? budget.limit
-                  ? t("trip.budgetOf", { total: formatMoney(budget.total, budget.currency), limit: formatMoney(budget.limit, budget.currency) })
-                  : formatMoney(budget.total, budget.currency)
+                  ? t("trip.budgetOf", { total: formatMoney(budget.total, budget.currency, lang), limit: formatMoney(budget.limit, budget.currency, lang) })
+                  : formatMoney(budget.total, budget.currency, lang)
                 : undefined,
             attention: !!budget.limit && budget.total > budget.limit,
             onOpen: () => setDialog({ kind: "budget" }),
@@ -277,10 +277,10 @@ export function TripView({ tripId }: { tripId: string | null }) {
                 >
                   {budget.limit
                     ? t("trip.budgetOf", {
-                        total: formatMoney(budget.total, budget.currency),
-                        limit: formatMoney(budget.limit, budget.currency),
+                        total: formatMoney(budget.total, budget.currency, lang),
+                        limit: formatMoney(budget.limit, budget.currency, lang),
                       })
-                    : formatMoney(budget.total, budget.currency)}
+                    : formatMoney(budget.total, budget.currency, lang)}
                 </button>
               </>
             )}

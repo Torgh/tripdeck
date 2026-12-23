@@ -140,7 +140,7 @@ export default function Home() {
         {/* Under the trips, as on the phone; an empty list has the demo as a tile already. */}
         {hydrated && (
           <div className="home-actions">
-            <button className="btn primary big" onClick={() => fileRef.current?.click()}>
+            <button className="btn big" onClick={() => fileRef.current?.click()}>
               {t("home.importFile")}
             </button>
             {list.length > 0 && (

@@ -49,14 +49,14 @@ export function wallTime(date: string, minutes: number, timeZone?: string | null
 const shift = (date: string, days: number) => isoDate(dayDate(date, days));
 
 /** Cash only taken on site that day, by currency: "600 MXN". */
-function cashFor(items: Item[]): string[] {
+function cashFor(items: Item[], lang: Lang): string[] {
   const sums = new Map<string, number>();
   for (const i of items) {
     if (!i.booking?.cash || !i.booking.onSite) continue;
     const p = parsePrice(i.booking.onSite);
     if (p?.currency) sums.set(p.currency, (sums.get(p.currency) ?? 0) + p.amount);
   }
-  return [...sums].map(([currency, amount]) => formatMoney(amount, currency));
+  return [...sums].map(([currency, amount]) => formatMoney(amount, currency, lang));
 }
 
 /** Every reminder of a dated trip after `now`, soonest first. An early plan with open dates has none. */
@@ -93,7 +93,7 @@ export function tripReminders(trip: Trip, timelines: DayTimeline[], lang: Lang =
 
     // The evening before: the day's fixed times (pick-ups, dives, ferries) and the cash it needs.
     const fixed = items.filter(({ e, item }) => e.fixed && item.type !== "stay");
-    const cash = cashFor(items.map((x) => x.item));
+    const cash = cashFor(items.map((x) => x.item), lang);
     if (fixed.length || cash.length) {
       const first = fixed.slice(0, 3).map(({ e, item }) => `${formatHm(e.start)} ${itemIcon(item)} ${item.title}`);
       out.push({

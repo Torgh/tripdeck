@@ -6,10 +6,13 @@ import { demoTrip } from "@/lib/demo";
 import { nextTripId, sortTrips, tripCountdown, tripDates } from "@/lib/itinerary";
 import { rich } from "@/lib/i18n/rich";
 import type { Trip } from "@/lib/types";
+import { THEME_CHOICES } from "@/lib/theme";
 import { useLang, useT } from "@/lib/useLang";
+import { useThemeChoice } from "@/lib/useTheme";
 import { useSyncState } from "@/lib/sync";
 import { ActionSheet } from "./ActionSheet";
 import { useDrive } from "./drive";
+import { chooseTheme } from "./theme";
 
 interface Props {
   trips: Trip[];
@@ -23,6 +26,8 @@ interface Props {
   /** Google Drive: connect it, or see how the sync is doing. */
   onDrive: () => void;
 }
+
+const THEME_ICON = { system: "phone", light: "sun", dark: "moon" } as const;
 
 const code = (s: string) => <code>{s}</code>;
 
@@ -40,6 +45,8 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
   const next = nextTripId(trips, now);
   const demo = useMemo(() => demoTrip(), []);
   const [menuFor, setMenuFor] = useState<Trip>();
+  const theme = useThemeChoice();
+  const [themeOpen, setThemeOpen] = useState(false);
   const [adding, setAdding] = useState<"choose" | "new">();
   const coming = sorted.filter((trip) => tripCountdown(trip, now, lang).phase !== "ended");
   const earlier = sorted.filter((trip) => tripCountdown(trip, now, lang).phase === "ended");
@@ -88,6 +95,9 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
       <header className="appbar">
         <img src="./icon.svg" alt="" className="logo" />
         <h1 className="grow">TripDeck</h1>
+        <button className="icon-btn" aria-label={t("settings.themeLabel")} title={t("settings.themeLabel")} onClick={() => setThemeOpen(true)}>
+          <Icon name="theme" size={22} />
+        </button>
         <button
           className={`icon-btn drive${attention ? " attention" : synced ? " on" : ""}`}
           aria-label={`${t("drive.title")}${attention ? ` – ${t("sync.notSynced")}` : ""}`}
@@ -163,6 +173,19 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
               },
             },
           ]}
+        />
+      )}
+      {themeOpen && (
+        <ActionSheet
+          title={t("settings.themeLabel")}
+          onClose={() => setThemeOpen(false)}
+          actions={THEME_CHOICES.map((c) => ({
+            icon: THEME_ICON[c],
+            label: t(`theme.${c}`),
+            hint: c === "system" ? t("settings.themeSystem") : undefined,
+            checked: theme === c,
+            onSelect: () => chooseTheme(c),
+          }))}
         />
       )}
       {adding === "choose" && (

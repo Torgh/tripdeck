@@ -65,6 +65,16 @@ describe("convert and formatMoney", () => {
     expect(formatMoney(600, "MXN")).toBe("MX$600");
     expect(formatMoney(600, "USD")).toBe("$600");
   });
+
+  it("writes amounts the way the language does", () => {
+    // Intl puts non-breaking spaces between the digits and the currency.
+    const plain = (amount: number, currency: string, lang: "pl" | "es") => formatMoney(amount, currency, lang).replace(/\s/g, " ");
+    expect(plain(1307, "EUR", "pl")).toBe("1307 €");
+    expect(plain(12307, "PLN", "pl")).toBe("12 307 zł");
+    expect(plain(12.5, "EUR", "pl")).toBe("12,50 €");
+    expect(plain(12307, "EUR", "es")).toBe("12.307 €");
+    expect(plain(600, "MXN", "pl")).toBe("600 MXN");
+  });
 });
 
 describe("tripBudget", () => {

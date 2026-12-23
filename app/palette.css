@@ -1,0 +1,37 @@
+/* The colours of both apps: the desktop one (globals.css) and the phone (mobile/src/app.css). */
+:root {
+  /* Colours as light-dark(light, dark): the colour-scheme below picks one. */
+  /* Dark is dusk: the deep end of the logo's sky. */
+  --bg: light-dark(#f1f5f9, #120d1e);
+  --surface: light-dark(#ffffff, #241b3b);
+  --surface-2: light-dark(#f8fafc, #1d1531);
+  --border: light-dark(#e2e8f0, #43365f);
+  --text: light-dark(#0f172a, #efeaf7);
+  --muted: light-dark(#566378, #b3a8cb);
+  --accent: light-dark(#0e7490, #38c6dc);
+  --accent-soft: light-dark(#cffafe, #083344);
+  --accent-text: light-dark(#ffffff, #042f3a);
+  --warn: light-dark(#b45309, #fbbf24);
+  --warn-soft: light-dark(#fef3c7, #3a2a07);
+  --info: light-dark(#1d4ed8, #93c5fd);
+  --info-soft: light-dark(#dbeafe, #172554);
+  --danger: light-dark(#b91c1c, #f87171);
+  --ai: light-dark(#7c3aed, #c4b5fd);
+  --ai-soft: light-dark(#ede9fe, #2e1065);
+  /* The logo's sunset: "today", the next trip and "picked". Warnings use --warn, never these. Only soft
+     fills and text, so it never reads as day 2's orange. */
+  --sun: light-dark(#f97316, #fb923c);
+  --sun-text: light-dark(#a8380a, #fdba74);
+  --sun-soft: light-dark(#fff7ed, #412a22);
+  --sun-line: light-dark(#fed7aa, #74452c);
+  --sunset: linear-gradient(90deg, #fb923c, #f43f5e 60%, #be185d);
+  --shadow: 0 1px 2px light-dark(rgb(15 23 42 / 0.06), rgb(0 0 0 / 0.4)), 0 1px 3px light-dark(rgb(15 23 42 / 0.08), transparent);
+  /* Follows the system unless Light or Dark was chosen in the app (lib/theme.ts). */
+  color-scheme: light dark;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}

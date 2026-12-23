@@ -21,7 +21,7 @@ import { tripTodos } from "@/lib/todo";
 import { containerOfItem } from "@/lib/tripOps";
 import { IDEAS, itemIcon, type ContainerId, type Trip } from "@/lib/types";
 import { undoable } from "@/lib/undo";
-import { LOCALE } from "@/lib/i18n";
+import { LOCALE, type Lang } from "@/lib/i18n";
 import { useLang, useT } from "@/lib/useLang";
 import { ActionSheet } from "./ActionSheet";
 import { BudgetView } from "./BudgetView";
@@ -413,8 +413,8 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted }: Props)
               onTomorrow={() => select(selected + 1)}
               highlightId={highlightId}
               onSelect={setHighlightId}
-              spent={budget?.byDay[selected] ? formatMoney(budget.byDay[selected], budget.currency) : undefined}
-              cash={cashOn(budget, selected)}
+              spent={budget?.byDay[selected] ? formatMoney(budget.byDay[selected], budget.currency, lang) : undefined}
+              cash={cashOn(budget, selected, lang)}
             />
           )}
         </main>
@@ -581,9 +581,9 @@ function MoveSheet({ trip, itemId, onClose }: { trip: Trip; itemId: string; onCl
 }
 
 /** The cash-only payments on site on day `dayIndex`, one amount per currency: "MXN 600 · THB 300". */
-function cashOn(budget: Budget | undefined, dayIndex: number): string | undefined {
+function cashOn(budget: Budget | undefined, dayIndex: number, lang: Lang): string | undefined {
   const amounts = (budget?.cash ?? []).flatMap((need) =>
-    need.byDay.filter((d) => d.dayIndex === dayIndex).map((d) => formatMoney(d.amount, need.currency)),
+    need.byDay.filter((d) => d.dayIndex === dayIndex).map((d) => formatMoney(d.amount, need.currency, lang)),
   );
   return amounts.length ? amounts.join(" · ") : undefined;
 }

@@ -1,4 +1,4 @@
-import { translator, type Lang } from "./i18n";
+import { LOCALE, translator, type Lang } from "./i18n";
 import type { Expense, ExpenseKind, Item, ItemType, Trip } from "./types";
 
 /** Currencies with daily ECB reference rates (frankfurter.dev): the ones a budget can be kept in. */
@@ -123,12 +123,13 @@ export function convert(money: Money, base: string, rates?: Rates): number | und
 
 /**
  * "€1,235" – whole units from 100 up, cents below. Pesos and other dollars get their full symbol
- * ("MX$600", "CA$40"): a bare "$" would read as US dollars next to them.
+ * ("MX$600", "CA$40"): a bare "$" would read as US dollars next to them. Written the way `lang` does:
+ * "1235 €" in Polish.
  */
-export function formatMoney(amount: number, currency: string): string {
+export function formatMoney(amount: number, currency: string, lang: Lang = "en"): string {
   const digits = Math.abs(amount) >= 100 || Number.isInteger(amount) ? 0 : 2;
   const format = (currencyDisplay: "narrowSymbol" | "symbol") =>
-    new Intl.NumberFormat("en", {
+    new Intl.NumberFormat(lang === "en" ? "en" : LOCALE[lang], {
       style: "currency",
       currency,
       currencyDisplay,
@@ -325,7 +326,7 @@ export function tripBudget(trip: Trip, rates?: Rates): Budget {
 /** One line for the trip header and get_trip: "€1,235 · €420 paid · €815 to pay · €765 left of €2,000". */
 export function budgetSummary(b: Budget, lang: Lang = "en"): string {
   const t = translator(lang);
-  const m = (n: number) => formatMoney(n, b.currency);
+  const m = (n: number) => formatMoney(n, b.currency, lang);
   const bits = [m(b.total)];
   if (b.paid > 0) bits.push(t("budget.paid", { amount: m(b.paid) }), t("budget.toPay", { amount: m(b.total - b.paid) }));
   if (b.limit) {

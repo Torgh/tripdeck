@@ -9,6 +9,8 @@ export interface Action {
   count?: number;
   disabled?: boolean;
   danger?: boolean;
+  /** One of several choices: whether it is the current one. */
+  checked?: boolean;
   onSelect: () => void;
 }
 
@@ -43,7 +45,8 @@ export function ActionSheet({
             <button
               key={a.label}
               ref={i === 0 ? first : undefined}
-              role="menuitem"
+              role={a.checked === undefined ? "menuitem" : "menuitemradio"}
+              aria-checked={a.checked}
               className={`sheet-item${a.danger ? " danger" : ""}`}
               disabled={a.disabled}
               onClick={() => {
@@ -56,6 +59,7 @@ export function ActionSheet({
                 {a.label}
                 {a.hint && <span className="muted small sheet-hint">{a.hint}</span>}
               </span>
+              {a.checked && <Icon name="check" size={20} />}
               {!!a.count && <span className="sheet-count">{a.count}</span>}
             </button>
           ))}
