@@ -1,5 +1,6 @@
 import { LOCALE, translator, type Lang } from "./i18n";
 import type { Expense, ExpenseKind, Item, ItemType, Trip } from "./types";
+import { bookingHolder } from "./sharedBooking";
 
 /** Currencies with daily ECB reference rates (frankfurter.dev): the ones a budget can be kept in. */
 export const RATE_CURRENCIES = [
@@ -201,8 +202,8 @@ export interface Budget {
    */
   byDay: number[];
   /**
-   * Tickets that serve several days of the trip – one booking number on cards of different days, such
-   * as a return flight: in the total, but on no day.
+   * Tickets that serve several days of the trip – one booking (or its number) on cards of different days,
+   * such as a return flight or a dive package: in the total, but on no day.
    */
   tripWide: number;
   byType: Partial<Record<ItemType, number>>;
@@ -277,6 +278,14 @@ export function tripBudget(trip: Trip, rates?: Rates): Budget {
     byType: {},
   };
   const shared = multiDayReferences(trip);
+  const dayOf = new Map(trip.days.flatMap((d, i) => d.itemIds.map((id) => [id, i] as const)));
+  // The cards whose booking has parts on other days.
+  const packages = new Set(
+    [...dayOf].flatMap(([id, day]) => {
+      const holder = bookingHolder(trip, trip.items[id])?.id;
+      return holder && dayOf.has(holder) && dayOf.get(holder) !== day ? [holder] : [];
+    }),
+  );
   const unconverted = new Set<string>();
   const cash = new Map<string, CashNeed>();
   const addLine = (item: Item, text: string | undefined, dayIndex: number | undefined, onSite: boolean) => {
@@ -315,7 +324,7 @@ export function tripBudget(trip: Trip, rates?: Rates): Budget {
     budget.total += line.converted;
     if (line.paid) budget.paid += line.converted;
     const ref = item.booking?.reference?.trim().toUpperCase();
-    if (!onSite && ref && shared.has(ref)) budget.tripWide += line.converted;
+    if (!onSite && ((ref && shared.has(ref)) || packages.has(item.id))) budget.tripWide += line.converted;
     else {
       // What is paid on site is paid on the day; a stay's price is spread over its nights.
       const days = onSite ? 1 : Math.min(priceDays(item), budget.byDay.length - dayIndex);
@@ -326,7 +335,7 @@ export function tripBudget(trip: Trip, rates?: Rates): Budget {
   const add = (id: string, dayIndex?: number) => {
     const item = trip.items[id];
     if (!item?.booking) return;
-    addLine(item, item.booking.price, dayIndex, false);
+    if (!bookingHolder(trip, item)) addLine(item, item.booking.price, dayIndex, false);
     addLine(item, item.booking.onSite, dayIndex, true);
   };
   trip.days.forEach((day, i) => day.itemIds.forEach((id) => add(id, i)));

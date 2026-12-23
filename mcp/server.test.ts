@@ -182,6 +182,12 @@ describe.skipIf(!bun)("MCP server", () => {
     expect(await ok("get_item", { trip_id: tripId, item_id: meetId })).toContain("meet: 07:30 · Dive centre (35.10000, 135.70000)");
     await ok("update_item", { trip_id: tripId, item_id: meetId, meeting: null });
     expect(await ok("get_item", { trip_id: tripId, item_id: meetId })).not.toContain("meet:");
+    // A package: one price on two cards.
+    await ok("update_item", { trip_id: tripId, item_id: meetId, booking: { provider: "Divers", reference: "PKG", price: "€100" } });
+    const second = idIn(await ok("add_item", { trip_id: tripId, day: 2, title: "Second dive", type: "dive", booking: { part_of: meetId } }), /\[([\w-]+)\]/);
+    expect(await ok("get_item", { trip_id: tripId, item_id: second })).toContain(`part of the booking on [${meetId}]`);
+    expect((await call("update_item", { trip_id: tripId, item_id: meetId, booking: { part_of: second } })).isError).toBe(true);
+    await ok("remove_item", { trip_id: tripId, item_id: second });
     await ok("remove_item", { trip_id: tripId, item_id: meetId });
     expect(await ok("update_packing", { trip_id: tripId, add: [{ label: "Snorkel", group: "dive" }] })).toBe("Packing list: 0 of 1 packed.");
     const snorkel = idIn(await ok("get_trip", { trip_id: tripId }), /☐ Snorkel \[([\w-]+)\]/);

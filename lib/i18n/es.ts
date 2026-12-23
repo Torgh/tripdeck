@@ -907,6 +907,13 @@ export const es: Messages = {
     placeHint: "p. ej. centro de buceo, vestíbulo del hotel",
     hint: "Solo si hay que presentarse en otro sitio o antes de que empiece la tarjeta. El trayecto, la navegación y un aviso lo tienen en cuenta.",
   },
+  sharedBooking: {
+    label: "Reserva compartida",
+    own: "Reserva propia",
+    partOf: "parte de: {title}",
+    hint: "El número, el precio y el estado están en esa tarjeta; el precio cuenta una sola vez.",
+    parts: "Incluye también: {titles}",
+  },
   climate: {
     title: "🌤️ Clima por meses",
     noPlaces: "Añade lugares al viaje (a los días o a Ideas) para ver el tiempo adonde vas.",

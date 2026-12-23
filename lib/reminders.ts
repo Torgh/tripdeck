@@ -4,6 +4,7 @@ import { formatMoney, parsePrice } from "./money";
 import { dayDate, formatDayLabel, formatHm, isoDate, parseHm, zonedTimeToUtc } from "./time";
 import { beThereBy, type DayTimeline } from "./timeline";
 import { itemIcon, meetingText, type Item, type Trip } from "./types";
+import { withSharedBooking } from "./sharedBooking";
 
 /**
  * A reminder for the traveller's phone: online check-in, tomorrow's early start, a rental to take back,
@@ -74,7 +75,8 @@ export function tripReminders(trip: Trip, timelines: DayTimeline[], lang: Lang =
     const items = tl.entries.map((e) => ({ e, item: trip.items[e.itemId] })).filter((x) => x.item);
 
     // Online check-in for each flight with a fixed departure.
-    for (const { e, item } of items) {
+    for (const { e, item: card } of items) {
+      const item = withSharedBooking(trip, card);
       if (item.transport?.kind !== "flight" || !e.fixed) continue;
       const leaves = wallTime(dateOf(d), e.start, item.location?.timeZone);
       out.push({

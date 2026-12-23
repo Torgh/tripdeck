@@ -20,6 +20,7 @@ import { meetingText, BOOKING_STATUS_ICON, DIVE_PREP_ICON, diveGas, itemIcon, ty
 import { useLang, useT } from "@/lib/useLang";
 import { setPrintOptions, usePrintOptions } from "@/lib/usePrintOptions";
 import { TripMap } from "./TripMap";
+import { bookingHolder, withSharedBooking } from "@/lib/sharedBooking";
 
 /** Printable itinerary; the browser's print dialog saves it as a PDF. */
 export function TripPrint({ tripId }: { tripId: string | null }) {
@@ -63,7 +64,7 @@ export function TripPrint({ tripId }: { tripId: string | null }) {
 
   const date = (i: number) => tripDayLabel(trip, i, lang);
   const booked = trip.days.flatMap((d, i) =>
-    d.itemIds.map((id) => trip.items[id]).filter((it): it is Item => !!it?.booking).map((item) => ({ item, day: i })),
+    d.itemIds.map((id) => trip.items[id]).filter((it): it is Item => !!it?.booking && (!bookingHolder(trip, it) || !!it.booking.onSite)).map((it) => withSharedBooking(trip, it)).map((item) => ({ item, day: i })),
   );
   const ideas = trip.ideas.map((id) => trip.items[id]).filter((it): it is Item => !!it);
 
@@ -229,7 +230,7 @@ export function TripPrint({ tripId }: { tripId: string | null }) {
                             <strong>
                               {itemIcon(item)} {item.title}
                             </strong>
-                            <ItemDetails item={item} show={show} />
+                            <ItemDetails item={withSharedBooking(trip, item)} show={show} />
                             {issues.map((iss, k) => (
                               <div key={k} className={`print-issue ${iss.level}`}>
                                 {iss.level === "warn" ? "⚠️" : "ℹ️"} {iss.message}
@@ -257,7 +258,7 @@ export function TripPrint({ tripId }: { tripId: string | null }) {
                   <strong>
                     {itemIcon(item)} {item.title}
                   </strong>
-                  <ItemDetails item={item} show={show} />
+                  <ItemDetails item={withSharedBooking(trip, item)} show={show} />
                 </li>
               ))}
             </ul>

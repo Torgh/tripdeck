@@ -897,6 +897,13 @@ export const en = {
     placeHint: "e.g. dive centre, hotel lobby",
     hint: "Only when you turn up somewhere else or earlier than the card starts. The travel time, Navigate and a reminder go by it.",
   },
+  sharedBooking: {
+    label: "Shared booking",
+    own: "Its own booking",
+    partOf: "part of: {title}",
+    hint: "The number, price and status are on that card; the price counts once.",
+    parts: "Also covers: {titles}",
+  },
   climate: {
     title: "🌤️ Climate by month",
     noPlaces: "Add places to the trip (to the days or Ideas) to see the weather where you are going.",

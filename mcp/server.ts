@@ -101,6 +101,7 @@ import {
   type RentalVehicle,
   type TourStop,
   type Trip, type PackGroup } from "../lib/types";
+import { bookingChoices } from "../lib/sharedBooking";
 
 const INSTRUCTIONS = `TripDeck is the user's trip planner. Trips have numbered days (columns) of cards (places, food, activities, stays, rentals, dives, transport) plus an "Ideas" list for unscheduled cards.
 The user sees every change live on a drag-and-drop board with a map, so make changes with the tools instead of only describing them.
@@ -245,6 +246,7 @@ function itemLine(item: Item, fullNotes = false): string {
     );
   }
   if (item.tour?.stops.length) bits.push(`tour visits: ${item.tour.stops.map((s) => s.name).join(" → ")}`);
+  if (item.booking?.partOf) bits.push(`part of the booking on [${item.booking.partOf}]`);
   if (item.booking?.provider || item.booking?.reference || item.booking?.price) {
     bits.push(
       `booked: ${[item.booking.provider, item.booking.reference, item.booking.price].filter(Boolean).join(" ")}${item.booking.paid ? " (paid)" : ""}`,
@@ -580,6 +582,12 @@ const cardFields = {
     ),
   booking: z
     .object({
+      part_of: z
+        .string()
+        .optional()
+        .describe(
+          "One booking on several cards (a 3-day dive package, a two-museum pass): the item_id of the card that holds the number, price and status. Set only this on the other cards, so the price counts once; \"\" makes it a booking of its own",
+        ),
       provider: z.string().max(60).optional(),
       reference: z.string().max(80).optional(),
       url: z.string().max(500).optional(),
@@ -714,8 +722,16 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
     item.tour = stops.length ? { stops } : undefined;
   }
   if (a.booking) {
-    const { on_site, book_by, no_reference, ...rest } = a.booking;
-    item.booking = { ...item.booking, ...rest };
+    const { on_site, book_by, no_reference, part_of, ...rest } = a.booking;
+    if (part_of) {
+      if (!bookingChoices(trip, item.id).some((i) => i.id === part_of)) {
+        throw new HttpError(400, `part_of ${part_of}: not a card with a booking of its own (or other cards are part of this one).`);
+      }
+      item.booking = { partOf: part_of, onSite: item.booking?.onSite, cash: item.booking?.cash, ...(rest.cash !== undefined && { cash: rest.cash }) };
+    } else {
+      item.booking = { ...item.booking, ...rest };
+      if (part_of === "") item.booking.partOf = undefined;
+    }
     if (no_reference !== undefined) item.booking.noReference = no_reference || undefined;
     if (on_site !== undefined) item.booking.onSite = on_site || undefined;
     if (book_by !== undefined) item.booking.bookBy = book_by || undefined;

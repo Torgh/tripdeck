@@ -942,6 +942,13 @@ export const pl: Messages = {
     placeHint: "np. centrum nurkowe, lobby hotelu",
     hint: "Tylko gdy trzeba stawić się gdzie indziej albo wcześniej, niż zaczyna się karta. Według niej liczy się dojazd, nawigacja i przypomnienie.",
   },
+  sharedBooking: {
+    label: "Wspólna rezerwacja",
+    own: "Osobna rezerwacja",
+    partOf: "część: {title}",
+    hint: "Numer, cena i status są na tamtej karcie, a cena liczy się raz.",
+    parts: "Obejmuje też: {titles}",
+  },
   climate: {
     title: "🌤️ Klimat w miesiącach",
     noPlaces: "Dodaj miejsca do podróży (do dni albo Pomysłów), żeby zobaczyć pogodę tam, dokąd jedziesz.",

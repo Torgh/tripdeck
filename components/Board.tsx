@@ -66,6 +66,7 @@ import { useLang, useT } from "@/lib/useLang";
 import { DayWeather, WeatherAlert } from "./DayWeather";
 import { Icon, type IconName } from "./Icon";
 import { Menu } from "./Menu";
+import { bookingHolder } from "@/lib/sharedBooking";
 
 /** Hues kept apart from DAY_COLORS so a stay never looks like a day; no amber, which means a warning. */
 export const STAY_COLORS = ["#0d9488", "#db2777", "#4f46e5", "#65a30d", "#0891b2", "#9333ea", "#dc2626"];
@@ -779,6 +780,7 @@ function SortableItem(
     >
       <ItemCard
         item={item}
+        holder={bookingHolder(trip, item)}
         entry={entry}
         tripId={trip.id}
         issues={[...(entry?.issues ?? []), ...(warnings.get(item.id) ?? [])]}
@@ -804,6 +806,8 @@ interface DayChoice {
 interface CardProps extends Pick<BoardHandlers, "onHighlight" | "onEdit" | "onSuggest"> {
   tripId: string;
   item: Item;
+  /** The card that holds its booking, when it shares one. */
+  holder?: Item;
   entry?: TimelineEntry;
   issues: Issue[];
   highlighted: boolean;
@@ -827,6 +831,7 @@ function sameCard(a: CardProps, b: CardProps) {
   return (
     a.tripId === b.tripId &&
     a.item === b.item &&
+    a.holder === b.holder &&
     a.highlighted === b.highlighted &&
     a.nav === b.nav &&
     a.ghost === b.ghost &&
@@ -845,6 +850,7 @@ function sameCard(a: CardProps, b: CardProps) {
 const ItemCard = memo(function ItemCard({
   tripId,
   item,
+  holder,
   entry,
   issues,
   highlighted,
@@ -859,6 +865,8 @@ const ItemCard = memo(function ItemCard({
   const t = useT();
   const lang = useLang();
   const pin = placeUrl(item);
+  // Shared: the provider and the status come from the card that holds the booking.
+  const shared = holder?.booking ?? item.booking;
   const moveItem = useStore((s) => s.moveItem);
   const updateDay = useStore((s) => s.updateDay);
   const applyFix = (fix: IssueFix) =>
@@ -995,16 +1003,17 @@ const ItemCard = memo(function ItemCard({
             {item.place.userRatingCount ? ` (${item.place.userRatingCount})` : ""}
           </span>
         )}
-        {item.booking?.provider && <span className="badge">{item.booking.provider}</span>}
+        {holder && <span title={t("sharedBooking.partOf", { title: holder.title })}>🔗 {holder.title}</span>}
+        {shared?.provider && <span className="badge">{shared.provider}</span>}
         {item.booking?.onSite && (
           <span className="badge" title={t(item.booking.cash ? "board.onSiteCashTitle" : "board.onSiteTitle")}>
             {item.booking.cash ? "💵" : "🏷️"} {priceText(item.booking.onSite, lang)}
           </span>
         )}
-        {item.booking?.status && (
-          <span className={`badge status-${item.booking.status}`} title={t(`bookingStatus.${item.booking.status}`)}>
-            {BOOKING_STATUS_ICON[item.booking.status]}
-            {item.booking.status !== "confirmed" && ` ${t(`bookingStatus.${item.booking.status}`)}`}
+        {shared?.status && (
+          <span className={`badge status-${shared.status}`} title={t(`bookingStatus.${shared.status}`)}>
+            {BOOKING_STATUS_ICON[shared.status]}
+            {shared.status !== "confirmed" && ` ${t(`bookingStatus.${shared.status}`)}`}
           </span>
         )}
         {!item.location && <span title={t("board.noLocation")}>📍?</span>}
