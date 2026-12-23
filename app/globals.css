@@ -851,9 +851,6 @@ body:has(.home)::before {
 .column-head > .icon-btn,
 .column-head > .menu,
 .column-head > .btn,
-.column-head > .today-badge {
-  align-self: flex-start;
-}
 /* Today's column, in the logo's sunset. */
 .column.today {
   border-color: var(--sun-line);
@@ -863,7 +860,8 @@ body:has(.home)::before {
   border-radius: 12px 12px 0 0;
 }
 .today-badge {
-  flex: none;
+  display: inline-block;
+  margin-right: 6px;
   padding: 1px 8px;
   border-radius: 999px;
   background: var(--sun-line);
