@@ -3,7 +3,7 @@ import { Icon } from "@/components/Icon";
 import { Modal } from "@/components/Modal";
 import { NewTripForm } from "@/components/NewTripForm";
 import { demoTrip } from "@/lib/demo";
-import { nextTripId, sortTrips, tripCountdown, tripDates } from "@/lib/itinerary";
+import { groupTrips, nextTripId, tripCountdown, tripDates } from "@/lib/itinerary";
 import { rich } from "@/lib/i18n/rich";
 import type { Trip } from "@/lib/types";
 import { THEME_CHOICES } from "@/lib/theme";
@@ -41,15 +41,13 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
   const synced = !!drive.email;
   const syncFailed = useSyncState((s) => s.state.status === "error");
   const attention = drive.signInAgain || (synced && syncFailed);
-  const sorted = sortTrips(trips, now);
+  const { current, coming, earlier } = groupTrips(trips, now);
   const next = nextTripId(trips, now);
   const demo = useMemo(() => demoTrip(), []);
   const [menuFor, setMenuFor] = useState<Trip>();
   const theme = useThemeChoice();
   const [themeOpen, setThemeOpen] = useState(false);
   const [adding, setAdding] = useState<"choose" | "new">();
-  const coming = sorted.filter((trip) => tripCountdown(trip, now, lang).phase !== "ended");
-  const earlier = sorted.filter((trip) => tripCountdown(trip, now, lang).phase === "ended");
 
   const tripCard = (trip: Trip) => {
     const days = trip.days.length;
@@ -106,7 +104,7 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
         >
           <Icon name={attention ? "warn" : "cloud"} size={22} />
         </button>
-        {sorted.length > 0 && (
+        {trips.length > 0 && (
           <button className="icon-btn accent" aria-label={t("phone.addTrip")} title={t("phone.addTrip")} onClick={() => setAdding("choose")}>
             <Icon name="plus" size={22} />
           </button>
@@ -114,7 +112,7 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
       </header>
 
       <main className="content">
-        {sorted.length === 0 && (
+        {trips.length === 0 && (
           // An empty deck: a slot for the first trip, and the demo as a real trip tile.
           <div className="first-trip">
             <button className="first-slot" onClick={onImport}>
@@ -142,12 +140,14 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
           </div>
         )}
 
+        {current.length > 0 && <h2 className="list-group">{t("phone.underWay")}</h2>}
+        {current.map(tripCard)}
         {coming.length > 0 && <h2 className="list-group">{t("phone.comingUp")}</h2>}
         {coming.map(tripCard)}
         {earlier.length > 0 && <h2 className="list-group">{t("phone.earlier")}</h2>}
         {earlier.map(tripCard)}
 
-        {sorted.length > 0 && (
+        {trips.length > 0 && (
           <>
             <h2 className="list-group">{t("phone.tryIt")}</h2>
             <div className="trip-row">{demoTile}</div>

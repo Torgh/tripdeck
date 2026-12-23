@@ -9,7 +9,7 @@ import { entryActions } from "@/lib/entry";
 import { useElevations, useRouteLegs, useTimeZones, useTripBudget } from "@/lib/hooks";
 import { tripCalendar } from "@/lib/ics";
 import { ideasForFreeDays } from "@/lib/ideaFit";
-import { defaultDayIndex, todayIndex, tripDayDate, tripDayTitle } from "@/lib/itinerary";
+import { defaultDayIndex, hasEnded, todayIndex, tripDayDate, tripDayTitle } from "@/lib/itinerary";
 import { buildLayers, type Marker } from "@/lib/mapLayers";
 import { formatMoney, type Budget } from "@/lib/money";
 import { rentalsOf } from "@/lib/rentals";
@@ -107,8 +107,10 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted }: Props)
   const rentals = useMemo(() => rentalsOf(trip, lang), [trip, lang]);
   const budget = useTripBudget(trip);
   const freeDays = useMemo(() => new Map(ideasForFreeDays(trip, timelines).map((f) => [f.dayId, f])), [trip, timelines]);
-  const todos = useMemo(() => tripTodos(trip), [trip]);
-  const warnList = useMemo(() => dayWarnings(trip, timelines, warnings), [trip, timelines, warnings]);
+  // After the trip there is nothing left to sort out.
+  const ended = hasEnded(trip, now);
+  const todos = useMemo(() => (ended ? [] : tripTodos(trip)), [trip, ended]);
+  const warnList = useMemo(() => (ended ? [] : dayWarnings(trip, timelines, warnings)), [trip, ended, timelines, warnings]);
   const sortOut = todos.length + warnList.length;
   const [dialog, setDialog] = useState<Dialog>();
   const [sheet, setSheet] = useState<Sheet>();
@@ -173,7 +175,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted }: Props)
     selected >= 0 && selected === today && !nextId && selected < trip.days.length - 1
       ? timelines[selected + 1].entries[0]
       : undefined;
-  const entryTodo = useMemo(() => entryActions(trip).length, [trip]);
+  const entryTodo = useMemo(() => (ended ? 0 : entryActions(trip).length), [trip, ended]);
   const reminders = useMemo(() => remindersOf(trip, lang, now), [trip, lang, now]);
   const { byItem: attachments, reload: reloadAttachments } = useAttachments(trip.id);
   const [attachFor, setAttachFor] = useState<string>();

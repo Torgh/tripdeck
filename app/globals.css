@@ -65,6 +65,7 @@ textarea {
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
+a:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -316,8 +317,18 @@ body:has(.home)::before {
   margin: 10px 0 0;
   text-align: center;
 }
-.home > section:first-of-type {
+.home:not(.stack) > section:first-of-type {
   margin-bottom: 24px;
+}
+
+.trip-list > .list-group {
+  grid-column: 1 / -1;
+  margin: 8px 2px 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 /* An empty trip list: a dashed slot for the first trip, then the demo as a trip tile. */
@@ -996,6 +1007,9 @@ body:has(.home)::before {
   text-align: center;
   color: var(--muted);
   font-size: 12px;
+}
+.empty-ways {
+  justify-content: center;
 }
 .start-from {
   font-size: 12px;

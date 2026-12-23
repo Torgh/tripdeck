@@ -12,7 +12,7 @@ import { entryActions, entryState } from "@/lib/entry";
 import { useElevations, useHydrated, useRouteLegs, useTimeZones, useTripBudget } from "@/lib/hooks";
 import { formatMoney } from "@/lib/money";
 import { useTrip } from "@/lib/store";
-import { defaultDayIndex, tripDates } from "@/lib/itinerary";
+import { defaultDayIndex, hasEnded, tripDates } from "@/lib/itinerary";
 import { computeTripTimeline } from "@/lib/timeline";
 import { download, fileBase } from "@/lib/download";
 import { tripCalendar } from "@/lib/ics";
@@ -113,8 +113,10 @@ export function TripView({ tripId }: { tripId: string | null }) {
     () => (trip ? mergeIssues(computeDiveWarnings(trip, timelines, lang), computeClockNotes(trip, timelines, lang)) : new Map()),
     [trip, timelines, lang],
   );
-  const todos = useMemo(() => (trip ? tripTodos(trip) : []), [trip]);
-  const warnList = useMemo(() => (trip ? dayWarnings(trip, timelines, warnings) : []), [trip, timelines, warnings]);
+  // After the trip there is nothing left to sort out.
+  const ended = !!trip && hasEnded(trip, new Date());
+  const todos = useMemo(() => (trip && !ended ? tripTodos(trip) : []), [trip, ended]);
+  const warnList = useMemo(() => (trip && !ended ? dayWarnings(trip, timelines, warnings) : []), [trip, ended, timelines, warnings]);
   const warnCounts = useMemo(
     () => trip?.days.map((_, i) => warnList.filter((w) => w.dayIndex === i).length) ?? [],
     [trip, warnList],
@@ -142,6 +144,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
     (container: ContainerId, anchorItemId?: string) => setDialog({ kind: "suggest", container, anchorItemId }),
     [],
   );
+  const onOutline = useCallback(() => setDialog({ kind: "outline" }), []);
   const onOptimize = useCallback((dayId: string) => setDialog({ kind: "optimize", dayId }), []);
 
   if (!hydrated) return <main className="home muted">{t("common.loading")}</main>;
@@ -215,7 +218,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
             : openEntry
               ? t("trip.entryOpen", { n: openEntry })
               : t("trip.entryDone"),
-      attention: entry?.kind === "stale" || openEntry > 0,
+      attention: !ended && (entry?.kind === "stale" || openEntry > 0),
       onOpen: () => setDialog({ kind: "entry" }),
     },
     ...(budget
@@ -343,6 +346,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
           onAdd={onAdd}
           onSuggest={onSuggest}
           onOptimize={onOptimize}
+          onOutline={onOutline}
         />
         {mapWidth.hidden && <MapShowButton onShow={() => mapWidth.hide(false)} />}
         {!mapWidth.hidden && <Splitter pct={mapWidth.pct} setPct={mapWidth.setPct} save={mapWidth.save} hide={mapWidth.hide} />}

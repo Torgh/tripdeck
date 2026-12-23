@@ -81,6 +81,8 @@ export interface BoardHandlers {
   onAdd: (container: ContainerId, type?: Item["type"]) => void;
   onSuggest: (container: ContainerId, anchorItemId?: string) => void;
   onOptimize: (dayId: string) => void;
+  /** Sketch the route: regions and the days in each. */
+  onOutline: () => void;
   /**
    * Open a day (or Ideas) on the board: `only` it, `toggle` it beside the open ones (Ctrl-click), or the
    * `range` of days from the last one opened to it (Shift-click).
@@ -484,7 +486,7 @@ function IdeasColumn(props: BoardProps & { itemIds: string[]; dragging: boolean 
           </button>
         )}
       </div>
-      <ColumnBody {...props} empty={t("board.ideasEmpty")}>
+      <ColumnBody {...props} empty={days.length ? t("board.ideasEmpty") : <EmptyTrip {...props} />}>
         <SortableContext items={props.itemIds} strategy={verticalListSortingStrategy}>
           {props.itemIds.map((id) =>
             props.trip.items[id] ? <SortableItem key={id} item={props.trip.items[id]} {...props} toDays={toDays} /> : null,
@@ -713,7 +715,29 @@ function RentalStrip({ rental: r, color, onReveal }: { rental: RentalDay; color?
   );
 }
 
-function ColumnBody({ itemIds, empty, children }: { itemIds: string[]; empty: string; children: ReactNode }) {
+/** A trip with no days and no ideas has nothing to drop here: the ways to start instead. */
+function EmptyTrip({ trip, onAdd, onOutline }: BoardProps) {
+  const t = useT();
+  const addDay = useStore((s) => s.addDay);
+  return (
+    <div className="stack">
+      <span>{t("board.tripEmpty")}</span>
+      <div className="row wrap empty-ways">
+        <button className="btn" onClick={() => onAdd(IDEAS)}>
+          📍 {t("board.addPlace")}
+        </button>
+        <button className="btn" onClick={onOutline}>
+          {t("trip.outlineSketch")}
+        </button>
+        <button className="btn" onClick={() => undoable(trip.id, t("undo.dayAdded", { day: 1 }), () => addDay(trip.id))}>
+          📅 {t("board.addDay")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ColumnBody({ itemIds, empty, children }: { itemIds: string[]; empty: ReactNode; children: ReactNode }) {
   return <div className="column-body">{itemIds.length ? children : <div className="empty-drop">{empty}</div>}</div>;
 }
 

@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
+import { Icon } from "@/components/Icon";
 import { NewTripForm } from "@/components/NewTripForm";
 import { SyncBadge } from "@/components/SyncAgent";
 import { SOURCE_URL } from "@/lib/about";
 import { demoTrip } from "@/lib/demo";
 import { useHydrated } from "@/lib/hooks";
-import { nextTripId, sortTrips, tripCountdown, tripDates } from "@/lib/itinerary";
+import { groupTrips, nextTripId, tripCountdown, tripDates } from "@/lib/itinerary";
 import { importOnPc } from "@/lib/roundTrip";
 import { useStore } from "@/lib/store";
+import type { Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 
 export default function Home() {
@@ -44,8 +46,46 @@ export default function Home() {
 
   // Trips only show once hydrated, so "now" is the browser's, never the server's.
   const now = new Date();
-  const list = sortTrips(Object.values(trips), now);
+  const list = Object.values(trips);
   const next = nextTripId(list, now);
+  const groups = groupTrips(list, now);
+  const sections = (
+    [
+      { title: "phone.underWay", trips: groups.current },
+      { title: "phone.comingUp", trips: groups.coming },
+      { title: "phone.earlier", trips: groups.earlier },
+    ] as const
+  ).filter((s) => s.trips.length > 0);
+  const toNewTrip = () => {
+    destinationRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    destinationRef.current?.focus({ preventScroll: true });
+  };
+  const tile = (trip: Trip) => {
+    const countdown = tripCountdown(trip, now, lang);
+    const tone = countdown.phase === "ended" ? " ended" : trip.id === next ? " next" : "";
+    return (
+      <div key={trip.id} className="trip-deck">
+        <Link href={`/trip?id=${trip.id}`} className="card trip-tile">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/trip-thumb.svg" alt="" className="trip-thumb" />
+          <span className="trip-text">
+            <strong>{trip.name}</strong>
+            <span className="muted small">
+              {trip.destination} · {tripDates(trip, lang)}
+            </span>
+            <span className="small">
+              {trip.days.length > 0 && `${t("home.days", { n: trip.days.length })} · `}
+              {t("home.places", { n: Object.keys(trip.items).length })}
+            </span>
+          </span>
+          <span className={`countdown${tone}`}>
+            <b>{countdown.value}</b>
+            <span>{countdown.label}</span>
+          </span>
+        </Link>
+      </div>
+    );
+  };
 
   return (
     <main className="home">
@@ -66,6 +106,13 @@ export default function Home() {
       <section>
         <div className="row">
           <h2 className="grow">{t("home.yourTrips")}</h2>
+          {/* The form is under the trips: a long list pushes it out of sight. */}
+          {hydrated && list.length > 0 && (
+            <button className="btn primary" onClick={toNewTrip}>
+              <Icon name="plus" size={15} />
+              {t("home.newTrip")}
+            </button>
+          )}
           <input
             ref={fileRef}
             type="file"
@@ -80,13 +127,7 @@ export default function Home() {
         ) : list.length === 0 ? (
           // An empty deck: a slot for the first trip, and the demo as a real trip tile.
           <div className="trip-list">
-            <button
-              className="first-slot"
-              onClick={() => {
-                destinationRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-                destinationRef.current?.focus({ preventScroll: true });
-              }}
-            >
+            <button className="first-slot" onClick={toNewTrip}>
               <span className="first-plus" aria-hidden>
                 +
               </span>
@@ -109,32 +150,12 @@ export default function Home() {
           </div>
         ) : (
           <div className="trip-list">
-            {list.map((trip) => {
-              const countdown = tripCountdown(trip, now, lang);
-              const tone = countdown.phase === "ended" ? " ended" : trip.id === next ? " next" : "";
-              return (
-                <div key={trip.id} className="trip-deck">
-                  <Link href={`/trip?id=${trip.id}`} className="card trip-tile">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/trip-thumb.svg" alt="" className="trip-thumb" />
-                    <span className="trip-text">
-                      <strong>{trip.name}</strong>
-                      <span className="muted small">
-                        {trip.destination} · {tripDates(trip, lang)}
-                      </span>
-                      <span className="small">
-                        {trip.days.length > 0 && `${t("home.days", { n: trip.days.length })} · `}
-                        {t("home.places", { n: Object.keys(trip.items).length })}
-                      </span>
-                    </span>
-                    <span className={`countdown${tone}`}>
-                      <b>{countdown.value}</b>
-                      <span>{countdown.label}</span>
-                    </span>
-                  </Link>
-                </div>
-              );
-            })}
+            {sections.map(({ title, trips }) => (
+              <Fragment key={title}>
+                {sections.length > 1 && <h3 className="list-group">{t(title)}</h3>}
+                {trips.map(tile)}
+              </Fragment>
+            ))}
           </div>
         )}
         {/* Under the trips, as on the phone; an empty list has the demo as a tile already. */}

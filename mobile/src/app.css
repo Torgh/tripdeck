@@ -144,14 +144,15 @@ p {
   top: -6px;
   right: -6px;
   min-width: 20px;
-  height: 20px;
   padding: 0 5px;
   border-radius: 999px;
   background: var(--warn);
   color: var(--surface);
   font-size: 12px;
   font-weight: 700;
-  line-height: 20px;
+  /* No fixed height: it grows with the phone's text size. */
+  line-height: 1.65;
+  text-align: center;
 }
 .logo {
   width: 30px;
@@ -477,7 +478,7 @@ p {
   color: var(--surface);
   font-size: 11px;
   font-weight: 700;
-  line-height: 18px;
+  line-height: 1.65;
   text-align: center;
 }
 .day-chip.ideas {
@@ -1580,6 +1581,25 @@ body:has(.fab) .toast {
   }
   .day-chip.add {
     width: 100%;
+  }
+}
+
+/* A phone on its side has no spare corner: the button sits in the bar instead of on the cards. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 500px) {
+  .screen:has(> .fab) > .appbar {
+    padding-right: calc(env(safe-area-inset-right, 0px) + 64px);
+  }
+  .screen > .fab {
+    grid-area: bar;
+    align-self: center;
+    width: 40px;
+    height: 40px;
+    margin: 0 calc(env(safe-area-inset-right, 0px) + 12px) 0 0;
+    border-radius: 10px;
+    box-shadow: none;
+  }
+  .content:has(+ .fab) {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
   }
 }
 
