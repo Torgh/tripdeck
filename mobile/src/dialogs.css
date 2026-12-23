@@ -381,6 +381,11 @@
   .climate tr.trip-month th {
     color: var(--sun-text);
   }
+  .main-payer {
+    display: grid;
+    gap: 4px;
+    margin: 10px 0;
+  }
   .summary-tiles {
     display: grid;
     gap: 8px;

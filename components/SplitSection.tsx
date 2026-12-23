@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { formatMoney, type Budget, type Spending } from "@/lib/money";
-import { isTravellerUsed, travellerNamed, travellersOf, tripSplit, type Transfer } from "@/lib/split";
+import { mainPayerOf, isTravellerUsed, travellerNamed, travellersOf, tripSplit, type Transfer } from "@/lib/split";
 import { newId, useStore } from "@/lib/store";
 import type { Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
@@ -75,6 +75,23 @@ export function SplitSection({ trip, budget, spending, scrollTo }: { trip: Trip;
           </button>
         </form>
       </div>
+      {travellers.length > 1 && (
+        <label className="main-payer">
+          {t("split.mainPayer")}
+          <select
+            value={mainPayerOf(trip)?.id ?? ""}
+            onChange={(e) => updateTrip(trip.id, { budget: { ...trip.budget, mainPayer: e.target.value || undefined } })}
+          >
+            <option value="">{t("split.noMainPayer")}</option>
+            {travellers.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <span className="muted small">{t("split.mainPayerHint")}</span>
+        </label>
+      )}
       {!split ? (
         <p className="muted small">{t("split.intro")}</p>
       ) : (

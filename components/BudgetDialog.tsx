@@ -7,7 +7,7 @@ import { tripDayTitle } from "@/lib/itinerary";
 import { EXPENSE_ICON, ITEM_TYPE_ICON, itemIcon, type ItemType, type Traveller, type Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import { Modal } from "./Modal";
-import { travellersOf } from "@/lib/split";
+import { mainPayerOf, travellersOf } from "@/lib/split";
 import { SplitSection } from "./SplitSection";
 import { ExpenseForm, PaidBySelect } from "./ExpenseForm";
 
@@ -193,6 +193,7 @@ export function BudgetDialog({
                   currency={budget.currency}
                   onPaid={line.onSite ? undefined : (paid) => setPaid(line, paid)}
                   travellers={travellers}
+                  main={mainPayerOf(trip)}
                   onPaidBy={(paidBy) => updateItem(trip.id, line.item.id, { booking: { ...line.item.booking, paidBy } })}
                   onEdit={() => onEdit(line.item.id)}
                 />
@@ -293,6 +294,7 @@ function PriceRow({
   currency,
   onPaid,
   travellers = [],
+  main,
   onPaidBy,
   onEdit,
 }: {
@@ -301,6 +303,7 @@ function PriceRow({
   currency: string;
   onPaid?: (paid: boolean) => void;
   travellers?: Traveller[];
+  main?: Traveller;
   onPaidBy?: (id: string | undefined) => void;
   onEdit: () => void;
 }) {
@@ -324,7 +327,7 @@ function PriceRow({
         )}
       </span>
       {line.paid && onPaidBy && travellers.length > 1 && (
-        <PaidBySelect travellers={travellers} value={item.booking?.paidBy} onChange={onPaidBy} />
+        <PaidBySelect travellers={travellers} main={main} value={item.booking?.paidBy} onChange={onPaidBy} />
       )}
       {onPaid && (
         <label className="row small" style={{ gap: 4 }}>

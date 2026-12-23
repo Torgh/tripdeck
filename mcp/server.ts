@@ -102,7 +102,7 @@ import {
   type TourStop,
   type Trip, type PackGroup } from "../lib/types";
 import { bookingChoices } from "../lib/sharedBooking";
-import { isTravellerUsed, travellerNamed, travellersOf, tripSplit } from "../lib/split";
+import { mainPayerOf, isTravellerUsed, travellerNamed, travellersOf, tripSplit } from "../lib/split";
 import { withJournalNote } from "../lib/journal";
 
 const INSTRUCTIONS = `TripDeck is the user's trip planner. Trips have numbered days (columns) of cards (places, food, activities, stays, rentals, dives, transport) plus an "Ideas" list for unscheduled cards.
@@ -330,10 +330,10 @@ function splitLines(trip: Trip, budget: Budget, spending: Spending): string[] {
   const m = (n: number) => formatMoney(n, budget.currency);
   const split = tripSplit(trip, budget, spending);
   return [
-    `## Travellers: ${names.join(", ")}`,
+    `## Travellers: ${names.join(", ")}${mainPayerOf(trip) ? ` (${mainPayerOf(trip)!.name} paid unless said otherwise)` : ""}`,
     ...(split?.balances.map((b) => `- ${b.traveller.name} paid ${m(b.paid)}, share ${m(b.share)}`) ?? []),
     ...(split?.transfers.map((x) => `💸 ${x.from.name} owes ${x.to.name} ${m(x.amount)}`) ?? []),
-    ...(split?.unassigned ? [`ℹ️ Not split: ${m(split.unassigned)} without who paid it (add_expense paid_by, booking.paid_by)`] : []),
+    ...(split?.unassigned ? [`ℹ️ Not split: ${m(split.unassigned)} without who paid it (update_trip main_payer, add_expense paid_by, booking.paid_by)`] : []),
     "",
   ];
 }
@@ -958,7 +958,12 @@ server.registerTool(
         .array(z.string().trim().min(1).max(40))
         .max(20)
         .optional()
-        .describe("Names of everybody who shares the costs, the user included; replaces the list. Then say who paid with add_expense paid_by and booking.paid_by"),
+        .describe("Names of everybody who shares the costs, the user included; replaces the list. Then say who paid: main_payer for most of it, add_expense paid_by and booking.paid_by for the rest"),
+      main_payer: z
+        .string()
+        .max(40)
+        .optional()
+        .describe('The traveller who paid for most of it: whatever names no payer counts as theirs, so only the exceptions need paid_by; "" clears it'),
       day_start: z
         .object({ day: z.number().int().min(1), time: hhmm })
         .optional()
@@ -995,6 +1000,9 @@ server.registerTool(
         const gone = travellersOf(t).find((p) => !kept.some((k) => k.id === p.id) && isTravellerUsed(t, p.id));
         if (gone) throw new HttpError(400, `${gone.name} paid for something or shares an expense – change that first.`);
         next.travellers = Object.fromEntries(kept.map((p) => [p.id, p]));
+      }
+      if (a.main_payer !== undefined) {
+        next.budget = { ...next.budget, mainPayer: a.main_payer ? travellerId(next, a.main_payer) : undefined };
       }
       if (a.dates_open) next = ops.clearDates(next, a.timing ?? next.timing);
       else if (a.timing !== undefined && !(a.start_date ?? next.startDate)) next = ops.clearDates(next, a.timing);

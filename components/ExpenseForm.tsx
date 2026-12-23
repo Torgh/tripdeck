@@ -4,7 +4,7 @@ import { useState } from "react";
 import { newExpense, lastCurrency } from "@/lib/expenses";
 import { todayIndex, tripDayTitle } from "@/lib/itinerary";
 import { formatMoney, RATE_CURRENCIES } from "@/lib/money";
-import { travellersOf } from "@/lib/split";
+import { mainPayerOf, travellersOf } from "@/lib/split";
 import { useStore } from "@/lib/store";
 import { EXPENSE_ICON, EXPENSE_KINDS, type ExpenseKind, type Traveller, type Trip } from "@/lib/types";
 import { undoable } from "@/lib/undo";
@@ -124,7 +124,7 @@ export function ExpenseForm({
       />
       {shared && (
         <div className="expense-who">
-          <PaidBySelect travellers={travellers} value={draft.paidBy} onChange={(paidBy) => set({ paidBy })} />
+          <PaidBySelect travellers={travellers} main={mainPayerOf(trip)} value={draft.paidBy} onChange={(paidBy) => set({ paidBy })} />
           <div className="split-people" role="group" aria-label={t("split.forWhom")}>
             <button type="button" className={`btn small${draft.sharedBy.length ? "" : " on"}`} aria-pressed={!draft.sharedBy.length} onClick={() => set({ sharedBy: [] })}>
               {t("split.forAll")}
@@ -150,11 +150,22 @@ export function ExpenseForm({
   );
 }
 
-export function PaidBySelect({ travellers, value, onChange }: { travellers: Traveller[]; value?: string; onChange: (id: string | undefined) => void }) {
+export function PaidBySelect({
+  travellers,
+  main,
+  value,
+  onChange,
+}: {
+  travellers: Traveller[];
+  /** Who paid when nobody is chosen. */
+  main?: Traveller;
+  value?: string;
+  onChange: (id: string | undefined) => void;
+}) {
   const t = useT();
   return (
     <select className="paid-by" value={value ?? ""} aria-label={t("split.paidBy")} onChange={(e) => onChange(e.target.value || undefined)}>
-      <option value="">{t("split.nobody")}</option>
+      <option value="">{main ? t("split.byDefault", { name: main.name }) : t("split.nobody")}</option>
       {travellers.map((p) => (
         <option key={p.id} value={p.id}>
           {p.name}

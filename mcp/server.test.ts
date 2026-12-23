@@ -207,7 +207,12 @@ describe.skipIf(!bun)("MCP server", () => {
     expect(await ok("get_trip", { trip_id: tripId })).toContain("💸 Bartek owes Ala €20");
     expect((await call("add_expense", { trip_id: tripId, amount: "€4", paid_by: "Nobody" })).isError).toBe(true);
     expect((await call("update_trip", { trip_id: tripId, travellers: ["Bartek"] })).isError).toBe(true);
-    await ok("remove_expense", { trip_id: tripId, expense_id: idIn(shared, /\[([\w-]+)\]/) });
+    const nobodys = await ok("add_expense", { trip_id: tripId, amount: "€60" });
+    await ok("update_trip", { trip_id: tripId, main_payer: "bartek" });
+    expect(await ok("get_trip", { trip_id: tripId })).toMatch(/Bartek paid unless said otherwise[^]*💸 Ala owes Bartek €10/);
+    expect((await call("update_trip", { trip_id: tripId, main_payer: "Nobody" })).isError).toBe(true);
+    await ok("update_trip", { trip_id: tripId, main_payer: "" });
+    for (const added of [shared, nobodys]) await ok("remove_expense", { trip_id: tripId, expense_id: idIn(added, /\[([\w-]+)\]/) });
     await ok("update_trip", { trip_id: tripId, travellers: [] });
 
     // The route in broad strokes, laid over the days.
