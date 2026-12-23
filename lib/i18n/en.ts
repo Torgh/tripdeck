@@ -1073,6 +1073,9 @@ export const en = {
   },
   /** Google Drive sync (phone only). */
   drive: {
+    reconnect: "Reconnect",
+    reconnectHint: "If the sync gets stuck. Your trips stay as they are.",
+    reconnected: "Connected again.",
     title: "Google Drive sync",
     connect: "Connect Google Drive",
     disconnect: "Disconnect",
