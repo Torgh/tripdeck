@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home screen widget, in the colours of app/palette.css. -->
+<resources>
+    <color name="widget_background">#241B3B</color>
+    <color name="widget_text">#EFEAF7</color>
+    <color name="widget_muted">#B3A8CB</color>
+    <color name="widget_accent">#38C6DC</color>
+    <color name="widget_on_accent">#042F3A</color>
+</resources>
