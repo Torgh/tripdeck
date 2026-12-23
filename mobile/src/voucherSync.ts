@@ -43,9 +43,13 @@ function removedHere(): Record<string, string> {
 }
 const saveRemoved = (removed: Record<string, string>) => localStorage.setItem(REMOVED, JSON.stringify(removed));
 
+const current = async (a: Attachment) => (await tripAttachments(a.tripId)).find((x) => x.id === a.id);
+
 /** Removes a voucher from the phone and, if it was uploaded, from Drive with the next sync. */
 export async function removeAttachment(a: Attachment) {
-  if (a.ref) saveRemoved({ ...removedHere(), [a.id]: a.tripId });
+  // `a` can be from before its upload finished.
+  const ref = a.ref ?? (await current(a))?.ref;
+  if (ref) saveRemoved({ ...removedHere(), [a.id]: a.tripId });
   await deleteLocal(a.id);
   void syncVouchers([a.tripId]);
 }
@@ -87,14 +91,23 @@ async function syncTrip(tripId: string) {
   for (const [id, trip] of Object.entries(removed)) if (trip === tripId) delete left[id];
   saveRemoved(left);
 
-  for (const { local: a, ref } of plan.note) await saveAttachment({ ...a, ref, account });
+  for (const { local: a, ref } of plan.note) {
+    if (await current(a)) await saveAttachment({ ...a, ref, account });
+    else await drive.deleteFile(ref);
+    changed = true;
+  }
   for (const a of plan.upload) {
+    if (!(await current(a))) continue;
     for (const one of splitPages(a)) {
       const content = one.original ?? one.pages[0];
       const type = voucherType({ name: one.name, type: content.type }) ?? "image/png";
       const name = /\.\w{2,5}$/.test(one.name) ? one.name : `${one.name}.${extensionOf(type)}`;
       const { ref } = await drive.put({ id: one.id, tripId, itemId: one.itemId, name, type, addedAt: one.addedAt }, content);
-      await saveAttachment({ ...one, ref, account });
+      // Removed here while it was being uploaded: it must not come back.
+      if (await current(a)) await saveAttachment({ ...one, ref, account });
+      else if (ref) await drive.deleteFile(ref);
+      // The screens learn that it is on Drive now.
+      changed = true;
     }
     if (!a.original && a.pages.length > 1) {
       await deleteLocal(a.id);

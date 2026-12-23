@@ -44,6 +44,10 @@ export function AttachmentSheet({
   const [viewing, setViewing] = useState<Attachment>();
   const signedIn = useDrive((s) => !!s.email);
   const onDrive = useVoucherSync((s) => s.on) && signedIn;
+  const signInAgain = useDrive((s) => s.signInAgain);
+  // One that was uploaded leaves Drive with the next sync – not now, when the sync is off or signed out.
+  const removeText = (a: Attachment) =>
+    !a.ref ? "attachments.removeConfirm" : onDrive && !signInAgain ? "attachments.removeEverywhere" : "attachments.removeLater";
   useBack(viewing ? () => setViewing(undefined) : onClose);
   const firstPages = useMemo(() => attachments.map((a) => a.pages[0]), [attachments]);
   const thumbs = useUrls(firstPages);
@@ -91,7 +95,7 @@ export function AttachmentSheet({
                 className="icon-btn danger"
                 aria-label={t("attachments.remove", { name: a.name })}
                 onClick={async () => {
-                  if (!confirm(t(a.ref ? "attachments.removeEverywhere" : "attachments.removeConfirm", { name: a.name }))) return;
+                  if (!confirm(t(removeText(a), { name: a.name }))) return;
                   await removeAttachment(a);
                   onChanged();
                 }}

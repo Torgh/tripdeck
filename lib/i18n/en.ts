@@ -1012,6 +1012,7 @@ export const en = {
     howTo: "Times follow the plan on this phone.",
   },
   attachments: {
+    removeLater: "Remove “{name}” from this phone? It goes from Google Drive and the PC once vouchers sync again.",
     button: plural({ one: "Vouchers & tickets for {title} ({n})", other: "Vouchers & tickets for {title} ({n})" }),
     title: "Vouchers & tickets: {title}",
     empty: "Keep the voucher, ticket, boarding pass or QR code for this card here – a screenshot or the PDF from the confirmation e-mail. It opens offline.",
