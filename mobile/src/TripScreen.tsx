@@ -18,7 +18,7 @@ import { useStore } from "@/lib/store";
 import { formatDuration, formatHm } from "@/lib/time";
 import { computeTripTimeline } from "@/lib/timeline";
 import { tripTodos } from "@/lib/todo";
-import { containerOfItem } from "@/lib/tripOps";
+import { containerOfItem, copyTrip } from "@/lib/tripOps";
 import { IDEAS, itemIcon, type ContainerId, type Trip } from "@/lib/types";
 import { undoable } from "@/lib/undo";
 import { LOCALE, type Lang } from "@/lib/i18n";
@@ -84,9 +84,11 @@ interface Props {
   /** Send the trip to the PC, as a file. */
   onSend: () => void;
   onDeleted: () => void;
+  /** A copy of the trip was made: keep and open it. */
+  onCopy: (copy: Trip) => void;
 }
 
-export function TripScreen({ trip, now, day, onBack, onSend, onDeleted }: Props) {
+export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }: Props) {
   const t = useT();
   const lang = useLang();
   const [picked, setSelected] = useState(() => day ?? defaultDayIndex(trip, now));
@@ -472,6 +474,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted }: Props)
               { icon: "map", label: t("outline.title").replace(/^\P{L}+/u, ""), onSelect: () => setDialog({ kind: "outline" }) },
               { icon: "cloud", label: t("trip.climate"), onSelect: () => setDialog({ kind: "climate" }) },
               trip.days.length > 0 && { icon: "list", label: t("trip.summary"), onSelect: () => setDialog({ kind: "summary" }) },
+              { icon: "copy", label: t("trip.copyTrip"), hint: t("trip.copyTripHint"), onSelect: () => onCopy(copyTrip(trip, t("trip.copyName", { name: trip.name }))) },
               { icon: "export", label: t("phone.sendToPc"), hint: t("phone.sendToPcHint"), onSelect: onSend },
               !!trip.startDate && { icon: "export", label: t("exportMenu.ics"), hint: t("exportMenu.icsHint"), onSelect: exportCalendar },
               { icon: "export", label: t("exportMenu.share"), hint: t("exportMenu.shareHint"), onSelect: () => setDialog({ kind: "share" }) },

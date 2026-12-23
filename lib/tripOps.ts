@@ -93,6 +93,38 @@ export function setDayCount(trip: Trip, count: number): Trip {
   return { ...trip, days: trip.days.slice(0, n), ideas: [...trip.ideas, ...removed.flatMap((d) => d.itemIds)] };
 }
 
+/**
+ * A new trip with the same plan: places, days, times and notes, with its dates open. What belongs to
+ * the old one stays behind – booking numbers and statuses, payments, the entry check, a diver's
+ * preparation, expenses and timetables. Providers, links and prices stay, as a guide.
+ */
+export function copyTrip(trip: Trip, name: string): Trip {
+  const { startDate: _s, timing: _t, entry: _e, expenses: _x, mergedFrom: _m, ...plan } = structuredClone(trip);
+  const items = Object.fromEntries(
+    Object.values(plan.items).map((item) => {
+      const next: Item = { ...item };
+      if (item.booking) {
+        const { provider, url, price, onSite, cash } = item.booking;
+        const kept = Object.entries({ provider, url, price, onSite, cash }).filter(([, v]) => v !== undefined);
+        if (kept.length) next.booking = Object.fromEntries(kept);
+        else delete next.booking;
+      }
+      if (item.dive) {
+        const { prep: _prep, ...dive } = item.dive;
+        next.dive = dive;
+      }
+      return [item.id, next];
+    }),
+  );
+  const legs = Object.fromEntries(
+    Object.entries(plan.legs).map(([key, leg]) => {
+      const { error: _error, result, ...rest } = leg;
+      return [key, result && !result.transit ? { ...rest, result } : rest];
+    }),
+  );
+  return { ...plan, items, legs, id: newId(), name, updatedAt: new Date().toISOString() };
+}
+
 export function touch(trip: Trip): Trip {
   return { ...trip, updatedAt: new Date().toISOString() };
 }
