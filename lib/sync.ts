@@ -36,6 +36,46 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return data;
 }
 
+/** Where trips are synced to: TripDeck's own server on the PC; the phone app talks to Google Drive itself. */
+export interface TripRemote {
+  list(): Promise<{ storage: StorageKind; email?: string; trips: Summary[] }>;
+  get(id: string): Promise<Trip>;
+  /** Saves the trip if it is still the version `base` names there; otherwise returns what is there now. */
+  put(trip: Trip, base?: string): Promise<{ current?: Trip }>;
+  delete(id: string): Promise<void>;
+  /**
+   * The first sync with a storage: a trip that is both here and there. Returns what to keep here.
+   * Without it the newer copy wins.
+   */
+  join?(here: Trip, there: Trip): Trip;
+}
+
+const server: TripRemote = {
+  list: () => api("/api/trips"),
+  get: async (id) => (await api<{ trip: Trip }>(`/api/trips/${id}`)).trip,
+  async put(trip, base) {
+    const res = await fetch(`/api/trips/${trip.id}${base ? `?base=${encodeURIComponent(base)}` : ""}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(trip),
+    }).catch(() => {
+      throw new ApiError("Offline – changes are kept in this browser.", 0);
+    });
+    if (res.ok) return {};
+    const data = (await res.json().catch(() => ({}))) as { error?: string; trip?: Trip };
+    if (res.status !== 409 || !data.trip) throw new ApiError(data.error ?? `Sync failed (${res.status}).`, res.status);
+    return { current: data.trip };
+  },
+  delete: (id) => api(`/api/trips/${id}`, { method: "DELETE" }),
+};
+
+let remote: TripRemote = server;
+
+/** Syncs with something other than TripDeck's own server. */
+export function syncWith(other: TripRemote) {
+  remote = other;
+}
+
 let running: Promise<void> | undefined;
 
 /**
@@ -52,17 +92,17 @@ async function syncOnce() {
   const ui = useSyncState.getState();
   if (ui.state.status === "idle") ui.set({ status: "syncing" });
   try {
-    const remote = await api<{ storage: StorageKind; email?: string; trips: Summary[] }>("/api/trips");
-    resetIfStorageChanged(`${remote.storage}:${remote.email ?? ""}`);
+    const listed = await remote.list();
+    await startOverIfStorageChanged(`${listed.storage}:${listed.email ?? ""}`, listed.trips);
     const s = useStore.getState();
 
     for (const id of s.deleted) {
-      await api(`/api/trips/${id}`, { method: "DELETE" });
+      await remote.delete(id);
       useStore.getState().clearDeleted(id);
     }
 
-    const remoteById = new Map(remote.trips.map((t) => [t.id, t.updatedAt]));
-    for (const r of remote.trips) {
+    const remoteById = new Map(listed.trips.map((t) => [t.id, t.updatedAt]));
+    for (const r of listed.trips) {
       if (s.deleted.includes(r.id)) continue;
       const local = useStore.getState().trips[r.id];
       const synced = useStore.getState().synced[r.id];
@@ -71,7 +111,7 @@ async function syncOnce() {
         // push() merges in whatever changed on the server since `synced`.
         await push(local);
       } else if (!local || r.updatedAt !== synced) {
-        const { trip } = await api<{ trip: Trip }>(`/api/trips/${r.id}`);
+        const trip = await remote.get(r.id);
         // Skip if the user edited it locally while we were downloading; the next sync merges.
         const now = useStore.getState().trips[r.id];
         if (!now || now.updatedAt === local?.updatedAt) useStore.getState().receiveTrip(trip);
@@ -85,7 +125,7 @@ async function syncOnce() {
       else await push(local);
     }
 
-    ui.set({ status: "ok", storage: remote.storage, email: remote.email, at: Date.now() });
+    ui.set({ status: "ok", storage: listed.storage, email: listed.email, at: Date.now() });
   } catch (err) {
     ui.set({ status: "error", message: (err as Error).message });
   }
@@ -97,40 +137,58 @@ const STORAGE_KEY = "tripdeck.syncTarget";
  * After switching storage (this PC, Google Drive, OneDrive or another account) the new target has never
  * seen our trips. Forget what was synced so they get uploaded instead of looking "deleted".
  */
-function resetIfStorageChanged(target: string) {
+async function startOverIfStorageChanged(target: string, there: Summary[]) {
+  const { join } = remote;
   try {
     if (localStorage.getItem(STORAGE_KEY) === target) return;
-    localStorage.setItem(STORAGE_KEY, target);
+    if (!join) localStorage.setItem(STORAGE_KEY, target);
   } catch {
     return;
   }
-  useStore.setState({ synced: {}, bases: {}, deleted: [] });
+  if (!join) return useStore.setState({ synced: {}, bases: {}, deleted: [] });
+
+  // The bases stay: they are what a trip here has in common with the one there.
+  useStore.setState({ synced: {}, deleted: [] });
+  for (const { id } of there) {
+    if (!useStore.getState().trips[id]) continue;
+    const trip = await remote.get(id);
+    useStore.setState((s) =>
+      s.trips[id]
+        ? {
+            trips: { ...s.trips, [id]: join(s.trips[id], trip) },
+            synced: { ...s.synced, [id]: trip.updatedAt },
+            bases: { ...s.bases, [id]: trip },
+          }
+        : s,
+    );
+  }
+  // Only now: when interrupted, the next sync joins the rest.
+  localStorage.setItem(STORAGE_KEY, target);
+}
+
+/** Forgets the storage synced with so far (the account was disconnected); the trips stay here. */
+export function forgetStorage() {
+  localStorage.removeItem(STORAGE_KEY);
+  useStore.setState({ synced: {}, deleted: [] });
+  useSyncState.getState().set({ status: "idle" });
 }
 
 const MAX_MERGES = 3;
 
 /**
- * Uploads a trip edited here. The server refuses it (409) when the trip changed there since this
+ * Uploads a trip edited here. The server refuses it when the trip changed there since this
  * browser last saw it – typically Claude adding cards through MCP while the board recomputed a route.
  * Then both edits are merged and the result is uploaded instead, so neither side's changes are lost.
  */
 async function push(trip: Trip) {
   for (let attempt = 0; attempt <= MAX_MERGES; attempt++) {
     const base = useStore.getState().synced[trip.id];
-    const res = await fetch(`/api/trips/${trip.id}${base ? `?base=${encodeURIComponent(base)}` : ""}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(trip),
-    }).catch(() => {
-      throw new ApiError("Offline – changes are kept in this browser.", 0);
-    });
-    const data = (await res.json().catch(() => ({}))) as { error?: string; trip?: Trip };
-    if (res.ok) {
+    const { current } = await remote.put(trip, base);
+    if (!current) {
       useStore.getState().markSynced(trip);
       return;
     }
-    if (res.status !== 409 || !data.trip) throw new ApiError(data.error ?? `Sync failed (${res.status}).`, res.status);
-    trip = adoptMerge(data.trip);
+    trip = adoptMerge(current);
   }
   throw new ApiError("The trip keeps changing elsewhere – try again in a moment.", 409);
 }
@@ -156,26 +214,36 @@ const POLL_MS = 15_000;
 const PUSH_DELAY_MS = 1_500;
 
 /**
- * Keeps the store in sync: on load, on focus, every 15 s while the tab is visible, and shortly after
+ * Keeps the store in sync: on load, on focus, every 15 s (`pollMs`) while the tab is visible, and shortly after
  * local edits. A tab in the background doesn't poll – it catches up as soon as it is shown again.
  */
-export function useServerSync(enabled: boolean) {
+export function useServerSync(enabled: boolean, pollMs = POLL_MS) {
   useEffect(() => {
     if (!enabled) return;
     syncNow();
-    const onFocus = () => document.visibilityState === "visible" && syncNow();
-    const timer = setInterval(onFocus, POLL_MS);
+    let pushTimer: ReturnType<typeof setTimeout> | undefined;
+    const onFocus = () => {
+      if (document.visibilityState === "visible") return void syncNow();
+      // Leaving right after an edit: upload it now, the timer may not get to run.
+      if (pushTimer) pushNow();
+    };
+    const pushNow = () => {
+      clearTimeout(pushTimer);
+      pushTimer = undefined;
+      void syncNow();
+    };
+    const timer = setInterval(() => document.visibilityState === "visible" && syncNow(), pollMs);
     document.addEventListener("visibilitychange", onFocus);
     window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onFocus);
 
-    let pushTimer: ReturnType<typeof setTimeout> | undefined;
     const unsubscribe = useStore.subscribe((s, prev) => {
       const changed =
         s.deleted !== prev.deleted ||
         Object.values(s.trips).some((t) => prev.trips[t.id] !== t && s.synced[t.id] !== t.updatedAt);
       if (!changed) return;
       clearTimeout(pushTimer);
-      pushTimer = setTimeout(syncNow, PUSH_DELAY_MS);
+      pushTimer = setTimeout(pushNow, PUSH_DELAY_MS);
     });
 
     return () => {
@@ -183,7 +251,8 @@ export function useServerSync(enabled: boolean) {
       clearTimeout(pushTimer);
       document.removeEventListener("visibilitychange", onFocus);
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onFocus);
       unsubscribe();
     };
-  }, [enabled]);
+  }, [enabled, pollMs]);
 }

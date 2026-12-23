@@ -17,7 +17,7 @@ vi.hoisted(() => {
 });
 
 const { useStore, parseTripFile } = await import("./store");
-const { syncNow, useSyncState } = await import("./sync");
+const { forgetStorage, syncNow, syncWith, useSyncState } = await import("./sync");
 
 const trip = (id: string, updatedAt: string, name = id): Trip =>
   ({ id, name, updatedAt, startDate: "2026-11-01", destination: "", interests: "", defaultMode: "DRIVE", days: [{ id: `${id}-d1`, itemIds: [], startTime: "09:00" }], ideas: [], items: {}, legs: {} }) as Trip;
@@ -232,4 +232,68 @@ describe("parseTripFile", () => {
       expect(() => parseTripFile(json)).toThrow(/not a TripDeck trip/);
     },
   );
+});
+
+describe("a phone syncing with Drive itself", () => {
+  /** Drive holding `there`; `join` marks what it was given, to see when it is used. */
+  function phoneWith(there: Record<string, Trip>) {
+    const join = vi.fn((here: Trip, other: Trip): Trip => ({ ...other, name: `${here.name}+${other.name}`, updatedAt: "2026-10-09" }));
+    syncWith({
+      list: async () => ({ storage: "google", email: "me@example.com", trips: Object.values(there) }),
+      get: async (id) => there[id],
+      put: async (t, base) => {
+        if (base && there[t.id] && there[t.id].updatedAt !== base) return { current: there[t.id] };
+        there[t.id] = t;
+        return {};
+      },
+      delete: async (id) => void delete there[id],
+      join,
+    });
+    return { there, join };
+  }
+
+  it("joins trips that are on both, uploads the phone's own and downloads the rest, once", async () => {
+    const { there, join } = phoneWith({ both: trip("both", "2026-10-02", "PC"), pc: trip("pc", "2026-10-01") });
+    useStore.setState({ trips: { both: trip("both", "2026-10-03", "phone"), mine: trip("mine", "2026-10-01") } });
+    await syncNow();
+    expect(useSyncState.getState().state.status).toBe("ok");
+    expect(Object.keys(local().trips).sort()).toEqual(["both", "mine", "pc"]);
+    expect(there.both.name).toBe("phone+PC");
+    expect(there.mine).toBeDefined();
+    await syncNow();
+    expect(join).toHaveBeenCalledTimes(1);
+  });
+
+  it("joins again when the first sync was interrupted", async () => {
+    const { there, join } = phoneWith({ a: trip("a", "2026-10-02", "PC") });
+    useStore.setState({ trips: { a: trip("a", "2026-10-03", "phone") } });
+    join.mockImplementationOnce(() => {
+      throw new Error("offline");
+    });
+    await syncNow();
+    expect(useSyncState.getState().state.status).toBe("error");
+    expect(there.a.name).toBe("PC");
+    await syncNow();
+    expect(there.a.name).toBe("phone+PC");
+  });
+
+  it("after disconnecting, deleting a trip here leaves it on Drive", async () => {
+    const { there } = phoneWith({ a: trip("a", "2026-10-02") });
+    await syncNow();
+    forgetStorage();
+    local().deleteTrip("a");
+    await syncNow();
+    expect(there.a).toBeDefined();
+    expect(local().trips.a).toBeDefined();
+  });
+
+  it("deletes on Drive, and drops what was deleted there", async () => {
+    const { there } = phoneWith({ a: trip("a", "2026-10-02"), b: trip("b", "2026-10-02") });
+    await syncNow();
+    local().deleteTrip("a");
+    delete there.b;
+    await syncNow();
+    expect(there).toEqual({});
+    expect(local().trips).toEqual({});
+  });
 });

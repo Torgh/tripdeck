@@ -31,7 +31,7 @@ export function connectGoogle(home: string, scope: string) {
 /** Just enough of the Google Drive v3 API: folders, the hidden appDataFolder and multipart uploads. */
 export function fakeGoogleDrive() {
   forgetDriveListings();
-  type File = { id: string; name: string; parent: string; folder?: boolean; appProperties?: object; content?: string };
+  type File = { id: string; name: string; parent: string; folder?: boolean; appProperties?: object; content?: string; revisions?: string[] };
   const files = new Map<string, File>();
   const add = (f: Omit<File, "id">) => {
     const file = { ...f, id: `f${files.size + 1}` };
@@ -42,7 +42,7 @@ export function fakeGoogleDrive() {
     const url = new URL(String(input));
     const method = init?.method ?? "GET";
     const q = url.searchParams.get("q") ?? "";
-    const id = url.pathname.split("/files/")[1];
+    const [id, sub, revision] = (url.pathname.split("/files/")[1] ?? "").split("/");
     const list = (pick: (f: File) => boolean) =>
       Response.json({ files: [...files.values()].filter(pick).map(({ id, name, appProperties }) => ({ id, name, appProperties })) });
     if (url.pathname === "/drive/v3/files" && method === "GET") {
@@ -57,10 +57,16 @@ export function fakeGoogleDrive() {
     if (url.pathname.startsWith("/upload/")) {
       const lines = String(init!.body).split("\r\n");
       const [metadata, content] = [JSON.parse(lines[3]), lines[7]];
-      if (id) Object.assign(files.get(id)!, { name: metadata.name, appProperties: metadata.appProperties, content });
-      else add({ name: metadata.name, parent: metadata.parents[0], appProperties: metadata.appProperties, content });
-      return Response.json({});
+      const file = id ? files.get(id)! : add({ name: metadata.name, parent: metadata.parents[0] });
+      // The file as it was put there by a test, if it has no versions yet.
+      const revisions = [...(file.revisions ?? (file.content ? [file.content] : [])), content];
+      Object.assign(file, { name: metadata.name, appProperties: metadata.appProperties, content, revisions });
+      return Response.json({ id: file.id, headRevisionId: `r${revisions.length}` });
     }
+    const versions = files.get(id)?.revisions ?? [files.get(id)?.content];
+    if (sub === "revisions" && revision) return new Response(versions[Number(revision.slice(1)) - 1]);
+    if (sub === "revisions") return Response.json({ revisions: versions.map((_, i) => ({ id: `r${i + 1}` })) });
+    if (id && url.searchParams.get("fields") === "headRevisionId") return Response.json({ headRevisionId: `r${versions.length}` });
     if (id && method === "GET") return new Response(files.get(id)!.content);
     if (id && method === "DELETE") return files.delete(id), new Response(null, { status: 204 });
     throw new Error(`unexpected ${method} ${url}`);

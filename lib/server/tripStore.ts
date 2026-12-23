@@ -2,71 +2,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { StorageKind } from "../configStatus";
+import { DriveStore } from "../driveStore";
+import { assertTripId, CLOUD_FOLDER, summaryOf, TRIP_ID, tripFileName, type TripStore, type TripSummary } from "../tripFiles";
 import type { Trip } from "../types";
 import { accessToken, cloudAccount, GOOGLE_DRIVE_FILE_SCOPE, hasScope } from "./cloudAuth";
 import { DATA_DIR, readConfig, readJson, writeJson } from "./config";
 import { HttpError } from "./errors";
 
-export interface TripSummary {
-  id: string;
-  name: string;
-  updatedAt: string;
-  /** For listing trips without downloading each one; missing on Drive files saved before they existed. */
-  destination?: string;
-  startDate?: string;
-  days?: number;
-  cards?: number;
-}
-
-export function summaryOf(trip: Trip): Required<Omit<TripSummary, "startDate">> & Pick<TripSummary, "startDate"> {
-  return {
-    id: trip.id,
-    name: trip.name,
-    updatedAt: trip.updatedAt,
-    destination: trip.destination ?? "",
-    startDate: trip.startDate,
-    days: trip.days.length,
-    cards: Object.keys(trip.items).length,
-  };
-}
-
-export interface TripStore {
-  kind: StorageKind;
-  /** Where the trips are, for people: a folder path or "My Drive › TripDeck". */
-  location: string;
-  list(): Promise<TripSummary[]>;
-  get(id: string): Promise<Trip | undefined>;
-  put(trip: Trip): Promise<void>;
-  delete(id: string): Promise<void>;
-}
-
-const ID_RE = /^[\w-]{1,40}$/;
-
-export function assertTripId(id: string) {
-  if (!ID_RE.test(id)) throw new HttpError(400, "Invalid trip id.");
-}
-
-/** The folder name people see in OneDrive and Google Drive. */
-export const CLOUD_FOLDER = "TripDeck";
-
-/**
- * "Malta trip (abc123).tripdeck.json" – readable in a file browser, unique per trip, and the same
- * format as Export → JSON so the file can be imported directly. Strips characters OneDrive and
- * Windows reject.
- */
-export function tripFileName(trip: Pick<Trip, "id" | "name">): string {
-  const base =
-    trip.name
-      .normalize("NFC")
-      .replace(/[\\/:*?"<>|#%\u0000-\u001f]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 60)
-      .trim() || "Trip";
-  return `${base} (${trip.id}).tripdeck.json`;
-}
-
-const tripJson = (trip: Trip) => JSON.stringify(trip, null, 2);
+export { forgetDriveListings } from "../driveStore";
+export { assertTripId, CLOUD_FOLDER, summaryOf, tripFileName, type TripStore, type TripSummary } from "../tripFiles";
 
 interface FileEntry {
   file: string;
@@ -111,7 +55,7 @@ export class FolderStore implements TripStore {
       let entry = folderCache.get(file);
       if (!entry || entry.mtimeMs !== stat.mtimeMs || entry.size !== stat.size) {
         const trip = readJson<Trip>(file);
-        const valid = typeof trip?.id === "string" && ID_RE.test(trip.id);
+        const valid = typeof trip?.id === "string" && TRIP_ID.test(trip.id);
         entry = {
           file,
           mtimeMs: stat.mtimeMs,
@@ -207,193 +151,10 @@ async function cloudFetch(url: string, init: RequestInit = {}): Promise<Response
   return res;
 }
 
-const DRIVE = "https://www.googleapis.com/drive/v3/files";
-const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
-const FOLDER_MIME = "application/vnd.google-apps.folder";
-
-interface DriveFile {
-  id: string;
-  name: string;
-  appProperties?: {
-    tripId?: string;
-    updatedAt?: string;
-    name?: string;
-    destination?: string;
-    startDate?: string;
-    days?: string;
-    cards?: string;
-  };
-}
-
-interface DriveListing {
-  at: number;
-  folder?: string;
-  files: DriveFile[];
-}
-
-/**
- * How long a listing is trusted to find a trip's file. The browser lists trips every 15 s and then
- * reads or saves single trips; without this each of those would list the whole folder again.
- * Only file ids are taken from it: list() always asks Drive, and a trip missing here is looked up afresh.
- */
-const DRIVE_LISTING_MS = 60_000;
-const driveListings = new Map<string, DriveListing>();
-
-/** Forgets the cached Drive listings (tests use a new fake Drive each time). */
-export function forgetDriveListings() {
-  driveListings.clear();
-}
-
-/**
- * Trips on Google Drive, one JSON file per trip, in a visible "TripDeck" folder in My Drive.
- * The drive.file permission only reaches files TripDeck created, never your other files.
- *
- * `hidden` is the layout before the visible folder: `trip-<id>.json` in the hidden appDataFolder.
- * It is used until Google is reconnected with the new permission, and to migrate from.
- */
-export class GoogleDriveStore implements TripStore {
-  kind = "google" as const;
-  location: string;
-
-  constructor(private hidden = !hasScope("google", GOOGLE_DRIVE_FILE_SCOPE)) {
-    this.location = hidden ? "Google Drive (hidden app folder)" : `My Drive › ${CLOUD_FOLDER}`;
-  }
-
-  private request = (url: string, init?: RequestInit) => cloudFetch(url, init);
-
-  /** The TripDeck folder in My Drive, created on first use. Looked up each time in case it was moved or trashed. */
-  private async folderId(): Promise<string> {
-    const url = new URL(DRIVE);
-    url.search = new URLSearchParams({
-      q: `mimeType='${FOLDER_MIME}' and name='${CLOUD_FOLDER}' and trashed=false`,
-      fields: "files(id)",
-      orderBy: "createdTime",
-      pageSize: "1",
-    }).toString();
-    const found = (await (await this.request(url.toString())).json()) as { files?: { id: string }[] };
-    if (found.files?.[0]) return found.files[0].id;
-    const res = await this.request(`${DRIVE}?fields=id`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: CLOUD_FOLDER, mimeType: FOLDER_MIME }),
-    });
-    return ((await res.json()) as { id: string }).id;
-  }
-
-  /** Per Google account and layout, so switching either never reuses the other's file ids. */
-  private get listingKey() {
-    return `${this.hidden ? "hidden" : "folder"}|${cloudAccount("google")?.email ?? ""}`;
-  }
-
-  private recentListing(): DriveListing | undefined {
-    const listing = driveListings.get(this.listingKey);
-    return listing && Date.now() - listing.at < DRIVE_LISTING_MS ? listing : undefined;
-  }
-
-  /** Lists the trip files on Drive (the folder id is reused from a recent listing). */
-  private async files(): Promise<DriveListing> {
-    const folder = this.hidden ? undefined : (this.recentListing()?.folder ?? (await this.folderId()));
-    const out: DriveFile[] = [];
-    let pageToken: string | undefined;
-    do {
-      const url = new URL(DRIVE);
-      url.search = new URLSearchParams({
-        ...(folder ? { q: `'${folder}' in parents and trashed=false` } : { spaces: "appDataFolder" }),
-        fields: "nextPageToken,files(id,name,appProperties)",
-        pageSize: "1000",
-        ...(pageToken ? { pageToken } : {}),
-      }).toString();
-      const data = (await (await this.request(url.toString())).json()) as { files?: DriveFile[]; nextPageToken?: string };
-      out.push(...(data.files ?? []).filter((f) => (folder ? !!f.appProperties?.tripId : f.name.startsWith("trip-"))));
-      pageToken = data.nextPageToken;
-    } while (pageToken);
-    const listing = { at: Date.now(), folder, files: out };
-    driveListings.set(this.listingKey, listing);
-    return listing;
-  }
-
-  /** The trip's file from a recent listing, or from a new one when it isn't there. */
-  private async fileOf(id: string, fresh = false): Promise<{ folder?: string; file?: DriveFile }> {
-    const recent = fresh ? undefined : this.recentListing();
-    const cached = recent?.files.find((f) => GoogleDriveStore.tripId(f) === id);
-    if (recent && cached) return { folder: recent.folder, file: cached };
-    const { folder, files } = await this.files();
-    return { folder, file: files.find((f) => GoogleDriveStore.tripId(f) === id) };
-  }
-
-  private static tripId = (f: DriveFile) => f.appProperties?.tripId ?? f.name.slice(5, -5);
-
-  async list() {
-    return (await this.files()).files.map((f) => ({
-      id: GoogleDriveStore.tripId(f),
-      name: f.appProperties?.name ?? "",
-      updatedAt: f.appProperties?.updatedAt ?? "",
-      destination: f.appProperties?.destination,
-      startDate: f.appProperties?.startDate,
-      days: f.appProperties?.days ? Number(f.appProperties.days) : undefined,
-      cards: f.appProperties?.cards ? Number(f.appProperties.cards) : undefined,
-    }));
-  }
-
-  async get(id: string, fresh = false): Promise<Trip | undefined> {
-    assertTripId(id);
-    const { file } = await this.fileOf(id, fresh);
-    if (!file) return undefined;
-    const res = await this.request(`${DRIVE}/${file.id}?alt=media`);
-    // Deleted on Drive since it was listed: look again.
-    if (res.status === 404 && !fresh) return this.get(id, true);
-    return res.ok ? ((await res.json()) as Trip) : undefined;
-  }
-
-  async put(trip: Trip, fresh = false): Promise<void> {
-    assertTripId(trip.id);
-    const { folder, file: existing } = await this.fileOf(trip.id, fresh);
-    const metadata = {
-      name: folder ? tripFileName(trip) : `trip-${trip.id}.json`,
-      mimeType: "application/json",
-      // appProperties values are limited to ~124 bytes including the key.
-      appProperties: {
-        tripId: trip.id,
-        updatedAt: trip.updatedAt,
-        name: trip.name.slice(0, 80),
-        destination: (trip.destination ?? "").slice(0, 80),
-        // Drive merges appProperties: null removes the date of a trip whose dates were opened again.
-        startDate: trip.startDate ?? null,
-        days: String(trip.days.length),
-        cards: String(Object.keys(trip.items).length),
-      },
-      ...(existing ? {} : { parents: [folder ?? "appDataFolder"] }),
-    };
-    const boundary = `tripdeck${Date.now()}`;
-    const body = [
-      `--${boundary}`,
-      "Content-Type: application/json; charset=UTF-8",
-      "",
-      JSON.stringify(metadata),
-      `--${boundary}`,
-      "Content-Type: application/json",
-      "",
-      tripJson(trip),
-      `--${boundary}--`,
-    ].join("\r\n");
-    const res = await this.request(existing ? `${UPLOAD}/${existing.id}?uploadType=multipart` : `${UPLOAD}?uploadType=multipart`, {
-      method: existing ? "PATCH" : "POST",
-      headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
-      body,
-    });
-    // The file was deleted on Drive since it was listed: list again, which creates a new one.
-    if (res.status === 404 && !fresh) return this.put(trip, true);
-    if (existing) existing.appProperties = { ...metadata.appProperties, startDate: trip.startDate };
-    // A new file isn't in the listing yet; the next lookup lists again.
-    else driveListings.delete(this.listingKey);
-  }
-
-  async delete(id: string) {
-    assertTripId(id);
-    const { file } = await this.fileOf(id);
-    if (!file) return;
-    await this.request(`${DRIVE}/${file.id}`, { method: "DELETE" });
-    driveListings.delete(this.listingKey);
+/** Trips on the Google Drive connected in Settings; the hidden folder until the new permission is granted. */
+export class GoogleDriveStore extends DriveStore {
+  constructor(hidden = !hasScope("google", GOOGLE_DRIVE_FILE_SCOPE)) {
+    super(cloudFetch, () => cloudAccount("google")?.email ?? "", hidden);
   }
 }
 
