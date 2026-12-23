@@ -50,6 +50,7 @@ import {
   type Budget,
   type Spending,
 } from "../lib/money";
+import { PACK_GROUPS, packingProgress, packLabel } from "../lib/packing";
 import { tripSummary } from "../lib/summary";
 import {
   elevation,
@@ -97,8 +98,7 @@ import {
   type Location,
   type RentalVehicle,
   type TourStop,
-  type Trip,
-} from "../lib/types";
+  type Trip, type PackGroup } from "../lib/types";
 
 const INSTRUCTIONS = `TripDeck is the user's trip planner. Trips have numbered days (columns) of cards (places, food, activities, stays, rentals, dives, transport) plus an "Ideas" list for unscheduled cards.
 The user sees every change live on a drag-and-drop board with a map, so make changes with the tools instead of only describing them.
@@ -388,6 +388,8 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
   if (budget) lines.push(...budgetLines(budget));
   if (spending) lines.push(...spendingLines(spending));
   lines.push(...entryLines(trip));
+  const packing = Object.values(trip.packing ?? {});
+  if (packing.length) lines.push("## Packing list", ...packing.map((p) => `- ${p.done ? "☑️" : "☐"} ${packLabel(p, trip, "en")} [${p.id}]`), "");
   const nights = nightsOf(trip);
   const freeDays = new Map(ideasForFreeDays(trip, timelines).map((f) => [f.dayIndex, f]));
   // Said once, above the days, instead of on every leg planned from a typical week.
@@ -1478,6 +1480,44 @@ server.registerTool(
       return { ...t, expenses: rest };
     });
     return `Removed expense ${a.expense_id}.`;
+  }),
+);
+
+server.registerTool(
+  "update_packing",
+  {
+    title: "Update packing list",
+    description:
+      "Adds things to the trip's packing list, ticks them off or removes them; get_trip lists them with their ids. Suggest what the plan, the climate and the entry rules call for, and add what the user agrees to.",
+    inputSchema: {
+      trip_id: tripId,
+      add: z
+        .array(z.object({ label: z.string().trim().min(1).max(120), group: z.enum(PACK_GROUPS as [PackGroup, ...PackGroup[]]).default("other") }))
+        .max(60)
+        .optional(),
+      tick: z.array(z.string()).optional().describe("Ids of things packed"),
+      untick: z.array(z.string()).optional(),
+      remove: z.array(z.string()).optional(),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  },
+  tool(async (a) => {
+    const trip = await updateTrip(a.trip_id, (t) => {
+      const packing = { ...t.packing };
+      for (const id of [...(a.tick ?? []), ...(a.untick ?? []), ...(a.remove ?? [])]) {
+        if (!packing[id]) throw new HttpError(404, `Nothing with id ${id} on the packing list.`);
+      }
+      for (const id of a.tick ?? []) packing[id] = { ...packing[id], done: true };
+      for (const id of a.untick ?? []) packing[id] = { ...packing[id], done: false };
+      for (const id of a.remove ?? []) delete packing[id];
+      for (const { label, group } of a.add ?? []) {
+        const id = ops.newId();
+        packing[id] = { id, label, group };
+      }
+      return { ...t, packing };
+    });
+    const { done, total } = packingProgress(trip);
+    return `Packing list: ${done} of ${total} packed.`;
   }),
 );
 

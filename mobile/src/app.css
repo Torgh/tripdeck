@@ -1632,3 +1632,73 @@ body:has(.fab) .toast {
   margin-bottom: 8px;
   border-radius: 10px;
 }
+
+/* Packing list (components/PackingDialog.tsx) */
+.pack-progress {
+  display: grid;
+  gap: 4px;
+}
+.pack-progress progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.pack-group h3,
+.pack-suggest h3 {
+  margin: 8px 0 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.pack-item {
+  display: flex;
+  align-items: center;
+}
+.pack-item label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--text);
+  cursor: pointer;
+}
+.pack-item label.done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.pack-item .icon-btn {
+  background: none;
+  color: var(--muted);
+}
+.pack-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pack-add input {
+  flex: 1 1 180px;
+}
+.pack-add select {
+  flex: 0 1 auto;
+  width: auto;
+}
+.pack-item input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+}
+.pack-suggest {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.pack-suggest .wrap {
+  flex-wrap: wrap;
+}
+.pack-suggest .wrap > .btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}

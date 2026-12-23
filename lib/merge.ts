@@ -23,17 +23,18 @@ export function mergeTrips(base: Trip, local: Trip, remote: Trip): Trip {
     mergedFrom: pick(base.mergedFrom, local.mergedFrom, remote.mergedFrom),
     items,
     legs: mergeRecords(base.legs, local.legs, remote.legs),
-    expenses: mergeExpenses(base, local, remote),
+    expenses: mergeOptional(base.expenses, local.expenses, remote.expenses),
+    packing: mergeOptional(base.packing, local.packing, remote.packing),
     days,
     updatedAt: local.updatedAt > remote.updatedAt ? local.updatedAt : remote.updatedAt,
   };
   return placeItems(merged, base, local, remote);
 }
 
-/** Expenses added here and by Claude at the same time are both kept. */
-function mergeExpenses(base: Trip, local: Trip, remote: Trip): Trip["expenses"] {
-  if (!base.expenses && !local.expenses && !remote.expenses) return undefined;
-  return mergeRecords(base.expenses ?? {}, local.expenses ?? {}, remote.expenses ?? {});
+/** Records a trip may not have, e.g. expenses: what was added here and by Claude at the same time is both kept. */
+function mergeOptional<T>(base?: Record<string, T>, local?: Record<string, T>, remote?: Record<string, T>): Record<string, T> | undefined {
+  if (!base && !local && !remote) return undefined;
+  return mergeRecords(base ?? {}, local ?? {}, remote ?? {});
 }
 
 /** The side that changed `base` – this browser when both did. */

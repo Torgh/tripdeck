@@ -122,7 +122,9 @@ export function copyTrip(trip: Trip, name: string): Trip {
       return [key, result && !result.transit ? { ...rest, result } : rest];
     }),
   );
-  return { ...plan, items, legs, id: newId(), name, updatedAt: new Date().toISOString() };
+  // The same things to pack, none of them packed yet.
+  const packing = plan.packing && Object.fromEntries(Object.values(plan.packing).map(({ done: _done, ...p }) => [p.id, p]));
+  return { ...plan, items, legs, ...(packing ? { packing } : {}), id: newId(), name, updatedAt: new Date().toISOString() };
 }
 
 export function touch(trip: Trip): Trip {
