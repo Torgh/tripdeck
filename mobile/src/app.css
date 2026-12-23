@@ -433,6 +433,7 @@ p {
   border-bottom: 1px solid var(--border);
 }
 .day-chip {
+  position: relative;
   flex: none;
   display: grid;
   justify-items: center;
@@ -463,6 +464,21 @@ p {
 /* A day's line: only in the list of days beside the plan on a tablet. */
 .chip-sum {
   display: none;
+}
+/* The day's warnings, as on the desktop's list of days. */
+.chip-warn {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--warn);
+  color: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
 }
 .day-chip.ideas {
   width: auto;
@@ -1205,7 +1221,6 @@ p {
 .switch-row input {
   width: 22px;
   height: 22px;
-  accent-color: var(--accent);
 }
 .reminder-list {
   list-style: none;
@@ -1302,7 +1317,6 @@ p {
   width: 100%;
   max-height: 85vh;
   overflow-y: auto;
-  background: var(--bg);
   border-radius: 18px 18px 0 0;
   padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
   display: grid;

@@ -35,7 +35,7 @@ import { defaultModeTo, rentalsOf, VEHICLE_MODE } from "../lib/rentals";
 import { codeWatcher, STALE_NOTE } from "../lib/server/codeVersion";
 import { HttpError } from "../lib/server/errors";
 import { exchangeRates } from "../lib/server/rates";
-import { climateLine, regionLabel, regionsOf, tripMonths } from "../lib/climate";
+import { climateLine, regionLabels, regionsOf, tripMonths } from "../lib/climate";
 import { ideasForFreeDays } from "../lib/ideaFit";
 import { climateAt } from "../lib/server/climate";
 import {
@@ -1534,8 +1534,9 @@ server.registerTool(
       trip.startDate ? `Trip months marked with ◀.` : `Dates open${trip.timing ? ` (roughly: ${trip.timing})` : ""}.`,
       "Average daily high/low °C, days with ≥1 mm rain, rain per month (last 10 years, Open-Meteo).",
     ];
+    const labels = regionLabels(trip, regions);
     regions.forEach((r, i) => {
-      lines.push("", `## ${regionLabel(r)} (${r.center.lat}, ${r.center.lng})`);
+      lines.push("", `## ${labels[i]} (${r.center.lat}, ${r.center.lng})`);
       for (const c of climates[i]) lines.push(`${name(c.month)}: ${climateLine(c)}${months.has(c.month) ? " ◀" : ""}`);
     });
     return lines.join("\n");

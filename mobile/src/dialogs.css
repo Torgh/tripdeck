@@ -91,7 +91,6 @@
     min-height: 0;
     height: 22px;
     margin: 0;
-    accent-color: var(--accent);
   }
   ::placeholder {
     color: var(--muted);

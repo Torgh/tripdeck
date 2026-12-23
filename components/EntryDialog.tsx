@@ -7,6 +7,7 @@ import {
   entryState,
   flag,
   hostOf,
+  sourceLabel,
   setRequirementDone,
 } from "@/lib/entry";
 import { LOCALE } from "@/lib/i18n";
@@ -175,7 +176,7 @@ export function EntryDialog({ trip, onClose }: { trip: Trip; onClose: () => void
                   <span key={s.url}>
                     {i > 0 && " · "}
                     <a href={s.url} target="_blank" rel="noreferrer" title={s.title}>
-                      {hostOf(s.url)}
+                      {sourceLabel(s, c.sources)}
                     </a>
                   </span>
                 ))}

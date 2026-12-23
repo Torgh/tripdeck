@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { postJSON } from "@/lib/api";
-import { regionLabel, regionsOf, tripMonths, type MonthClimate } from "@/lib/climate";
+import { regionLabels, regionsOf, tripMonths, type MonthClimate } from "@/lib/climate";
 import { LOCALE } from "@/lib/i18n";
 import type { LatLng, Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
@@ -16,6 +16,7 @@ export function ClimateDialog({ trip, onClose }: { trip: Trip; onClose: () => vo
   const t = useT();
   const lang = useLang();
   const regions = useMemo(() => regionsOf(trip), [trip]);
+  const labels = regionLabels(trip, regions);
   const months = useMemo(() => new Set(tripMonths(trip)), [trip]);
   const centers = JSON.stringify(regions.map((r) => r.center));
   const [result, setResult] = useState<{ key: string; climates?: MonthClimate[][]; error?: string }>();
@@ -54,7 +55,7 @@ export function ClimateDialog({ trip, onClose }: { trip: Trip; onClose: () => vo
                 <th />
                 {regions.map((r, i) => (
                   <th key={i} title={r.items.map((item) => item.title).join(", ")}>
-                    {regionLabel(r)}
+                    {labels[i]}
                   </th>
                 ))}
               </tr>

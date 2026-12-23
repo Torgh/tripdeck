@@ -8,8 +8,7 @@ import {
   entryState,
   flag,
   keepFoundLinks,
-  setRequirementDone,
-} from "./entry";
+  setRequirementDone, sourceLabel } from "./entry";
 import { mergeTrips } from "./merge";
 import { tripWith } from "./testUtils";
 import { todoLabel, tripTodos } from "./todo";
@@ -174,5 +173,14 @@ describe("sync", () => {
     const merged = mergeTrips(base, local, remote);
     expect(merged.passports).toEqual(["PL", "DE"]);
     expect(merged.entry).toEqual(checked(base));
+  });
+});
+
+describe("sourceLabel", () => {
+  it("names the site, and the page when several are from one site", () => {
+    const eu = { title: "Travel documents", url: "https://europa.eu/travel" };
+    const health = { title: "Healthcare", url: "https://www.europa.eu/health" };
+    const nfz = { title: "EKUZ", url: "https://pacjent.gov.pl/ekuz" };
+    expect([eu, health, nfz].map((s) => sourceLabel(s, [eu, health, nfz]))).toEqual(["Travel documents", "Healthcare", "pacjent.gov.pl"]);
   });
 });

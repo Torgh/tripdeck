@@ -216,7 +216,7 @@ export const pl: Messages = {
       other: "Dzień {day} · {n} karty",
     }),
     addDay: "Dodaj dzień",
-    ideasTitle: "💡 Pomysły i nieprzypisane",
+    ideasTitle: "Pomysły i nieprzypisane",
     suggest: "✨ Podpowiedz",
     nearby: "🔍 W pobliżu",
     ideasEmpty: "Upuść tu miejsca, aby zachować je na później.",

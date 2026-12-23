@@ -1,6 +1,6 @@
 import { LOCALE, translator, type Lang } from "./i18n";
 import { dayDate, isoDate } from "./time";
-import { ITEM_TYPE_LABEL, type EntryCheck, type EntryCountry, type EntryKind, type EntryRequirement, type Trip } from "./types";
+import { ITEM_TYPE_LABEL, type EntryCheck, type EntryCountry, type EntryKind, type EntryRequirement, type EntrySource, type Trip } from "./types";
 
 /** Passports and countries: ISO 3166-1 alpha-2 codes of every country and territory. */
 export const COUNTRY_CODES = (
@@ -124,6 +124,12 @@ export function keepFoundLinks(countries: EntryCountry[], foundUrls: Iterable<st
     requirements: c.requirements.map(({ url, ...r }) => (ok(url) ? { ...r, url } : r)),
     sources: c.sources.filter((s) => ok(s.url)),
   }));
+}
+
+/** A source's link: its site, or its title when the check used several pages of that site. */
+export function sourceLabel(source: EntrySource, all: EntrySource[]): string {
+  const host = hostOf(source.url) ?? source.title;
+  return all.filter((s) => hostOf(s.url) === host).length > 1 && source.title ? source.title : host;
 }
 
 export function hostOf(url: string): string | undefined {

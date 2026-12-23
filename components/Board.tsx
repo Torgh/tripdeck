@@ -34,6 +34,7 @@ import { LOCALE } from "@/lib/i18n";
 import { ideasForFreeDays, type FreeDay } from "@/lib/ideaFit";
 import { navigationUrl, placeUrl, todayIndex, tripDayTitle } from "@/lib/itinerary";
 import { dayColor } from "@/lib/mapLayers";
+import { priceText } from "@/lib/money";
 import { defaultModeTo, rentalsOf, type RentalDay } from "@/lib/rentals";
 import { nightsOf, stayColorIndex, type Night } from "@/lib/stays";
 import { containersOf, useStore } from "@/lib/store";
@@ -822,6 +823,7 @@ const ItemCard = memo(function ItemCard({
   onSuggest,
 }: CardProps) {
   const t = useT();
+  const lang = useLang();
   const pin = placeUrl(item);
   const moveItem = useStore((s) => s.moveItem);
   const updateDay = useStore((s) => s.updateDay);
@@ -957,7 +959,7 @@ const ItemCard = memo(function ItemCard({
         {item.booking?.provider && <span className="badge">{item.booking.provider}</span>}
         {item.booking?.onSite && (
           <span className="badge" title={t(item.booking.cash ? "board.onSiteCashTitle" : "board.onSiteTitle")}>
-            {item.booking.cash ? "💵" : "🏷️"} {item.booking.onSite}
+            {item.booking.cash ? "💵" : "🏷️"} {priceText(item.booking.onSite, lang)}
           </span>
         )}
         {item.booking?.status && (

@@ -126,8 +126,8 @@ export function convert(money: Money, base: string, rates?: Rates): number | und
  * ("MX$600", "CA$40"): a bare "$" would read as US dollars next to them. Written the way `lang` does:
  * "1235 €" in Polish.
  */
-export function formatMoney(amount: number, currency: string, lang: Lang = "en"): string {
-  const digits = Math.abs(amount) >= 100 || Number.isInteger(amount) ? 0 : 2;
+export function formatMoney(amount: number, currency: string, lang: Lang = "en", exact = false): string {
+  const digits = Number.isInteger(amount) || (!exact && Math.abs(amount) >= 100) ? 0 : 2;
   const format = (currencyDisplay: "narrowSymbol" | "symbol") =>
     new Intl.NumberFormat(lang === "en" ? "en" : LOCALE[lang], {
       style: "currency",
@@ -142,6 +142,19 @@ export function formatMoney(amount: number, currency: string, lang: Lang = "en")
   } catch {
     return `${amount.toFixed(digits)} ${currency}`;
   }
+}
+
+/**
+ * A card's price as the rest of the app writes amounts ("€35" → "35 €" in Polish), to the cent. Only a
+ * plain amount with its currency; anything that says more ("€35 pp", "from $20") stays as it was typed.
+ */
+export function priceText(text: string, lang: Lang): string {
+  const numbers = text.match(NUMBER);
+  const price = parsePrice(text);
+  if (numbers?.length !== 1 || !price?.currency) return text;
+  const unit = text.replace(numbers[0], "").trim().toLowerCase();
+  const plain = unit === price.currency.toLowerCase() || SYMBOLS.some(([symbol]) => symbol.toLowerCase() === unit);
+  return plain ? formatMoney(price.amount, price.currency, lang, true) : text;
 }
 
 export interface BudgetLine {

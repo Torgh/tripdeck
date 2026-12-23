@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { climateLine, monthlyClimate, regionLabel, regionsOf, tripMonths } from "./climate";
+import { climateLine, monthlyClimate, regionLabels, regionsOf, tripMonths } from "./climate";
 import { climateUrl } from "./server/climate";
 import { tripWith } from "./testUtils";
 import { tripTodos } from "./todo";
@@ -17,7 +17,7 @@ describe("regionsOf", () => {
     trip.ideas.push("osaka");
     const regions = regionsOf(trip);
     expect(regions.map((r) => r.items.map((i) => i.id))).toEqual([["Kyoto", "Nara", "osaka"], ["Tokyo"]]);
-    expect(regionLabel(regions[0])).toBe("Kyoto, Nara +1");
+    expect(regionLabels(trip, regions)).toEqual(["Kyoto, Nara +1", "Tokyo"]);
     // Rounded to a quarter of a degree, so nearby trips share the cached answer.
     expect(regions[1].center).toEqual({ lat: 35.75, lng: 139.75 });
   });
@@ -29,7 +29,13 @@ describe("regionsOf", () => {
       { id: "s2", name: "Somewhere", days: 1 },
       { id: "s3", name: "Hoi An", days: 4, location: { lat: 15.88, lng: 108.33 } },
     ];
-    expect(regionsOf(trip).map(regionLabel)).toEqual(["Hanoi", "Hoi An"]);
+    expect(regionLabels(trip, regionsOf(trip))).toEqual(["Hanoi", "Hoi An"]);
+  });
+
+  it("names a one-region trip after its destination, and other regions after sights before hotels", () => {
+    const malta = tripWith([[place("Rental car", 35.85, 14.48, "rental"), place("Hotel", 35.92, 14.49, "stay"), place("Valletta", 35.9, 14.51)]]);
+    expect(regionLabels({ destination: "Malta" }, regionsOf(malta))).toEqual(["Malta"]);
+    expect(regionLabels({ destination: "" }, regionsOf(malta))).toEqual(["Valletta +2"]);
   });
 });
 

@@ -1,0 +1,44 @@
+/* Tick boxes and radio buttons of both apps: the browser's own turn an off-palette grey on dark. */
+input:is([type="checkbox"], [type="radio"])[type] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  min-width: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--muted);
+  border-radius: 4px;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+input[type="radio"][type] {
+  border-radius: 50%;
+}
+input:is([type="checkbox"], [type="radio"])[type]:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+input:is([type="checkbox"], [type="radio"])[type]:checked::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: var(--accent-text);
+  clip-path: polygon(14% 47%, 3% 60%, 39% 94%, 97% 22%, 84% 10%, 37% 69%);
+}
+input[type="radio"][type]:checked::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  clip-path: none;
+}
+input:is([type="checkbox"], [type="radio"])[type]:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (forced-colors: active) {
+  input:is([type="checkbox"], [type="radio"])[type] {
+    appearance: auto;
+  }
+}
