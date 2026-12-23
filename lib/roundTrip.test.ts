@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { importOnPc, importOnPhone, phoneFile, tripFromPc, type PhoneCopies } from "./roundTrip";
+import { copiesAfterImport, importOnPc, importOnPhone, phoneFile, tripFromPc, type PhoneCopies } from "./roundTrip";
 import * as ops from "./tripOps";
 import type { Item, Trip } from "./types";
 
@@ -57,6 +57,20 @@ describe("a trip edited on the phone and on the PC", () => {
     // The phone deleted it meanwhile: with what was sent as the common version, that is a deletion.
     const plain = importOnPc(file(phoneFile(sent, copies)), { [pc.id]: pc });
     expect(titles(importOnPhone(file(plain), edit(sent, (t) => ops.removeItem(t, "new")), { ...copies, sent }))).toEqual(["a"]);
+  });
+
+  it("keeps a card deleted that the PC added after merging the phone's file", () => {
+    const { pc, phone, copies } = start();
+    const sent = edit(phone, add("phone"));
+    const onPc = edit(importOnPc(file(phoneFile(sent, copies)), { [pc.id]: pc }), add("pc"));
+    const back = importOnPhone(file(onPc), sent, { ...copies, sent });
+    const after = copiesAfterImport(tripFromPc(file(onPc)), { ...copies, sent });
+    const deleted = edit(back, (t) => ops.removeItem(t, "pc"));
+    // Whichever way the next file goes.
+    expect(titles(importOnPhone(file(edit(onPc, add("later"))), deleted, after))).toEqual(["a", "later", "phone"]);
+    expect(titles(importOnPc(file(phoneFile(deleted, after)), { [pc.id]: onPc }))).toEqual(["a", "phone"]);
+    // The PC has not merged the last file yet: it stays the version to compare with.
+    expect(copiesAfterImport(pc, { ...copies, sent }).sent).toBe(sent);
   });
 
   it("does not take cards for deleted when the PC never got the last file", () => {

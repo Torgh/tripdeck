@@ -1,6 +1,6 @@
 import { Preferences } from "@capacitor/preferences";
 import type { PersistStorage, StorageValue } from "zustand/middleware";
-import type { PhoneCopies } from "@/lib/roundTrip";
+import { copiesAfterImport, type PhoneCopies } from "@/lib/roundTrip";
 import { useStore } from "@/lib/store";
 import type { Trip } from "@/lib/types";
 
@@ -86,6 +86,9 @@ export function markSent(trip: Trip) {
 
 /** Keeps `trip` (merged with the changes made here) and what came from the PC, `file`, as their common version. */
 export function keepImported(trip: Trip, file: Trip) {
+  const { [trip.id]: before, ...others } = sent;
+  const { sent: still } = copiesAfterImport(file, { sent: before });
+  if (before && !still) saveSent(others);
   useStore.setState((s) => ({ trips: { ...s.trips, [trip.id]: trip }, bases: { ...s.bases, [trip.id]: file } }));
 }
 

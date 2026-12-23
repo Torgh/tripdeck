@@ -51,6 +51,15 @@ export function importOnPhone(json: unknown, here: Trip | undefined, copies: Pho
   return equal({ ...merged, updatedAt: "" }, { ...file, updatedAt: "" }) ? file : touch(merged);
 }
 
+/**
+ * What the phone keeps after importing `file` from the PC. Once the PC has merged what was last sent,
+ * the file is the newer common version, so `sent` is dropped: left in place, it would be taken for the
+ * ancestor again and bring back cards deleted since.
+ */
+export function copiesAfterImport(file: Trip, { sent }: PhoneCopies): PhoneCopies {
+  return { base: file, sent: sent && file.mergedFrom === sent.updatedAt ? undefined : sent };
+}
+
 /** The trip in a file as it is there, without what another phone may have added. */
 export function tripFromPc(json: unknown): Trip {
   const { phone: _phone, ...trip } = parseTripFile(json, { keepId: true }) as PhoneFile;
