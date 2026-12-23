@@ -5,6 +5,8 @@ import { addVoucher, deleteVoucher, useVouchers, voucherUrl } from "@/lib/useVou
 import { useT } from "@/lib/useLang";
 import { Spinner } from "./Modal";
 
+const ACCEPT = "image/png,image/jpeg,image/webp,image/gif,image/heic,application/pdf,.pdf";
+
 /** A card's vouchers and tickets in the web app: open, add, remove. */
 export function Vouchers({ tripId, itemId }: { tripId: string; itemId: string }) {
   const t = useT();
@@ -56,7 +58,7 @@ export function Vouchers({ tripId, itemId }: { tripId: string; itemId: string })
       <input
         ref={input}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif,image/heic,application/pdf,.pdf"
+        accept={ACCEPT}
         multiple
         hidden
         onChange={(e) => {
@@ -66,6 +68,52 @@ export function Vouchers({ tripId, itemId }: { tripId: string; itemId: string })
             void run(async () => {
               for (const file of files) await addVoucher(tripId, itemId, file);
             });
+        }}
+      />
+    </fieldset>
+  );
+}
+
+/** The files for a card that is not saved yet: added together with it. */
+export function NewVouchers({ files, onChange }: { files: File[]; onChange: (files: File[]) => void }) {
+  const t = useT();
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <fieldset>
+      <legend>{t("vouchers.title")}</legend>
+      {files.length > 0 && (
+        <ul className="voucher-list">
+          {files.map((f, i) => (
+            <li key={`${i}-${f.name}`}>
+              <span className="grow">
+                {f.type === "application/pdf" ? "📄" : "🖼️"} {f.name}
+              </span>
+              <button
+                type="button"
+                className="btn small ghost danger"
+                aria-label={t("attachments.remove", { name: f.name })}
+                onClick={() => onChange(files.filter((x) => x !== f))}
+              >
+                🗑
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button type="button" className="btn small" style={{ justifySelf: "start" }} onClick={() => input.current?.click()}>
+        {t("attachments.add")}
+      </button>
+      <div className="small muted">{t("vouchers.onSave")}</div>
+      <input
+        ref={input}
+        type="file"
+        accept={ACCEPT}
+        multiple
+        hidden
+        onChange={(e) => {
+          const picked = Array.from(e.target.files ?? []);
+          e.target.value = "";
+          if (picked.length) onChange([...files, ...picked]);
         }}
       />
     </fieldset>

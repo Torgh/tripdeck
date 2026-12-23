@@ -35,6 +35,8 @@ import type { Lang, T } from "@/lib/i18n";
 import { useAttach } from "./attachments";
 import { SortableList, SortableRow, type DragHandle } from "./Sortable";
 import { bookingHolder, withSharedBooking } from "@/lib/sharedBooking";
+import { hasWidget } from "./widget";
+import { Hint } from "./Hint";
 
 /** What can be changed from the plan; the dialogs and menus themselves are in TripScreen. */
 export interface PlanActions {
@@ -167,6 +169,7 @@ export function DayView({
         {cash && <span className="small">💵 {t("phoneDay.cash", { amount: cash })}</span>}
       </div>
 
+      {isToday && hasWidget() && <Hint id="widget" text={t("hint.widget")} />}
       <WeatherAlert trip={trip} day={day} forecast={forecast} />
       {base && (
         <div className="strip stay">
