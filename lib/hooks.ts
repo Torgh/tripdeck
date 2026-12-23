@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { create } from "zustand";
 import { ApiError, postJSON } from "./api";
 import { routeKey } from "./geo";
 import type { Rates } from "./money";
@@ -42,6 +43,20 @@ const noRoute = new Set<string>();
  * board fall back to straight-line estimates. Not persisted, so routing resumes after a reload.
  */
 let googleUnavailable = false;
+/** Bumped by `retryLookups`, so an open trip asks again for what it could not get. */
+const useLookupRound = create<{ round: number }>(() => ({ round: 0 }));
+
+/**
+ * Asks again for the routes, elevations and time zones that failed. The phone app stays open for days
+ * and gets its connection back without a reload.
+ */
+export function retryLookups() {
+  googleUnavailable = false;
+  elevationTried.clear();
+  zoneTried.clear();
+  useLookupRound.setState((s) => ({ round: s.round + 1 }));
+}
+
 const isUnavailable = (err: unknown) => err instanceof ApiError && (err.status === 503 || err.status === 0);
 
 /**
@@ -64,6 +79,7 @@ function legsToRoute(trip: Trip, timelines: DayTimeline[]): { from: Item; to: It
 /** Fetches Google routes for legs that have no up-to-date result yet. `timelines` is computeTripTimeline(trip). */
 export function useRouteLegs(trip: Trip | undefined, timelines: DayTimeline[]) {
   const setLeg = useStore((s) => s.setLeg);
+  const round = useLookupRound((s) => s.round);
   useEffect(() => {
     if (!trip || googleUnavailable) return;
     for (const { from, to, time } of legsToRoute(trip, timelines)) {
@@ -90,7 +106,7 @@ export function useRouteLegs(trip: Trip | undefined, timelines: DayTimeline[]) {
         })
         .finally(() => inFlight.delete(attempt));
     }
-  }, [trip, timelines, setLeg]);
+  }, [trip, timelines, setLeg, round]);
 }
 
 /**
@@ -114,6 +130,7 @@ const ELEVATION_BATCH = 100;
 
 /** Looks up elevation for located items (used by the dive altitude checks), many places per request. */
 export function useElevations(trip: Trip | undefined) {
+  const round = useLookupRound((s) => s.round);
   useEffect(() => {
     if (!trip || googleUnavailable) return;
     const hasDives = Object.values(trip.items).some((i) => i.type === "dive");
@@ -140,13 +157,14 @@ export function useElevations(trip: Trip | undefined) {
           else batch.forEach(({ itemId, loc }) => patchPlace(trip.id, itemId, false, loc, { elevationM: null }));
         });
     }
-  }, [trip]);
+  }, [trip, round]);
 }
 
 const zoneTried = new Set<string>();
 
 /** Looks up the time zones where flights, ferries and trains leave and arrive (for the clock changes). */
 export function useTimeZones(trip: Trip | undefined) {
+  const round = useLookupRound((s) => s.round);
   useEffect(() => {
     if (!trip || googleUnavailable) return;
     for (const item of Object.values(trip.items)) {
@@ -167,7 +185,7 @@ export function useTimeZones(trip: Trip | undefined) {
           });
       }
     }
-  }, [trip]);
+  }, [trip, round]);
 }
 
 const fetchRates: FetchRates = (base) => postJSON<Rates>("/api/rates", { base });

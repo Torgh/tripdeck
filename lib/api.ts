@@ -9,8 +9,27 @@ export class ApiError extends Error {
   }
 }
 
+/** Answers an API route without a server; throws an error with an HTTP `status`, as the routes do. */
+export type LocalApi = (url: string, body: unknown, signal?: AbortSignal) => Promise<unknown>;
+
+let localApi: LocalApi | undefined;
+
+/** The phone app has no TripDeck server: it answers the API routes itself (mobile/src/api.ts). */
+export function answerLocally(api: LocalApi | undefined) {
+  localApi = api;
+}
+
 /** POSTs JSON to one of the app's API routes and throws the server's `{ error }` message on failure. */
 export async function postJSON<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  if (localApi) {
+    try {
+      return (await localApi(url, body, signal)) as T;
+    } catch (err) {
+      const { name, message, status } = err as Error & { status?: number };
+      if (name === "AbortError") throw err;
+      throw new ApiError(message, status ?? 500);
+    }
+  }
   let res: Response;
   try {
     res = await fetch(url, {
@@ -28,8 +47,8 @@ export async function postJSON<T>(url: string, body: unknown, signal?: AbortSign
   return data;
 }
 
-/** Reads a File as base64 without the data-URL prefix. */
-export function fileToBase64(file: File): Promise<string> {
+/** Reads a file as base64 without the data-URL prefix. */
+export function fileToBase64(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");

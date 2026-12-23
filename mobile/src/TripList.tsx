@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
+import { Modal } from "@/components/Modal";
+import { NewTripForm } from "@/components/NewTripForm";
 import { demoTrip } from "@/lib/demo";
 import { nextTripId, sortTrips, tripCountdown, tripDates } from "@/lib/itinerary";
 import { rich } from "@/lib/i18n/rich";
 import type { Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
+import { ActionSheet } from "./ActionSheet";
 
 interface Props {
   trips: Trip[];
   now: Date;
   onOpen: (id: string) => void;
   onImport: () => void;
+  onCreate: (trip: Trip) => void;
+  onSend: (trip: Trip) => void;
   onDemo: () => void;
   onDelete: (id: string) => void;
 }
@@ -20,13 +25,14 @@ const code = (s: string) => <code>{s}</code>;
 /** How long a finger rests on a trip before its menu opens. */
 const HOLD_MS = 450;
 
-export function TripList({ trips, now, onOpen, onImport, onDemo, onDelete }: Props) {
+export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDemo, onDelete }: Props) {
   const t = useT();
   const lang = useLang();
   const sorted = sortTrips(trips, now);
   const next = nextTripId(trips, now);
   const demo = useMemo(() => demoTrip(), []);
   const [menuFor, setMenuFor] = useState<Trip>();
+  const [adding, setAdding] = useState<"choose" | "new">();
   const coming = sorted.filter((trip) => tripCountdown(trip, now, lang).phase !== "ended");
   const earlier = sorted.filter((trip) => tripCountdown(trip, now, lang).phase === "ended");
 
@@ -75,7 +81,7 @@ export function TripList({ trips, now, onOpen, onImport, onDemo, onDelete }: Pro
         <img src="./icon.svg" alt="" className="logo" />
         <h1 className="grow">TripDeck</h1>
         {sorted.length > 0 && (
-          <button className="icon-btn accent" aria-label={t("phone.importTrip")} title={t("phone.importTrip")} onClick={onImport}>
+          <button className="icon-btn accent" aria-label={t("phone.addTrip")} title={t("phone.addTrip")} onClick={() => setAdding("choose")}>
             <Icon name="plus" size={22} />
           </button>
         )}
@@ -94,6 +100,10 @@ export function TripList({ trips, now, onOpen, onImport, onDemo, onDelete }: Pro
                 <span className="muted small">{rich(t("phone.importFirst"), { code })}</span>
               </span>
             </button>
+            <button className="btn primary" onClick={() => setAdding("new")}>
+              <Icon name="plus" size={18} />
+              {t("home.newTrip")}
+            </button>
             <p className="muted small first-or">{t("phone.lookAround")}</p>
             {demoTile}
             <p className="first-how muted small">{rich(t("phone.howTo"), { b: (s) => <b>{s}</b> })}</p>
@@ -110,20 +120,43 @@ export function TripList({ trips, now, onOpen, onImport, onDemo, onDelete }: Pro
             <h2 className="list-group">{t("phone.tryIt")}</h2>
             <div className="trip-row">{demoTile}</div>
             <p className="muted small center">
-              {t("phone.holdHint")} {t("home.importNote")}
+              {t("phone.holdHint")} {t("phone.importNote")}
             </p>
           </>
         )}
       </main>
       {menuFor && (
-        <TripMenu
-          trip={menuFor}
-          onOpen={() => onOpen(menuFor.id)}
-          onRemove={() => {
-            if (confirm(t("phone.removeConfirm", { name: menuFor.name }))) onDelete(menuFor.id);
-          }}
+        <ActionSheet
+          title={menuFor.name}
           onClose={() => setMenuFor(undefined)}
+          actions={[
+            { icon: "open", label: t("phone.open"), onSelect: () => onOpen(menuFor.id) },
+            { icon: "export", label: t("phone.sendToPc"), hint: t("phone.sendToPcHint"), onSelect: () => onSend(menuFor) },
+            {
+              icon: "trash",
+              label: t("phone.removeFromPhone"),
+              danger: true,
+              onSelect: () => {
+                if (confirm(t("phone.removeConfirm", { name: menuFor.name }))) onDelete(menuFor.id);
+              },
+            },
+          ]}
         />
+      )}
+      {adding === "choose" && (
+        <ActionSheet
+          title={t("phone.addTrip")}
+          onClose={() => setAdding(undefined)}
+          actions={[
+            { icon: "plus", label: t("home.newTrip"), onSelect: () => setAdding("new") },
+            { icon: "import", label: t("phone.importTrip"), hint: t("phone.importNote"), onSelect: onImport },
+          ]}
+        />
+      )}
+      {adding === "new" && (
+        <Modal title={t("home.newTrip")} onClose={() => setAdding(undefined)}>
+          <NewTripForm note={t("phone.newTripNote")} onCreate={onCreate} />
+        </Modal>
       )}
     </div>
   );
@@ -183,40 +216,5 @@ function HoldButton({
     >
       {children}
     </button>
-  );
-}
-
-/** What a held trip offers, as a sheet from the bottom of the screen. */
-function TripMenu({ trip, onOpen, onRemove, onClose }: { trip: Trip; onOpen: () => void; onRemove: () => void; onClose: () => void }) {
-  const t = useT();
-  const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    first.current?.focus();
-    const back = (e: Event) => {
-      e.preventDefault();
-      onClose();
-    };
-    // Android back closes the sheet first (App listens for "app-back").
-    window.addEventListener("app-back", back);
-    return () => window.removeEventListener("app-back", back);
-  }, [onClose]);
-  const act = (fn: () => void) => () => {
-    onClose();
-    fn();
-  };
-  return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="menu" aria-label={trip.name} onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-title">{trip.name}</div>
-        <button ref={first} role="menuitem" className="sheet-item" onClick={act(onOpen)}>
-          <Icon name="open" size={20} />
-          {t("phone.open")}
-        </button>
-        <button role="menuitem" className="sheet-item danger" onClick={act(onRemove)}>
-          <Icon name="trash" size={20} />
-          {t("phone.removeFromPhone")}
-        </button>
-      </div>
-    </div>
   );
 }

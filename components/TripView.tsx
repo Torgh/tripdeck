@@ -367,7 +367,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
       )}
       {dialog?.kind === "optimize" && <OptimizeDialog trip={trip} dayId={dialog.dayId} ai={ai} onClose={close} />}
       {dialog?.kind === "import" && <ImportDialog trip={trip} ai={ai} onClose={close} />}
-      {dialog?.kind === "settings" && <TripSettings trip={trip} onClose={close} />}
+      {dialog?.kind === "settings" && <TripSettings trip={trip} onDeleted={() => router.push("/")} onClose={close} />}
       {dialog?.kind === "budget" && budget && (
         <BudgetDialog
           trip={trip}

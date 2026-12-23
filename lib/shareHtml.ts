@@ -41,7 +41,8 @@ time{grid-row:span 4;font-variant-numeric:tabular-nums;color:var(--muted);font-s
 @media print{body{background:#fff}li,.night{break-inside:avoid}}
 `;
 
-function subtitle(item: Item): string | undefined {
+/** Where a card is: a journey's from and to, a tour's stops, else the address. */
+export function itemSubtitle(item: Item): string | undefined {
   if (item.type === "transport") {
     const tr = item.transport;
     return [[tr?.from, tr?.to].filter(Boolean).join(" → "), tr?.number].filter(Boolean).join(" · ") || item.location?.address;
@@ -66,7 +67,7 @@ export function tripShareHtml(trip: Trip, timelines: DayTimeline[], options: Sha
       options.prices && b?.price && `${b.price}${b.paid ? ` ✓ ${t("share.paid")}` : ""}`,
       options.prices && b?.onSite && `${t("ics.onSite")}: ${b.onSite}${b.cash ? ` (${t("ics.cash")})` : ""}`,
     ].filter(Boolean) as string[];
-    const sub = subtitle(item);
+    const sub = itemSubtitle(item);
     return [
       "<li>",
       times ? `<time><b>${times.fixed ? "" : "~"}${formatHm(times.start)}</b><br>${formatHm(times.end)}</time>` : "",

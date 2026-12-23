@@ -1,10 +1,21 @@
+import { Icon } from "@/components/Icon";
 import { formatMoney, type Budget, type BudgetLine } from "@/lib/money";
 import { tripDayTitle } from "@/lib/itinerary";
 import { ITEM_TYPE_ICON, itemIcon, type ItemType, type Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 
-/** What the trip costs, as planned on the desktop: totals, paid and still to pay, per day and per kind. */
-export function BudgetView({ trip, budget, onDay }: { trip: Trip; budget: Budget; onDay: (dayIndex: number) => void }) {
+/** What the trip costs: totals, paid and still to pay, per day and per kind. */
+export function BudgetView({
+  trip,
+  budget,
+  onDay,
+  onEdit,
+}: {
+  trip: Trip;
+  budget: Budget;
+  onDay: (dayIndex: number) => void;
+  onEdit: () => void;
+}) {
   const t = useT();
   const lang = useLang();
   const m = (n: number) => formatMoney(n, budget.currency);
@@ -36,6 +47,10 @@ export function BudgetView({ trip, budget, onDay }: { trip: Trip; budget: Budget
             </div>
           </>
         ) : null}
+        <button className="btn" onClick={onEdit}>
+          <Icon name="edit" />
+          {t("phone.editBudget")}
+        </button>
       </section>
 
       {budget.cash.length > 0 && (

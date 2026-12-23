@@ -1,3 +1,4 @@
+import { Icon } from "@/components/Icon";
 import { entryActions, entryState, flag, hostOf } from "@/lib/entry";
 import { isOverdue } from "@/lib/todo";
 import { dayDate, formatDayLabel } from "@/lib/time";
@@ -6,11 +7,17 @@ import { useLang, useT } from "@/lib/useLang";
 
 const LEVEL_ICON: Record<EntryLevel, string> = { ok: "✅", action: "📝", warn: "⚠️", info: "ℹ️" };
 
-/** Visas, passport rules and arrival forms as checked on the desktop (Claude via MCP); read-only here. */
-export function EntryView({ trip, entry }: { trip: Trip; entry?: EntryCheck }) {
+/** Visas, passport rules and arrival forms as checked on the desktop (Claude via MCP). */
+export function EntryView({ trip, entry, onEdit }: { trip: Trip; entry?: EntryCheck; onEdit: () => void }) {
   const t = useT();
   const lang = useLang();
   const day = (iso: string) => formatDayLabel(dayDate(iso, 0), lang);
+  const edit = (
+    <button className="btn entry-edit" onClick={onEdit}>
+      <Icon name="edit" />
+      {t("phone.editEntry")}
+    </button>
+  );
   if (!entry) {
     return (
       <>
@@ -18,6 +25,7 @@ export function EntryView({ trip, entry }: { trip: Trip; entry?: EntryCheck }) {
           <h2>{t("phone.entry")}</h2>
         </div>
         <p className="empty muted">{t("phoneEntry.notChecked", { name: trip.name })}</p>
+        {edit}
       </>
     );
   }
@@ -32,6 +40,8 @@ export function EntryView({ trip, entry }: { trip: Trip; entry?: EntryCheck }) {
           {t("phoneEntry.checked", { flags: entry.passports.map(flag).join(" "), date: day(entry.checkedAt.slice(0, 10)) })}
         </span>
       </div>
+
+      {edit}
 
       {state.kind === "stale" && (
         <div className="issue warn">{t("phoneEntry.stale", { reasons: state.reasons.join(t("entry.and")) })}</div>

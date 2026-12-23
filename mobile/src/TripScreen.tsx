@@ -1,42 +1,49 @@
 import { Icon } from "@/components/Icon";
-import { daySummary } from "@/lib/dayRail";
+import { UndoToast } from "@/components/UndoToast";
+import { daySummary, dayWarnings } from "@/lib/dayRail";
+import { download, fileBase } from "@/lib/download";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { computeClockNotes, mergeIssues } from "@/lib/clock";
 import { computeDiveWarnings } from "@/lib/diveSafety";
 import { entryActions } from "@/lib/entry";
-import { defaultDayIndex, todayIndex, tripDayDate } from "@/lib/itinerary";
+import { useElevations, useRouteLegs, useTimeZones, useTripBudget } from "@/lib/hooks";
+import { tripCalendar } from "@/lib/ics";
+import { ideasForFreeDays } from "@/lib/ideaFit";
+import { defaultDayIndex, todayIndex, tripDayDate, tripDayTitle } from "@/lib/itinerary";
 import { buildLayers, type Marker } from "@/lib/mapLayers";
-import { formatMoney, ratesUrl, toRates, type Budget, type Rates } from "@/lib/money";
+import { formatMoney, type Budget } from "@/lib/money";
 import { rentalsOf } from "@/lib/rentals";
 import { nightsOf } from "@/lib/stays";
+import { useStore } from "@/lib/store";
 import { formatDuration, formatHm } from "@/lib/time";
 import { computeTripTimeline } from "@/lib/timeline";
-import { itemIcon, type Trip } from "@/lib/types";
-import { LOCALE, translate } from "@/lib/i18n";
-import { readLang, useLang, useT } from "@/lib/useLang";
-import { useTripBudgetFrom } from "@/lib/useRates";
+import { tripTodos } from "@/lib/todo";
+import { containerOfItem } from "@/lib/tripOps";
+import { IDEAS, itemIcon, type ContainerId, type Trip } from "@/lib/types";
+import { undoable } from "@/lib/undo";
+import { LOCALE } from "@/lib/i18n";
+import { useLang, useT } from "@/lib/useLang";
+import { ActionSheet } from "./ActionSheet";
 import { BudgetView } from "./BudgetView";
 import { AttachContext, useAttachments } from "./attachments";
 import { AttachmentSheet } from "./AttachmentSheet";
 import { EntryView } from "./EntryView";
 import { remindersOf } from "./notify";
 import { RemindersView } from "./RemindersView";
-import { DayView, IdeasView } from "./DayView";
+import { DayView, IdeasView, type PlanActions } from "./DayView";
+import type { Dialog } from "./TripDialogs";
 
 // The map library is big; load it only once a trip is open so the trip list starts instantly.
 const MapView = lazy(() => import("./MapView").then((m) => ({ default: m.MapView })));
+const TripDialogs = lazy(() => import("./TripDialogs").then((m) => ({ default: m.TripDialogs })));
 
 const IDEAS_TAB = -1;
 const BUDGET_TAB = -2;
 const ENTRY_TAB = -3;
 const REMINDERS_TAB = -4;
 
-/** The phone has no TripDeck server: it asks frankfurter.dev directly. */
-async function fetchRates(base: string): Promise<Rates> {
-  const res = await fetch(ratesUrl(base));
-  if (!res.ok) throw new Error(translate(readLang(), "phone.ratesUnavailable", { status: res.status }));
-  return toRates((await res.json()) as Rates);
-}
+/** Which menu is open: the trip's, the day's, a card's, or the days a card can be moved to. */
+type Sheet = { kind: "trip" | "day" } | { kind: "card" | "move"; itemId: string };
 
 /**
  * Open: the map above the plan (beside it, held sideways). Collapsed: a "Show map" bar. Full: the
@@ -74,9 +81,12 @@ interface Props {
   /** The day to open on (a tapped reminder's); otherwise today or the first day. */
   day?: number;
   onBack: () => void;
+  /** Send the trip to the PC, as a file. */
+  onSend: () => void;
+  onDeleted: () => void;
 }
 
-export function TripScreen({ trip, now, day, onBack }: Props) {
+export function TripScreen({ trip, now, day, onBack, onSend, onDeleted }: Props) {
   const t = useT();
   const lang = useLang();
   const [picked, setSelected] = useState(() => day ?? defaultDayIndex(trip, now));
@@ -85,14 +95,22 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
   const today = todayIndex(trip, now);
 
   const timelines = useMemo(() => computeTripTimeline(trip, lang), [trip, lang]);
+  // Routes, heights and time zones for what was added or moved here, as on the desktop.
+  useRouteLegs(trip, timelines);
+  useElevations(trip);
+  useTimeZones(trip);
   const warnings = useMemo(
     () => mergeIssues(computeDiveWarnings(trip, timelines, lang), computeClockNotes(trip, timelines, lang)),
     [trip, timelines, lang],
   );
   const nights = useMemo(() => nightsOf(trip), [trip]);
   const rentals = useMemo(() => rentalsOf(trip, lang), [trip, lang]);
-  const budget = useTripBudgetFrom(trip, fetchRates);
-  const hasBudget = !!budget && (budget.lines.length > 0 || !!budget.limit || budget.noCurrency.length > 0);
+  const budget = useTripBudget(trip);
+  const freeDays = useMemo(() => new Map(ideasForFreeDays(trip, timelines).map((f) => [f.dayId, f])), [trip, timelines]);
+  const todos = useMemo(() => tripTodos(trip), [trip]);
+  const warnList = useMemo(() => dayWarnings(trip, timelines, warnings), [trip, timelines, warnings]);
+  const [dialog, setDialog] = useState<Dialog>();
+  const [sheet, setSheet] = useState<Sheet>();
 
   // Keep the selected day's chip in view.
   const strip = useRef<HTMLDivElement>(null);
@@ -181,8 +199,41 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
   const pinnedEntry =
     pinned && selected >= 0 ? timelines[selected].entries.find((e) => e.itemId === pinned.id) : undefined;
 
+  /** The day (or Ideas) on screen: where a new card goes. */
+  const container: ContainerId = dayId ?? IDEAS;
+  const reveal = (itemId: string) => {
+    const where = containerOfItem(trip, itemId);
+    const i = trip.days.findIndex((d) => d.id === where);
+    select(i < 0 ? IDEAS_TAB : i);
+    // After the day is on the screen.
+    setTimeout(() => showInPlan(itemId), 60);
+  };
+  const store = useStore.getState;
+  const addDay = () => {
+    undoable(trip.id, t("undo.dayAdded", { day: trip.days.length + 1 }), () => store().addDay(trip.id));
+    select(trip.days.length);
+  };
+  const shiftDay = (by: number) => {
+    undoable(trip.id, t("undo.dayMoved", { day: selected + 1, to: selected + 1 + by }), () =>
+      store().moveDay(trip.id, selected, selected + by),
+    );
+    select(selected + by);
+  };
+  const exportCalendar = () => {
+    const ics = tripCalendar(trip, timelines, { lang });
+    if (ics) download(new Blob([ics], { type: "text/calendar;charset=utf-8" }), `${fileBase(trip.name)}.ics`);
+  };
+  const actions: PlanActions = {
+    onEdit: (itemId) => setDialog({ kind: "editor", target: { kind: "edit", itemId } }),
+    onMenu: (itemId) => setSheet({ kind: "card", itemId }),
+    onAddStay: () => setDialog({ kind: "editor", target: { kind: "new", container, type: "stay" } }),
+    onDayMenu: () => setSheet({ kind: "day" }),
+    onDragStart: () => (touch.current = null),
+  };
+
   const touch = useRef<{ x: number; y: number } | null>(null);
   const last = trip.days.length - 1;
+  const located = selected >= 0 ? trip.days[selected].itemIds.filter((id) => trip.items[id]?.location).length : 0;
   const onTouchEnd = (e: React.TouchEvent) => {
     const start = touch.current;
     touch.current = null;
@@ -213,17 +264,15 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
           )}
           {/* In the bar, not at the end of the day strip, so they show whichever day is open. */}
           <div className="appbar-tabs">
-            {hasBudget && (
-              <button
-                className="appbar-tab"
-                aria-label={t("phone.budget")}
-                aria-current={selected === BUDGET_TAB}
-                onClick={() => select(BUDGET_TAB)}
-              >
-                <Icon name="wallet" />
-                <span className="tab-label">{t("phone.budget")}</span>
-              </button>
-            )}
+            <button
+              className="appbar-tab"
+              aria-label={t("phone.budget")}
+              aria-current={selected === BUDGET_TAB}
+              onClick={() => select(BUDGET_TAB)}
+            >
+              <Icon name="wallet" />
+              <span className="tab-label">{t("phone.budget")}</span>
+            </button>
             <button
               className={`appbar-tab${entryTodo > 0 ? " todo" : ""}`}
               aria-label={entryTodo ? t("phone.entryTodo", { n: entryTodo }) : t("phone.entry")}
@@ -238,17 +287,10 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
                 </span>
               )}
             </button>
-            {trip.startDate && (
-              <button
-                className="appbar-tab"
-                aria-label={reminders.length ? t("reminders.tabCount", { n: reminders.length }) : t("reminders.tab")}
-                aria-current={selected === REMINDERS_TAB}
-                onClick={() => select(REMINDERS_TAB)}
-              >
-                <Icon name="bell" />
-                <span className="tab-label">{t("reminders.tab")}</span>
-              </button>
-            )}
+            <button className="appbar-tab" aria-label={t("trip.more")} aria-haspopup="menu" onClick={() => setSheet({ kind: "trip" })}>
+              <Icon name="more" />
+              <span className="tab-label">{t("trip.more")}</span>
+            </button>
           </div>
         </header>
 
@@ -277,17 +319,18 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
               </button>
             );
           })}
-          {trip.ideas.length > 0 && (
-            <button
-              role="tab"
-              aria-current={selected === IDEAS_TAB}
-              className="day-chip ideas"
-              onClick={() => select(IDEAS_TAB)}
-            >
-              <span className="chip-weekday">{t("common.ideas")}</span>
-              <span className="chip-date">{trip.ideas.length}</span>
-            </button>
-          )}
+          <button className="day-chip add" aria-label={t("board.addDay")} onClick={addDay}>
+            <Icon name="plus" size={20} />
+          </button>
+          <button
+            role="tab"
+            aria-current={selected === IDEAS_TAB}
+            className="day-chip ideas"
+            onClick={() => select(IDEAS_TAB)}
+          >
+            <span className="chip-weekday">{t("common.ideas")}</span>
+            <span className="chip-date">{trip.ideas.length}</span>
+          </button>
         </div>
 
         {hasMap && (
@@ -349,14 +392,16 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
           {selected === REMINDERS_TAB ? (
             <RemindersView reminders={reminders} onDay={select} />
           ) : selected === ENTRY_TAB ? (
-            <EntryView trip={trip} entry={trip.entry} />
+            <EntryView trip={trip} entry={trip.entry} onEdit={() => setDialog({ kind: "entry" })} />
           ) : selected === BUDGET_TAB && budget ? (
-            <BudgetView trip={trip} budget={budget} onDay={select} />
-          ) : selected === IDEAS_TAB ? (
-            <IdeasView trip={trip} highlightId={highlightId} onSelect={setHighlightId} />
+            <BudgetView trip={trip} budget={budget} onDay={select} onEdit={() => setDialog({ kind: "budget" })} />
+          ) : selected < 0 ? (
+            <IdeasView {...actions} trip={trip} highlightId={highlightId} onSelect={setHighlightId} />
           ) : (
             <DayView
+              {...actions}
               key={selected}
+              free={freeDays.get(trip.days[selected].id)}
               trip={trip}
               timeline={timelines[selected]}
               warnings={warnings}
@@ -373,6 +418,88 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
             />
           )}
         </main>
+        {selected >= IDEAS_TAB && (
+          <button
+            className="fab"
+            aria-label={t("board.addCard")}
+            onClick={() => setDialog({ kind: "editor", target: { kind: "new", container } })}
+          >
+            <Icon name="plus" size={26} />
+          </button>
+        )}
+        {sheet?.kind === "trip" && (
+          <ActionSheet
+            title={trip.name}
+            onClose={() => setSheet(undefined)}
+            actions={[
+              {
+                icon: "warn",
+                label: t("trip.sortOut"),
+                count: todos.length + warnList.length,
+                onSelect: () => setDialog({ kind: "todo" }),
+              },
+              { icon: "chat", label: t("ask.menu"), hint: t("ask.menuHint"), onSelect: () => setDialog({ kind: "ask" }) },
+              !!trip.startDate && { icon: "bell", label: t("reminders.tab"), count: reminders.length, onSelect: () => select(REMINDERS_TAB) },
+              { icon: "edit", label: t("trip.tripSettings"), onSelect: () => setDialog({ kind: "settings" }) },
+              { icon: "map", label: t("outline.title").replace(/^\P{L}+/u, ""), onSelect: () => setDialog({ kind: "outline" }) },
+              { icon: "cloud", label: t("trip.climate"), onSelect: () => setDialog({ kind: "climate" }) },
+              trip.days.length > 0 && { icon: "list", label: t("trip.summary"), onSelect: () => setDialog({ kind: "summary" }) },
+              { icon: "export", label: t("phone.sendToPc"), hint: t("phone.sendToPcHint"), onSelect: onSend },
+              !!trip.startDate && { icon: "export", label: t("exportMenu.ics"), hint: t("exportMenu.icsHint"), onSelect: exportCalendar },
+              { icon: "export", label: t("exportMenu.share"), hint: t("exportMenu.shareHint"), onSelect: () => setDialog({ kind: "share" }) },
+            ]}
+          />
+        )}
+        {sheet?.kind === "day" && selected >= 0 && (
+          <ActionSheet
+            title={tripDayTitle(trip, selected, lang)}
+            onClose={() => setSheet(undefined)}
+            actions={[
+              { icon: "search", label: t("board.whatsNearby"), onSelect: () => setDialog({ kind: "suggest", container }) },
+              {
+                icon: "navigate",
+                label: t("board.bestOrder"),
+                hint: located < 2 ? t("board.needsTwo") : undefined,
+                disabled: located < 2,
+                onSelect: () => setDialog({ kind: "optimize", dayId: container }),
+              },
+              { icon: "chat", label: t("ask.menuDay"), onSelect: () => setDialog({ kind: "ask", day: selected }) },
+              selected > 0 && { icon: "back", label: t("board.moveEarlier"), onSelect: () => shiftDay(-1) },
+              selected < last && { icon: "open", label: t("board.moveLater"), onSelect: () => shiftDay(1) },
+              // A dated trip keeps at least one day; an early plan can go back to Ideas only.
+              (trip.days.length > 1 || !trip.startDate) && {
+                icon: "trash",
+                label: t("board.removeDay"),
+                hint: t("board.removeDayTitle"),
+                danger: true,
+                onSelect: () =>
+                  undoable(trip.id, t("undo.dayRemoved", { day: selected + 1 }), () => store().removeDay(trip.id, container)),
+              },
+            ]}
+          />
+        )}
+        {sheet?.kind === "card" && trip.items[sheet.itemId] && (
+          <CardSheet trip={trip} itemId={sheet.itemId} open={setSheet} openDialog={setDialog} />
+        )}
+        {sheet?.kind === "move" && trip.items[sheet.itemId] && (
+          <MoveSheet trip={trip} itemId={sheet.itemId} onClose={() => setSheet(undefined)} />
+        )}
+        {dialog && (
+          <Suspense fallback={null}>
+            <TripDialogs
+              dialog={dialog}
+              trip={trip}
+              timelines={timelines}
+              budget={budget}
+              todos={todos}
+              warnings={warnList}
+              open={setDialog}
+              onReveal={reveal}
+              onDeleted={onDeleted}
+            />
+          </Suspense>
+        )}
+        <UndoToast tripId={trip.id} />
         {attachFor && trip.items[attachFor] && (
           <AttachmentSheet
             tripId={trip.id}
@@ -384,6 +511,72 @@ export function TripScreen({ trip, now, day, onBack }: Props) {
         )}
       </div>
     </AttachContext.Provider>
+  );
+}
+
+/** A card's menu: its place in the plan, what is around it, and deleting it. */
+function CardSheet({
+  trip,
+  itemId,
+  open,
+  openDialog,
+}: {
+  trip: Trip;
+  itemId: string;
+  open: (sheet?: Sheet) => void;
+  openDialog: (dialog: Dialog) => void;
+}) {
+  const t = useT();
+  const { moveItem, removeItem } = useStore.getState();
+  const item = trip.items[itemId];
+  const container = containerOfItem(trip, itemId) ?? IDEAS;
+  const list = container === IDEAS ? trip.ideas : (trip.days.find((d) => d.id === container)?.itemIds ?? []);
+  const at = list.indexOf(itemId);
+  const moveTo = (index: number) =>
+    undoable(trip.id, t("undo.moved", { title: item.title }), () => moveItem(trip.id, itemId, container, index));
+  return (
+    <ActionSheet
+      title={`${itemIcon(item)} ${item.title}`}
+      onClose={() => open()}
+      actions={[
+        { icon: "edit", label: t("common.edit"), onSelect: () => openDialog({ kind: "editor", target: { kind: "edit", itemId } }) },
+        { icon: "open", label: t("board.toDay"), onSelect: () => open({ kind: "move", itemId }) },
+        at > 0 && { icon: "up", label: t("phone.moveUp"), onSelect: () => moveTo(at - 1) },
+        at < list.length - 1 && { icon: "chevron", label: t("phone.moveDown"), onSelect: () => moveTo(at + 1) },
+        !!item.location && {
+          icon: "search",
+          label: t("board.whatsNearby"),
+          onSelect: () => openDialog({ kind: "suggest", container: IDEAS, anchorItemId: itemId }),
+        },
+        {
+          icon: "trash",
+          label: t("common.delete"),
+          danger: true,
+          // No "are you sure?": Undo in the note that follows brings the card back.
+          onSelect: () => undoable(trip.id, t("undo.deleted", { title: item.title }), () => removeItem(trip.id, itemId)),
+        },
+      ]}
+    />
+  );
+}
+
+/** The days (and Ideas) a card can be moved to. */
+function MoveSheet({ trip, itemId, onClose }: { trip: Trip; itemId: string; onClose: () => void }) {
+  const t = useT();
+  const lang = useLang();
+  const { moveItem } = useStore.getState();
+  const from = containerOfItem(trip, itemId);
+  const { title } = trip.items[itemId];
+  const target = (id: ContainerId) => () => undoable(trip.id, t("undo.moved", { title }), () => moveItem(trip.id, itemId, id));
+  return (
+    <ActionSheet
+      title={`${t("board.toDay")} ${title}`}
+      onClose={onClose}
+      actions={[
+        from !== IDEAS && { icon: "bulb", label: t("common.ideas"), onSelect: target(IDEAS) },
+        ...trip.days.map((d, i) => d.id !== from && { icon: "open" as const, label: tripDayTitle(trip, i, lang), onSelect: target(d.id) }),
+      ]}
+    />
   );
 }
 

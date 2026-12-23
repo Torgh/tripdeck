@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { VEHICLE_MODE } from "@/lib/rentals";
 import { useStore } from "@/lib/store";
@@ -12,11 +11,19 @@ import { Modal } from "./Modal";
 
 const MAX_DAYS = 60;
 
-export function TripSettings({ trip, onClose }: { trip: Trip; onClose: () => void }) {
+export function TripSettings({
+  trip,
+  onDeleted,
+  onClose,
+}: {
+  trip: Trip;
+  /** The trip is gone: leave its page. */
+  onDeleted: () => void;
+  onClose: () => void;
+}) {
   const t = useT();
   const updateTrip = useStore((s) => s.updateTrip);
   const deleteTrip = useStore((s) => s.deleteTrip);
-  const router = useRouter();
   const [form, setForm] = useState({
     name: trip.name,
     destination: trip.destination,
@@ -55,7 +62,7 @@ export function TripSettings({ trip, onClose }: { trip: Trip; onClose: () => voi
             onClick={() => {
               if (confirm(t("tripSettings.deleteConfirm", { name: trip.name }))) {
                 deleteTrip(trip.id);
-                router.push("/");
+                onDeleted();
               }
             }}
           >

@@ -19,8 +19,17 @@ export function Modal({
   const t = useT();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // Android's back button in the phone app (mobile/src/App.tsx) closes the dialog, not the trip.
+    const onBack = (e: Event) => {
+      e.preventDefault();
+      onClose();
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("app-back", onBack);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("app-back", onBack);
+    };
   }, [onClose]);
 
   return (

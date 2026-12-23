@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { postJSON } from "@/lib/api";
 import type { OptMetrics } from "@/lib/optimize";
+import type { DayAnswer } from "@/lib/optimizeDay";
 import { useStore } from "@/lib/store";
 import { tripDayDate } from "@/lib/itinerary";
 import { formatDuration, formatHm, isoDate } from "@/lib/time";
@@ -11,15 +12,6 @@ import { durationOf, findBase, manualLegMinutes } from "@/lib/timeline";
 import { itemIcon, legKey, MANUAL_MODES, ROUTABLE_MODES, type TravelMode, type Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import { Modal, Spinner } from "./Modal";
-
-interface OptimizeResult {
-  order: string[];
-  baselineOrder: string[];
-  reasoning: string;
-  tips: string[];
-  metrics: Record<"current" | "baseline" | "proposed", OptMetrics>;
-  estimated: boolean;
-}
 
 export function OptimizeDialog({
   trip,
@@ -47,7 +39,7 @@ export function OptimizeDialog({
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
-  const [result, setResult] = useState<OptimizeResult>();
+  const [result, setResult] = useState<DayAnswer>();
 
   /** Ferry, boat and flight legs entered between any two of the day's points – the router can't know them. */
   const manualLegs = () => {
@@ -67,7 +59,7 @@ export function OptimizeDialog({
     setError(undefined);
     try {
       setResult(
-        await postJSON<OptimizeResult>("/api/ai/optimize", {
+        await postJSON<DayAnswer>("/api/ai/optimize", {
           destination: trip.destination,
           interests: trip.interests,
           date: trip.startDate ? isoDate(tripDayDate(trip, dayIndex)!) : undefined,

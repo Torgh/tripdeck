@@ -20,6 +20,7 @@ export function mergeTrips(base: Trip, local: Trip, remote: Trip): Trip {
     budget: pick(base.budget, local.budget, remote.budget),
     passports: pick(base.passports, local.passports, remote.passports),
     entry: pick(base.entry, local.entry, remote.entry),
+    mergedFrom: pick(base.mergedFrom, local.mergedFrom, remote.mergedFrom),
     items,
     legs: mergeRecords(base.legs, local.legs, remote.legs),
     expenses: mergeExpenses(base, local, remote),
