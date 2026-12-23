@@ -132,6 +132,18 @@ export async function connectDrive(): Promise<ConnectError | undefined> {
   }
 }
 
+/**
+ * Signs in afresh when the sync is stuck: the token and what was read from Drive are dropped, the
+ * account and the trips stay. Google asks for consent only if it no longer has it.
+ */
+export async function reconnectDrive(): Promise<ConnectError | undefined> {
+  const old = token?.value ?? (await accessToken(useDrive.getState().email).catch(() => undefined));
+  if (old) await GoogleAuth.clearToken({ accessToken: old }).catch(() => undefined);
+  token = undefined;
+  forgetDriveListings();
+  return connectDrive();
+}
+
 /** Stops syncing. The trips stay on the phone and on Drive; the PC stays connected. */
 export async function disconnectDrive(): Promise<void> {
   await Preferences.remove({ key: ACCOUNT });

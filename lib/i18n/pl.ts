@@ -1118,6 +1118,9 @@ export const pl: Messages = {
   },
   /** Google Drive sync (phone only). */
   drive: {
+    reconnect: "Połącz ponownie",
+    reconnectHint: "Gdy synchronizacja się zacina. Podróże zostają bez zmian.",
+    reconnected: "Połączono ponownie.",
     title: "Synchronizacja z Dyskiem Google",
     connect: "Połącz z Dyskiem Google",
     disconnect: "Odłącz",

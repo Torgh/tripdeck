@@ -184,7 +184,7 @@ Google recognises the app by its package name and signing certificate, so nothin
 2. In *Google Auth Platform → Clients*, create an OAuth client of type **Android** with the package name `io.github.torgh.tripdeck` and that **SHA-1** fingerprint. There is nothing to copy back.
 3. On the phone, tap the cloud, then **Connect Google Drive**, and allow access to the files TripDeck creates.
 
-*Disconnect* on the phone only makes the phone forget the account; the PC stays connected.
+*Reconnect*, under the cloud, signs in to Google again when the sync gets stuck; the trips stay as they are. *Disconnect* on the phone only makes the phone forget the account; the PC stays connected.
 
 It runs on Android 8.0 or newer. To build it you need Node.js 24 or newer, JDK 21 and Android Studio 2026.1.4 or newer (Android SDK 37 and an emulator); it is built with Capacitor 9 (Gradle 9.8, Android Gradle Plugin 9.4). Start an emulator or connect a phone with USB debugging, then:
 

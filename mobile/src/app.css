@@ -1618,6 +1618,16 @@ body:has(.fab) .toast {
   gap: 4px;
   overflow-wrap: anywhere;
 }
+.drive-reconnect {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  overflow-wrap: normal;
+}
+.drive-reconnect .btn {
+  flex: none;
+}
 
 /* The day's forecast in its header, and what it puts at risk (components/DayWeather.tsx). */
 .day-weather {
