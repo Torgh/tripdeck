@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { journalDays, journalHtml, withJournalNote } from "./journal";
+import { askAboutDay, journalDays, journalHtml, withJournalNote } from "./journal";
 import { mergeTrips } from "./merge";
 import { tripWith } from "./testUtils";
 import { copyTrip } from "./tripOps";
@@ -35,5 +35,13 @@ describe("the trip's journal", () => {
     expect(journalDays(trip, none)).toEqual({ written: 0, next: 0 });
     expect(journalDays({ ...trip, journal: withJournalNote(trip, one, "x") }, none)).toEqual({ written: 1, next: 1 });
     expect(journalDays({ ...trip, journal: withJournalNote(trip, one, "x") }, (id) => id === two)).toEqual({ written: 2, next: 1 });
+  });
+
+  it("asks about today in the evening, once", () => {
+    const at = (hour: number) => new Date(2027, 0, 12, hour);
+    expect(askAboutDay(trip, one, at(17), false)).toBe(false);
+    expect(askAboutDay(trip, one, at(18), false)).toBe(true);
+    expect(askAboutDay(trip, one, at(21), true)).toBe(false);
+    expect(askAboutDay({ ...trip, journal: withJournalNote(trip, one, "x") }, one, at(21), false)).toBe(false);
   });
 });

@@ -19,6 +19,14 @@ export function journalDays(trip: Trip, hasPhotos: (dayId: string) => boolean): 
   return { written: empty.filter((e) => !e).length, next: next < 0 ? Math.max(0, trip.days.length - 1) : next };
 }
 
+/** From when a day is worth writing about. */
+const EVENING_HOUR = 18;
+
+/** Whether to ask how today was: in the evening, while the day has neither a note nor a photo. */
+export function askAboutDay(trip: Trip, dayId: string, now: Date, hasPhotos: boolean): boolean {
+  return now.getHours() >= EVENING_HOUR && !hasPhotos && !trip.journal?.[dayId]?.note;
+}
+
 /** What the day held, without where one slept and drove. */
 function highlights(trip: Trip, itemIds: string[]): Item[] {
   return itemIds.map((id) => trip.items[id]).filter((i) => i && i.type !== "stay" && i.type !== "rental");

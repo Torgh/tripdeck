@@ -162,6 +162,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
     (container: ContainerId, anchorItemId?: string) => setDialog({ kind: "suggest", container, anchorItemId }),
     [],
   );
+  const onJournal = useCallback((day: number) => setDialog({ kind: "journal", day }), []);
   const onOutline = useCallback(() => setDialog({ kind: "outline" }), []);
   const onOptimize = useCallback((dayId: string) => setDialog({ kind: "optimize", dayId }), []);
 
@@ -388,7 +389,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
                 timelines={timelines}
                 budget={budget}
                 hasPhotos={(dayId) => !!vouchers.get(journalPhotosOf(dayId))?.length}
-                onJournal={(day) => setDialog({ kind: "journal", day })}
+                onJournal={onJournal}
                 onSettle={() => setDialog({ kind: "budget", atSplit: true })}
                 onSummary={() => setDialog({ kind: "summary" })}
                 onCopy={copy}
@@ -404,6 +405,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
           onSuggest={onSuggest}
           onOptimize={onOptimize}
           onOutline={onOutline}
+          onJournal={onJournal}
         />
         {mapWidth.hidden && <MapShowButton onShow={() => mapWidth.hide(false)} />}
         {!mapWidth.hidden && <Splitter pct={mapWidth.pct} setPct={mapWidth.setPct} save={mapWidth.save} hide={mapWidth.hide} />}
