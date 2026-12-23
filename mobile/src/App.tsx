@@ -17,6 +17,7 @@ import { IDEAS_TAB, TripScreen } from "./TripScreen";
 import { ShareInDialog } from "./ShareInDialog";
 import { onShare, type Shared } from "./shareIn";
 import { loadVoucherSync } from "./voucherSync";
+import { onWidgetTap, syncWidget } from "./widget";
 
 export function App() {
   const t = useT();
@@ -55,11 +56,14 @@ export function App() {
     [],
   );
 
-  // The phone's notifications follow the trips: a change to the plan moves them, a removed trip takes
+  // The phone's notifications and the home screen widget follow the trips: a change to the plan moves them, a removed trip takes
   // its own. A moment later, not on every key typed into the plan.
   useEffect(() => {
     if (!loaded) return;
-    const timer = setTimeout(() => void syncReminders(Object.values(trips), lang, reminders), 1000);
+    const timer = setTimeout(() => {
+      void syncReminders(Object.values(trips), lang, reminders);
+      void syncWidget(Object.values(trips), lang);
+    }, 1000);
     return () => clearTimeout(timer);
   }, [loaded, trips, lang, reminders, now]);
   useEffect(
@@ -67,6 +71,8 @@ export function App() {
       onReminderTap(openAt),
     [openAt],
   );
+
+  useEffect(() => onWidgetTap(openAt), [openAt]);
 
   // Shared from Gmail, Maps, the gallery…
   const [shared, setShared] = useState<Shared>();

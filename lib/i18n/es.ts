@@ -679,6 +679,7 @@ export const es: Messages = {
     fullScreen: "⛶ Pantalla completa",
   },
   phoneDay: {
+    widgetEmpty: "Nada a la vista: planea un viaje en TripDeck",
     empty: "Toca + para añadir la primera tarjeta.",
     ideasEmpty: "Toca + para guardar aquí un lugar para más tarde.",
     next: "Siguiente",

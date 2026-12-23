@@ -714,6 +714,7 @@ export const pl: Messages = {
     fullScreen: "⛶ Pełny ekran",
   },
   phoneDay: {
+    widgetEmpty: "Nic przed Tobą – zaplanuj podróż w TripDeck",
     empty: "Dotknij +, aby dodać pierwszą kartę.",
     ideasEmpty: "Dotknij +, aby zachować tu miejsce na później.",
     next: "Następne",

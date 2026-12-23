@@ -670,6 +670,7 @@ export const en = {
     fullScreen: "⛶ Full screen",
   },
   phoneDay: {
+    widgetEmpty: "Nothing ahead – plan a trip in TripDeck",
     empty: "Tap + to add the first card.",
     ideasEmpty: "Tap + to keep a place here for later.",
     next: "Next",

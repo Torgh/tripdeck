@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Until the app has run once and given the widget its words (WidgetPlugin). -->
+<resources>
+    <string name="widget_name">Próxima parada</string>
+    <string name="widget_description">Lo siguiente de tu viaje y cómo llegar</string>
+    <string name="widget_empty">Abre TripDeck para ver tu próxima parada</string>
+    <string name="widget_navigate">Navegar</string>
+</resources>
