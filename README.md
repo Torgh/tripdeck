@@ -11,6 +11,7 @@
 - **Flexible trip dates.** Change the first or last day in *Trip settings* at any time. Moving the first day shifts the whole trip; a later last day adds empty days, an earlier one removes days from the end and moves their cards to *Ideas*.
 - **Copy a trip.** *⋯ → Copy the trip* starts a new one from the same plan – places, days, times and notes – with its dates open and without booking numbers, payments, expenses or entry checks.
 - **Vouchers and tickets.** Add the PDF or picture of a confirmation to its card (📎 on the board opens it). The files are kept where your trips are: on this computer, in OneDrive or on Google Drive.
+- **Share to TripDeck.** On Android, share a PDF or a picture from Gmail or the gallery, or a place from Google Maps: choose the trip and the card it belongs to, or make a new one.
 - **Trip journal.** A short note and photos for each day, written on either device. *Page to send or print* makes one self-contained web page of it, without bookings or prices. Photos are made smaller and kept with the vouchers, so they reach the other device when vouchers are on Drive.
 - **Who owes whom.** Name the travellers in the budget and say who paid each booking and expense, and for whom: TripDeck works out the fewest payments that settle it, in the trip's currency, and *Paid back* ticks them off.
 - **One booking, several cards.** A three-day dive package or a two-museum pass sits on one card; the others say *part of* it and show its provider, number and status, and the price counts once.

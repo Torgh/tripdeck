@@ -1,5 +1,5 @@
 import { App as NativeApp } from "@capacitor/app";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { demoTrip } from "@/lib/demo";
 import { retryLookups } from "@/lib/hooks";
 import { importOnPhone, tripFromPc } from "@/lib/roundTrip";
@@ -13,7 +13,9 @@ import { onReminderTap, syncReminders, useRemindersEnabled } from "./notify";
 import { sendTrip, shareDownloads } from "./share";
 import { forgetTrip, importFromPc, loadTrips } from "./storage";
 import { TripList } from "./TripList";
-import { TripScreen } from "./TripScreen";
+import { IDEAS_TAB, TripScreen } from "./TripScreen";
+import { ShareInDialog } from "./ShareInDialog";
+import { onShare, type Shared } from "./shareIn";
 import { loadVoucherSync } from "./voucherSync";
 
 export function App() {
@@ -23,6 +25,13 @@ export function App() {
   const [openId, setOpenId] = useState<string | null>(null);
   /** The day a tapped reminder opens on. */
   const [openDay, setOpenDay] = useState<number>();
+  /** Counts the times a trip was opened on a day, as it may be open on another one already. */
+  const [visit, setVisit] = useState(0);
+  const openAt = useCallback((tripId: string, day: number | undefined) => {
+    setOpenDay(day);
+    setOpenId(tripId);
+    setVisit((n) => n + 1);
+  }, []);
   const lang = useLang();
   const reminders = useRemindersEnabled();
   const [notice, setNotice] = useState<string | null>(null);
@@ -55,12 +64,13 @@ export function App() {
   }, [loaded, trips, lang, reminders, now]);
   useEffect(
     () =>
-      onReminderTap((tripId, dayIndex) => {
-        setOpenDay(dayIndex);
-        setOpenId(tripId);
-      }),
-    [],
+      onReminderTap(openAt),
+    [openAt],
   );
+
+  // Shared from Gmail, Maps, the gallery…
+  const [shared, setShared] = useState<Shared>();
+  useEffect(() => (loaded ? onShare(setShared) : undefined), [loaded]);
 
   // Android back button: from a trip back to the list, from the list out of the app.
   const openRef = useRef(openId);
@@ -129,7 +139,7 @@ export function App() {
     <>
       {open ? (
         <TripScreen
-          key={`${open.id}|${openDay ?? ""}`}
+          key={`${open.id}|${visit}`}
           trip={open}
           now={now}
           day={openDay}
@@ -166,6 +176,18 @@ export function App() {
         }}
       />
       {driveOpen && <DriveDialog onClose={() => setDriveOpen(false)} />}
+      {shared && (
+        <ShareInDialog
+          shared={shared}
+          now={now}
+          onDone={(tripId, day) => {
+            setShared(undefined);
+            openAt(tripId, day ?? IDEAS_TAB);
+            setNotice(t("shareIn.added"));
+          }}
+          onClose={() => setShared(undefined)}
+        />
+      )}
       {notice && (
         <div className="toast" role="status">
           {notice}

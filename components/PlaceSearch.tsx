@@ -14,14 +14,17 @@ export function PlaceSearch({
   onPick,
   onCoordinates,
   placeholder,
+  initialQuery = "",
 }: {
   bias?: LatLng;
   onPick: (place: PlaceResult) => void;
   onCoordinates: (point: LatLng) => void;
   placeholder?: string;
+  /** Filled in to start with; the user presses Search. */
+  initialQuery?: string;
 }) {
   const t = useT();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<PlaceResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();

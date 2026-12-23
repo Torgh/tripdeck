@@ -427,3 +427,18 @@
 .journal-note {
   min-height: 9em;
 }
+
+/* What another app shared, above where to put it. */
+.share-in-what {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--border);
+  overflow-wrap: anywhere;
+}
+.share-in-text {
+  max-height: 8em;
+  overflow: auto;
+  white-space: pre-line;
+}
