@@ -69,6 +69,8 @@ import { Icon, type IconName } from "./Icon";
 import { Menu } from "./Menu";
 import { bookingHolder } from "@/lib/sharedBooking";
 import { voucherUrl } from "@/lib/useVouchers";
+import { journalPhotosOf } from "@/lib/journal";
+import { JournalPrompt } from "./JournalPrompt";
 
 /** Hues kept apart from DAY_COLORS so a stay never looks like a day; no amber, which means a warning. */
 export const STAY_COLORS = ["#0d9488", "#db2777", "#4f46e5", "#65a30d", "#0891b2", "#9333ea", "#dc2626"];
@@ -96,6 +98,8 @@ export interface BoardHandlers {
    */
   onShow: (container: ContainerId, how: ShowHow) => void;
   onHide: (container: ContainerId) => void;
+  /** The journal, open on a day. */
+  onJournal: (day: number) => void;
 }
 
 export type ShowHow = "only" | "toggle" | "range";
@@ -603,6 +607,15 @@ function DayColumn(
           </button>
         )}
       </div>
+      {props.isToday && (
+        <JournalPrompt
+          trip={trip}
+          dayId={day.id}
+          now={new Date()}
+          hasPhotos={!!props.vouchers.get(journalPhotosOf(day.id))?.length}
+          onOpen={() => props.onJournal(dayIndex)}
+        />
+      )}
       <WeatherAlert trip={trip} day={day} forecast={props.forecast.get(day.id)} />
       {props.rentals?.filter((r) => r.phase !== "pickup").map((r) => (
         <RentalStrip key={r.rental.id} rental={r} color={props.rentalColors.get(r.rental.id)} onReveal={props.onReveal} />

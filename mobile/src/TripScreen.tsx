@@ -37,6 +37,7 @@ import type { Dialog } from "./TripDialogs";
 import { useVoucherSyncFor } from "./voucherSync";
 import { journalPhotosOf } from "@/lib/journal";
 import { AfterTrip } from "@/components/AfterTrip";
+import { JournalPrompt } from "@/components/JournalPrompt";
 
 // The map library is big; load it only once a trip is open so the trip list starts instantly.
 const MapView = lazy(() => import("./MapView").then((m) => ({ default: m.MapView })));
@@ -486,6 +487,17 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
               nextId={nextId}
               tomorrow={tomorrow}
               onTomorrow={() => select(selected + 1)}
+              prompt={
+                selected === today && (
+                  <JournalPrompt
+                    trip={trip}
+                    dayId={trip.days[selected].id}
+                    now={now}
+                    hasPhotos={attachments.has(journalPhotosOf(trip.days[selected].id))}
+                    onOpen={() => setDialog({ kind: "journal", day: selected })}
+                  />
+                )
+              }
               highlightId={highlightId}
               onSelect={setHighlightId}
               spent={budget?.byDay[selected] ? formatMoney(budget.byDay[selected], budget.currency, lang) : undefined}
@@ -503,29 +515,41 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
             title={trip.name}
             onClose={() => setSheet(undefined)}
             actions={[
-              {
-                icon: "warn",
-                label: t("trip.sortOut"),
-                count: sortOut,
-                onSelect: () => setDialog({ kind: "todo" }),
-              },
+              { icon: "warn", label: t("trip.sortOut"), count: sortOut, onSelect: () => setDialog({ kind: "todo" }) },
               { icon: "chat", label: t("ask.menu"), hint: t("ask.menuHint"), onSelect: () => setDialog({ kind: "ask" }) },
-              !!trip.startDate && { icon: "bell", label: t("reminders.tab"), count: reminders.length, onSelect: () => select(REMINDERS_TAB) },
-              { icon: "edit", label: t("trip.tripSettings"), onSelect: () => setDialog({ kind: "settings" }) },
-              { icon: "map", label: t("outline.title").replace(/^\P{L}+/u, ""), onSelect: () => setDialog({ kind: "outline" }) },
+            ]}
+            groups={[
               {
-                icon: "bag",
-                label: t("packing.menu"),
-                hint: packed.total ? t("packing.progress", packed) : undefined,
-                onSelect: () => setDialog({ kind: "packing" }),
+                title: t("phone.menuTrip"),
+                actions: [
+                  trip.days.length > 0 && { icon: "book", label: t("journal.title").replace(/^\P{L}+/u, ""), onSelect: () => setDialog({ kind: "journal" }) },
+                  !!trip.startDate && { icon: "bell", label: t("reminders.tab"), count: reminders.length, onSelect: () => select(REMINDERS_TAB) },
+                  {
+                    icon: "bag",
+                    label: t("packing.menu"),
+                    hint: packed.total ? t("packing.progress", packed) : undefined,
+                    onSelect: () => setDialog({ kind: "packing" }),
+                  },
+                  trip.days.length > 0 && { icon: "list", label: t("trip.summary"), onSelect: () => setDialog({ kind: "summary" }) },
+                ],
               },
-              { icon: "cloud", label: t("trip.climate"), onSelect: () => setDialog({ kind: "climate" }) },
-              trip.days.length > 0 && { icon: "list", label: t("trip.summary"), onSelect: () => setDialog({ kind: "summary" }) },
-              trip.days.length > 0 && { icon: "book", label: t("journal.title"), hint: t("journal.menuHint"), onSelect: () => setDialog({ kind: "journal" }) },
-              { icon: "copy", label: t("trip.copyTrip"), hint: t("trip.copyTripHint"), onSelect: copy },
-              { icon: "export", label: t("phone.sendToPc"), hint: t("phone.sendToPcHint"), onSelect: onSend },
-              !!trip.startDate && { icon: "export", label: t("exportMenu.ics"), hint: t("exportMenu.icsHint"), onSelect: exportCalendar },
-              { icon: "export", label: t("exportMenu.share"), hint: t("exportMenu.shareHint"), onSelect: () => setDialog({ kind: "share" }) },
+              {
+                title: t("phone.menuPlan"),
+                actions: [
+                  { icon: "edit", label: t("trip.tripSettings"), onSelect: () => setDialog({ kind: "settings" }) },
+                  { icon: "map", label: t("outline.title").replace(/^\P{L}+/u, ""), onSelect: () => setDialog({ kind: "outline" }) },
+                  { icon: "cloud", label: t("trip.climate"), onSelect: () => setDialog({ kind: "climate" }) },
+                ],
+              },
+              {
+                title: t("phone.menuSend"),
+                actions: [
+                  { icon: "export", label: t("exportMenu.share"), onSelect: () => setDialog({ kind: "share" }) },
+                  { icon: "export", label: t("phone.sendToPc"), onSelect: onSend },
+                  !!trip.startDate && { icon: "bell", label: t("exportMenu.ics"), onSelect: exportCalendar },
+                  { icon: "copy", label: t("trip.copyTrip"), onSelect: copy },
+                ],
+              },
             ]}
           />
         )}

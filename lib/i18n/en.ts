@@ -630,6 +630,9 @@ export const en = {
     resizeHint: "Drag to resize · double-click to hide the map",
   },
   phone: {
+    menuTrip: "During the trip",
+    menuPlan: "Planning",
+    menuSend: "Send and copy",
     addTitle: "Add",
     addPlace: "A place or a booking",
     addExpense: "An expense",
@@ -940,6 +943,9 @@ export const en = {
     removeConfirm: "Remove “{name}”?",
   },
   journal: {
+    prompt: "How was the day?",
+    promptHint: "A sentence or a photo for the journal",
+    promptSkip: "Not today",
     title: "Trip journal",
     menuHint: "A note and photos for each day",
     menuDay: "Write in the journal",

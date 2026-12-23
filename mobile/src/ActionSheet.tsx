@@ -18,10 +18,13 @@ export interface Action {
 export function ActionSheet({
   title,
   actions,
+  groups = [],
   onClose,
 }: {
   title: string;
   actions: (Action | false | undefined)[];
+  /** More of them under headings, two in a row: a long menu that still fits the screen. */
+  groups?: { title: string; actions: (Action | false | undefined)[] }[];
   onClose: () => void;
 }) {
   const first = useRef<HTMLButtonElement>(null);
@@ -35,34 +38,40 @@ export function ActionSheet({
     window.addEventListener("app-back", back);
     return () => window.removeEventListener("app-back", back);
   }, [onClose]);
+  const shown = (list: (Action | false | undefined)[]) => list.filter((a): a is Action => !!a);
+  const button = (a: Action, ref?: React.Ref<HTMLButtonElement>) => (
+    <button
+      key={a.label}
+      ref={ref}
+      role={a.checked === undefined ? "menuitem" : "menuitemradio"}
+      aria-checked={a.checked}
+      className={`sheet-item${a.danger ? " danger" : ""}`}
+      disabled={a.disabled}
+      onClick={() => {
+        onClose();
+        a.onSelect();
+      }}
+    >
+      <Icon name={a.icon} size={20} />
+      <span className="grow">
+        {a.label}
+        {a.hint && <span className="muted small sheet-hint">{a.hint}</span>}
+      </span>
+      {a.checked && <Icon name="check" size={20} />}
+      {!!a.count && <span className="sheet-count">{a.count}</span>}
+    </button>
+  );
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet actions" role="menu" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-title">{title}</div>
-        {actions
-          .filter((a): a is Action => !!a)
-          .map((a, i) => (
-            <button
-              key={a.label}
-              ref={i === 0 ? first : undefined}
-              role={a.checked === undefined ? "menuitem" : "menuitemradio"}
-              aria-checked={a.checked}
-              className={`sheet-item${a.danger ? " danger" : ""}`}
-              disabled={a.disabled}
-              onClick={() => {
-                onClose();
-                a.onSelect();
-              }}
-            >
-              <Icon name={a.icon} size={20} />
-              <span className="grow">
-                {a.label}
-                {a.hint && <span className="muted small sheet-hint">{a.hint}</span>}
-              </span>
-              {a.checked && <Icon name="check" size={20} />}
-              {!!a.count && <span className="sheet-count">{a.count}</span>}
-            </button>
-          ))}
+        {shown(actions).map((a, i) => button(a, i === 0 ? first : undefined))}
+        {groups.map((group) => (
+          <div key={group.title} role="group" aria-label={group.title}>
+            <div className="sheet-group">{group.title}</div>
+            <div className="sheet-pair">{shown(group.actions).map((a) => button(a))}</div>
+          </div>
+        ))}
       </div>
     </div>
   );

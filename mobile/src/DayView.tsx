@@ -59,6 +59,8 @@ interface DayProps extends PlanActions {
   /** Today is over: tomorrow's first card, shown at the top with when to set off. */
   tomorrow?: TimelineEntry;
   onTomorrow?: () => void;
+  /** In the evening: how the day was. */
+  prompt?: React.ReactNode;
   /** The card picked on the map (or tapped here), highlighted in the list. */
   highlightId?: string;
   onSelect: (itemId: string) => void;
@@ -89,6 +91,7 @@ export function DayView({
   nextId,
   tomorrow,
   onTomorrow,
+  prompt,
   highlightId,
   onSelect,
   spent,
@@ -134,6 +137,7 @@ export function DayView({
           </span>
         </button>
       )}
+      {prompt}
       <div className="day-head">
         <h2>
           {t("common.day", { day: dayIndex + 1 })}

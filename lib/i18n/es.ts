@@ -639,6 +639,9 @@ export const es: Messages = {
     resizeHint: "Arrastra para cambiar el tamaño · doble clic para ocultar el mapa",
   },
   phone: {
+    menuTrip: "Durante el viaje",
+    menuPlan: "Planificación",
+    menuSend: "Enviar y copiar",
     addTitle: "Añadir",
     addPlace: "Un lugar o una reserva",
     addExpense: "Un gasto",
@@ -950,6 +953,9 @@ export const es: Messages = {
     removeConfirm: "¿Quitar «{name}»?",
   },
   journal: {
+    prompt: "¿Qué tal el día?",
+    promptHint: "Una frase o una foto para el diario",
+    promptSkip: "Hoy no",
     title: "Diario del viaje",
     menuHint: "Una nota y fotos de cada día",
     menuDay: "Escribir en el diario",

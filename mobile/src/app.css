@@ -1807,3 +1807,50 @@ select.paid-by {
   padding: 6px 12px;
   white-space: nowrap;
 }
+
+/* In the evening, on today: how the day was. */
+.journal-prompt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding-right: 4px;
+  border: 1px solid var(--sun-line);
+  border-radius: 12px;
+  background: var(--sun-soft);
+}
+.journal-prompt-open {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.journal-prompt strong,
+.journal-prompt .small {
+  display: block;
+}
+
+/* The trip's menu: under headings, two in a row. */
+.sheet-group {
+  padding: 10px 12px 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.sheet-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sheet-pair .sheet-item {
+  gap: 8px;
+  padding-inline: 10px;
+  line-height: 1.25;
+}
