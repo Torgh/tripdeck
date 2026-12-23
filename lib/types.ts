@@ -401,6 +401,17 @@ export interface Expense {
   createdAt: string;
 }
 
+export type PackGroup = "documents" | "clothes" | "health" | "tech" | "dive" | "other";
+
+/** One thing to pack: a suggestion (`key`, named in the app's language) or one typed in (`label`). */
+export interface PackItem {
+  id: string;
+  key?: string;
+  label?: string;
+  group: PackGroup;
+  done?: boolean;
+}
+
 export interface Trip {
   id: string;
   name: string;
@@ -424,6 +435,8 @@ export interface Trip {
   entry?: EntryCheck;
   /** What was spent during the trip beyond the bookings, keyed by id. */
   expenses?: Record<string, Expense>;
+  /** What to pack, keyed by id. */
+  packing?: Record<string, PackItem>;
   days: Day[];
   ideas: string[];
   items: Record<string, Item>;

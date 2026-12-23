@@ -4,6 +4,7 @@ import { EntryDialog } from "@/components/EntryDialog";
 import { ItemEditor, type EditorTarget } from "@/components/ItemEditor";
 import { OptimizeDialog } from "@/components/OptimizeDialog";
 import { OutlineDialog } from "@/components/OutlineDialog";
+import { PackingDialog } from "@/components/PackingDialog";
 import { ShareDialog } from "@/components/ShareDialog";
 import { SuggestDialog } from "@/components/SuggestDialog";
 import { SummaryDialog } from "@/components/SummaryDialog";
@@ -21,7 +22,7 @@ export type Dialog =
   | { kind: "suggest"; container: ContainerId; anchorItemId?: string }
   | { kind: "optimize"; dayId: string }
   | { kind: "ask"; day?: number }
-  | { kind: "settings" | "todo" | "budget" | "entry" | "climate" | "summary" | "outline" | "share" };
+  | { kind: "settings" | "todo" | "budget" | "entry" | "climate" | "summary" | "outline" | "share" | "packing" };
 
 /**
  * The desktop app's own dialogs (components/), full screen on the phone (dialogs.css). In-app AI needs
@@ -70,6 +71,8 @@ export function TripDialogs({
       return <OutlineDialog trip={trip} onClose={close} />;
     case "share":
       return <ShareDialog trip={trip} timelines={timelines} onClose={close} />;
+    case "packing":
+      return <PackingDialog trip={trip} onClose={close} />;
     case "climate":
       return <ClimateDialog trip={trip} onClose={close} />;
     case "summary":

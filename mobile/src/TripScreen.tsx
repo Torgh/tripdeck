@@ -12,6 +12,7 @@ import { ideasForFreeDays } from "@/lib/ideaFit";
 import { defaultDayIndex, hasEnded, todayIndex, tripDayDate, tripDayTitle } from "@/lib/itinerary";
 import { buildLayers, type Marker } from "@/lib/mapLayers";
 import { formatMoney, type Budget } from "@/lib/money";
+import { packingProgress } from "@/lib/packing";
 import { rentalsOf } from "@/lib/rentals";
 import { nightsOf } from "@/lib/stays";
 import { useStore } from "@/lib/store";
@@ -181,11 +182,12 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
       : undefined;
   const entryTodo = useMemo(() => (ended ? 0 : entryActions(trip).length), [trip, ended]);
   const reminders = useMemo(() => remindersOf(trip, lang, now), [trip, lang, now]);
+  const packed = packingProgress(trip);
   const { byItem: attachments, reload: reloadAttachments } = useAttachments(trip.id);
   const [attachFor, setAttachFor] = useState<string>();
   const attach = useMemo(
     () => ({ count: (itemId: string) => attachments.get(itemId)?.length ?? 0, open: setAttachFor }),
-    [attachments],
+    [attachments, setAttachFor],
   );
 
   // Android back closes the full-screen map before leaving the trip (App listens for "app-back").
@@ -475,6 +477,12 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
               !!trip.startDate && { icon: "bell", label: t("reminders.tab"), count: reminders.length, onSelect: () => select(REMINDERS_TAB) },
               { icon: "edit", label: t("trip.tripSettings"), onSelect: () => setDialog({ kind: "settings" }) },
               { icon: "map", label: t("outline.title").replace(/^\P{L}+/u, ""), onSelect: () => setDialog({ kind: "outline" }) },
+              {
+                icon: "bag",
+                label: t("packing.menu"),
+                hint: packed.total ? t("packing.progress", packed) : undefined,
+                onSelect: () => setDialog({ kind: "packing" }),
+              },
               { icon: "cloud", label: t("trip.climate"), onSelect: () => setDialog({ kind: "climate" }) },
               trip.days.length > 0 && { icon: "list", label: t("trip.summary"), onSelect: () => setDialog({ kind: "summary" }) },
               { icon: "copy", label: t("trip.copyTrip"), hint: t("trip.copyTripHint"), onSelect: () => onCopy(copyTrip(trip, t("trip.copyName", { name: trip.name }))) },

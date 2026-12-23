@@ -85,6 +85,7 @@ describe.skipIf(!bun)("MCP server", () => {
         "set_outline",
         "trip_summary",
         "update_item",
+        "update_packing",
         "update_trip",
       ].sort(),
     );
@@ -168,6 +169,12 @@ describe.skipIf(!bun)("MCP server", () => {
     expect(await ok("trip_summary", { trip_id: tripId })).toMatch(/10 days, 0 nights in 0 stays · 0 places/);
     await ok("remove_expense", { trip_id: tripId, expense_id: idIn(withExpense, /\[expense ([\w-]+)\]/) });
     expect(await ok("get_trip", { trip_id: tripId })).not.toMatch(/Spent during the trip/);
+
+    expect(await ok("update_packing", { trip_id: tripId, add: [{ label: "Snorkel", group: "dive" }] })).toBe("Packing list: 0 of 1 packed.");
+    const snorkel = idIn(await ok("get_trip", { trip_id: tripId }), /☐ Snorkel \[([\w-]+)\]/);
+    expect(await ok("update_packing", { trip_id: tripId, tick: [snorkel] })).toBe("Packing list: 1 of 1 packed.");
+    expect((await call("update_packing", { trip_id: tripId, remove: ["nope"] })).isError).toBe(true);
+    await ok("update_packing", { trip_id: tripId, remove: [snorkel] });
 
     // The route in broad strokes, laid over the days.
     expect(

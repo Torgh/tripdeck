@@ -552,9 +552,11 @@ function DayColumn(
                 onChange={(e) => updateDay(trip.id, day.id, { startTime: e.target.value || "09:00" })}
               />
             </label>
-            <DayWeather forecast={props.forecast.get(day.id)} />
             {travel && <span> · {t("board.onRoad", { duration: travel })}</span>}
             {tl && tl.entries.length > 0 && <span> · {t("board.ends", { time: formatHm(tl.endMin) })}</span>}
+          </div>
+          <div className="day-sub">
+            <DayWeather forecast={props.forecast.get(day.id)} />
           </div>
         </div>
         {props.isToday && <span className="today-badge">{t("board.today")}</span>}
