@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { routeKey } from "./geo";
 import { tripWith } from "./testUtils";
-import { computeDayTimeline, findBase, isOpenDuring } from "./timeline";
-import { legKey, type Item } from "./types";
+import { beThereBy, computeDayTimeline, findBase, isOpenDuring } from "./timeline";
+import { type Trip, legKey, type Item } from "./types";
 
 describe("isOpenDuring", () => {
   const nineToFive = [1, 2, 3, 4, 5].map((day) => ({
@@ -167,5 +167,32 @@ describe("computeDayTimeline", () => {
     // After a fixed appointment, leaving the hotel earlier changes nothing.
     trip.items.w = { ...walk, startTime: "09:00" };
     expect(computeDayTimeline(trip, 0).entries[1].issues[0].fix).toBeUndefined();
+  });
+});
+
+describe("meeting points", () => {
+  const near = { lat: 35.9, lng: 14.5 };
+  const far = { lat: 36.05, lng: 14.2 };
+  const plan = (meeting: Item["meeting"], startTime?: string) =>
+    tripWith([
+      [
+        { id: "a", type: "place", title: "Breakfast walk", startTime: "08:00", durationMin: 60, location: near },
+        { id: "d", type: "dive", title: "Reef", startTime, location: far, meeting },
+      ],
+    ]);
+  const dive = (trip: Trip) => computeDayTimeline(trip, 0).entries[1];
+
+  it("travels to the meeting point, and is late against its time", () => {
+    const own = dive(plan(undefined, "10:00"));
+    const met = dive(plan({ time: "09:00", place: "Dive centre", location: near }, "10:00"));
+    expect(met.legMin).toBeLessThan(own.legMin!);
+    expect(met.issues).toEqual([]);
+    expect(met.start).toBe(600);
+    expect(dive(plan({ time: "08:30", location: near }, "10:00")).issues[0].message).toContain("08:30");
+  });
+
+  it("starts at the meeting time when nothing else is fixed, and ignores one after the start", () => {
+    expect(dive(plan({ time: "09:30" }))).toMatchObject({ start: 570, fixed: true });
+    expect(beThereBy({ id: "x", type: "dive", title: "", startTime: "10:00", meeting: { time: "11:00" } })).toBe(600);
   });
 });

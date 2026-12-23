@@ -170,6 +170,19 @@ describe.skipIf(!bun)("MCP server", () => {
     await ok("remove_expense", { trip_id: tripId, expense_id: idIn(withExpense, /\[expense ([\w-]+)\]/) });
     expect(await ok("get_trip", { trip_id: tripId })).not.toMatch(/Spent during the trip/);
 
+    const meet = await ok("add_item", {
+      trip_id: tripId,
+      day: 1,
+      title: "Boat dive",
+      type: "dive",
+      start_time: "08:30",
+      meeting: { time: "07:30", place: "Dive centre", lat: 35.1, lng: 135.7 },
+    });
+    const meetId = idIn(meet, /\[([\w-]+)\]/);
+    expect(await ok("get_item", { trip_id: tripId, item_id: meetId })).toContain("meet: 07:30 · Dive centre (35.10000, 135.70000)");
+    await ok("update_item", { trip_id: tripId, item_id: meetId, meeting: null });
+    expect(await ok("get_item", { trip_id: tripId, item_id: meetId })).not.toContain("meet:");
+    await ok("remove_item", { trip_id: tripId, item_id: meetId });
     expect(await ok("update_packing", { trip_id: tripId, add: [{ label: "Snorkel", group: "dive" }] })).toBe("Packing list: 0 of 1 packed.");
     const snorkel = idIn(await ok("get_trip", { trip_id: tripId }), /☐ Snorkel \[([\w-]+)\]/);
     expect(await ok("update_packing", { trip_id: tripId, tick: [snorkel] })).toBe("Packing list: 1 of 1 packed.");

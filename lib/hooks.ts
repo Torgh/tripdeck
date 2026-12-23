@@ -12,6 +12,7 @@ import { useRatesFrom, useTripBudgetFrom, type FetchRates } from "./useRates";
 import { useStore } from "./store";
 import {
   isRoutable,
+  headsFor,
   leavesFrom,
   legKey,
   routeTimeKey,
@@ -84,17 +85,18 @@ export function useRouteLegs(trip: Trip | undefined, timelines: DayTimeline[]) {
     if (!trip || googleUnavailable) return;
     for (const { from, to, time } of legsToRoute(trip, timelines)) {
       const origin = leavesFrom(from);
-      if (!origin || !to.location) continue;
+      const target = headsFor(to);
+      if (!origin || !target) continue;
       const leg = getLeg(trip, from.id, to.id);
       if (!isRoutable(leg.mode)) continue;
-      const key = routeKey(leg.mode, origin, to.location);
+      const key = routeKey(leg.mode, origin, target);
       const at = time && routeTimeKey(time);
       const attempt = at ? `${key}@${at}` : key;
       const upToDate = leg.result?.key === key && leg.result.at === at;
       if (upToDate || noRoute.has(attempt) || inFlight.has(attempt)) continue;
       inFlight.add(attempt);
       const k = legKey(from.id, to.id);
-      postJSON<{ route: RouteOut }>("/api/route", { origin, destination: to.location, mode: leg.mode, time })
+      postJSON<{ route: RouteOut }>("/api/route", { origin, destination: target, mode: leg.mode, time })
         .then(({ route }) => setLeg(trip.id, k, { mode: leg.mode, auto: leg.auto, result: { key, at, ...route }, error: undefined }))
         .catch((err: Error) => {
           if (isUnavailable(err)) googleUnavailable = true;

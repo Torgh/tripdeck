@@ -1,6 +1,6 @@
 import { decodePolyline, FOCUS_MAX_KM, haversineM } from "./geo";
 import { findBase, freshRoute } from "./timeline";
-import { IDEAS, leavesFrom, type Item, type LatLng, type Trip } from "./types";
+import { headsFor, IDEAS, leavesFrom, meetingText, type Item, type LatLng, type Trip } from "./types";
 
 /** What the trip maps draw – shared by the desktop board and the phone app. */
 
@@ -119,6 +119,17 @@ function arrivalLayers(item: Item, label: string, color: string): { markers: Mar
   };
 }
 
+/** A pin where to turn up, joined to the card's place by a dashed line. */
+function meetingLayers(item: Item, label: string, color: string): { markers: Marker[]; lines: Line[] } {
+  const at = item.meeting?.location;
+  if (!at || !item.location || haversineM(at, item.location) < SAME_SPOT_M) return { markers: [], lines: [] };
+  const name = meetingText(item);
+  return {
+    markers: [{ key: `${item.id}#meet`, item, position: at, label: `→${label}`, color, title: `${name} · ${item.title}`, stop: true, stopName: name }],
+    lines: [{ key: `${item.id}-meet`, path: [at, item.location], color, dashed: true }],
+  };
+}
+
 /** Small pins for the places an organised tour visits, and a dashed line from its pick-up point through them. */
 function tourLayers(item: Item, pickUp: LatLng, label: string, color: string): { markers: Marker[]; lines: Line[] } {
   const stops = (item.tour?.stops ?? []).flatMap((s, k) => (s.location ? [{ ...s, k, location: s.location }] : []));
@@ -167,8 +178,9 @@ export function buildLayers(trip: Trip, days: string | readonly string[] | null,
         const label = item.type === "stay" ? "🏨" : String(n);
         const tour = tourLayers(item, item.location, label, color);
         const arrival = arrivalLayers(item, label, color);
-        markers.push(cardMarker(item, item.location, label, color), ...tour.markers, ...arrival.markers);
-        lines.push(...tour.lines, ...arrival.lines);
+        const meeting = meetingLayers(item, label, color);
+        markers.push(cardMarker(item, item.location, label, color), ...tour.markers, ...arrival.markers, ...meeting.markers);
+        lines.push(...tour.lines, ...arrival.lines, ...meeting.lines);
         shown.add(id);
       }
       const origin = prev && leavesFrom(prev);
@@ -177,7 +189,7 @@ export function buildLayers(trip: Trip, days: string | readonly string[] | null,
         const legId = `${d}-${prev.id}-${item.id}`;
         lines.push({
           key: legId,
-          path: route?.polyline ? decodePolyline(route.polyline) : [origin, item.location],
+          path: route?.polyline ? decodePolyline(route.polyline) : [origin, headsFor(item) ?? item.location],
           color,
           dashed: !route?.polyline,
         });

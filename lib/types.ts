@@ -222,6 +222,15 @@ export interface AiTips {
   generatedAt: string;
 }
 
+/** Where and when to turn up, when it is not the card's own place and time: a dive centre at 7:30, a hotel lobby for a tour. */
+export interface Meeting {
+  /** "HH:MM", before the card starts. */
+  time?: string;
+  /** Its name or how to find it: "Dive centre", "in front of the church". */
+  place?: string;
+  location?: Location;
+}
+
 export interface Item {
   id: string;
   type: ItemType;
@@ -237,6 +246,7 @@ export interface Item {
   stay?: StayDetails;
   rental?: RentalDetails;
   tour?: TourDetails;
+  meeting?: Meeting;
   booking?: Booking;
   tips?: AiTips;
   /** Set when the card came from an AI suggestion. */
@@ -517,6 +527,22 @@ const TRANSPORT_ICON: Record<TransportKind, string> = {
 /** Where you set off from after a card: the arrival point of a flight, ferry or train, otherwise the card's place. */
 export function leavesFrom(item: Pick<Item, "location" | "transport">): Location | undefined {
   return item.transport?.toLocation ?? item.location;
+}
+
+/** Where you head for to get to a card: its meeting point, otherwise the card's place. */
+export function headsFor(item: Pick<Item, "location" | "meeting">): Location | undefined {
+  return item.meeting?.location ?? item.location;
+}
+
+/** Where a card ends when that is not where you head for: a journey's arrival, or the card's place after its meeting point. */
+export function leavesElsewhere(item: Pick<Item, "location" | "meeting" | "transport">): LatLng | undefined {
+  const at = leavesFrom(item);
+  return at && at !== headsFor(item) ? { lat: at.lat, lng: at.lng } : undefined;
+}
+
+/** "08:00 · Dive centre": when and where to turn up; undefined without a meeting point. */
+export function meetingText({ meeting: m }: Pick<Item, "meeting">): string | undefined {
+  return [m?.time, m?.place ?? m?.location?.address].filter(Boolean).join(" · ") || undefined;
 }
 
 export function itemIcon(item: Pick<Item, "type" | "transport" | "rental">): string {

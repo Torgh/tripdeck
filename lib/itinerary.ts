@@ -1,6 +1,7 @@
 import { translator, type Lang } from "./i18n";
 import { dayDate, daysBetween, formatDayLabel } from "./time";
 import type { Item, TravelMode, Trip } from "./types";
+import { headsFor } from "./types";
 
 /** "YYYY-MM-DD" of `now` in the device's own time zone (where the traveller is). */
 export function localIsoDate(now: Date): string {
@@ -139,11 +140,11 @@ const MAPS_TRAVEL_MODE: Partial<Record<TravelMode, string>> = {
 };
 
 /**
- * Google Maps directions from wherever the phone is to the card, which the Maps app opens.
+ * Google Maps directions from wherever the phone is to the card – to its meeting point when it has one – which the Maps app opens.
  * Undefined when the card has neither coordinates nor an address.
  */
-export function navigationUrl(item: Pick<Item, "location">, mode?: TravelMode): string | undefined {
-  const loc = item.location;
+export function navigationUrl(item: Pick<Item, "location" | "meeting">, mode?: TravelMode): string | undefined {
+  const loc = headsFor(item);
   if (!loc) return undefined;
   const params = new URLSearchParams({ api: "1" });
   if (Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) params.set("destination", `${loc.lat},${loc.lng}`);

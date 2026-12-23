@@ -104,6 +104,19 @@ describe("tripReminders", () => {
   });
 });
 
+describe("a meeting point", () => {
+  it("reminds half an hour before leaving for it, and names its time the evening before", () => {
+    const t = tripWith([[{ ...tour, startTime: "08:30", meeting: { time: "07:30", place: "Dive centre" } }]]);
+    const timelines = computeTripTimeline(t);
+    timelines[0].entries[0].legMin = 25;
+    const list = tripReminders(t, timelines, "en", new Date(2026, 4, 1));
+    const meet = list.find((r) => r.kind === "meeting")!;
+    expect(meet.at).toEqual(new Date(2026, 5, 1, 6, 35));
+    expect(meet.body).toBe("Meet: 07:30 · Dive centre · leave by 07:05");
+    expect(list.find((r) => r.kind === "tomorrow")!.body).toContain("07:30");
+  });
+});
+
 describe("helpers", () => {
   it("turns a wall-clock time into an instant, past midnight too", () => {
     expect(wallTime("2026-06-01", 25 * 60, "Asia/Bangkok").toISOString()).toBe("2026-06-01T18:00:00.000Z");

@@ -11,9 +11,10 @@ import type { Night } from "@/lib/stays";
 import { useStore } from "@/lib/store";
 import { undoable } from "@/lib/undo";
 import { formatDayLabel, formatDuration, formatHm } from "@/lib/time";
-import { freshRoute, getLeg, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
+import { beThereBy, freshRoute, getLeg, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
 import { vehicleIcon } from "@/lib/transit";
 import {
+  meetingText,
   BOOKING_STATUS_ICON,
   DIVE_PREP_ICON,
   diveGas,
@@ -118,10 +119,11 @@ export function DayView({
           <span className="muted small">
             {[
               t(tomorrow.fixed ? "phoneDay.tomorrowAt" : "phoneDay.tomorrowFrom", { time: formatHm(tomorrow.start) }),
+              meetingText(first) && `${t("meeting.title")} ${meetingText(first)}`,
               tomorrow.fromId &&
                 tomorrow.legMin != null &&
                 tomorrow.legMin >= 1 &&
-                t("phoneDay.tomorrowLeave", { time: formatHm(tomorrow.start - tomorrow.legMin) }),
+                t("phoneDay.tomorrowLeave", { time: formatHm((beThereBy(first) ?? tomorrow.start) - tomorrow.legMin) }),
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -497,6 +499,11 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
             <div className="card-title">
               <span aria-hidden>{itemIcon(item)}</span> {item.title}
             </div>
+            {meetingText(item) && (
+              <div className="meet small">
+                🤝 {t("meeting.title")} {meetingText(item)}
+              </div>
+            )}
             {sub && <div className="muted small">{sub}</div>}
             {item.type === "rental" && item.rental?.returnPlace && (
               <div className="muted small">{t("phoneDay.returnAt", { place: item.rental.returnPlace })}</div>

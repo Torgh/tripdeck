@@ -2,7 +2,7 @@ import { homeTimeZone } from "./clock";
 import { translator, type Lang } from "./i18n";
 import { dayDate, formatHm, isoDate, zonedTimeToUtc } from "./time";
 import type { DayTimeline } from "./timeline";
-import { itemIcon, type Item, type Trip } from "./types";
+import { headsFor, meetingText, itemIcon, type Item, type Trip } from "./types";
 
 /**
  * The trip as an iCalendar file (.ics) for Google Calendar, Outlook or the phone's calendar: one
@@ -59,6 +59,7 @@ function timeProp(name: string, date: string, minutes: number, zone?: string): s
 function description(item: Item, t: ReturnType<typeof translator>): string {
   const b = item.booking;
   return [
+    meetingText(item) && `${t("meeting.title")}: ${meetingText(item)}`,
     b?.status && t(`bookingStatus.${b.status}`),
     [b?.provider, b?.reference && `#${b.reference}`].filter(Boolean).join(" "),
     b?.price && `${b.price}${b.paid ? " ✓" : ""}`,
@@ -99,7 +100,7 @@ export function tripCalendar(trip: Trip, timelines: DayTimeline[], { lang = "en"
       const item = trip.items[e.itemId];
       if (!item) continue;
       const desc = description(item, t);
-      const where = item.location?.address;
+      const where = headsFor(item)?.address;
       const common = [
         `SUMMARY:${icsText(`${itemIcon(item)} ${item.title}`)}`,
         ...(where ? [`LOCATION:${icsText(where)}`] : []),

@@ -1,7 +1,7 @@
 import { countryOf } from "./entry";
 import { haversineM } from "./geo";
 import { freshRoute, getLeg, type DayTimeline } from "./timeline";
-import { leavesFrom, type Item, type TransportKind, type Trip } from "./types";
+import { headsFor, leavesFrom, type Item, type TransportKind, type Trip } from "./types";
 
 /** Roads wind: a straight line times this is a fair guess of the distance driven. */
 const ROAD_FACTOR = 1.3;
@@ -88,9 +88,10 @@ export function tripSummary(trip: Trip, timelines: DayTimeline[]): TripSummary {
       const from = e.fromId ? trip.items[e.fromId] : undefined;
       const to = trip.items[e.itemId];
       const origin = from && leavesFrom(from);
-      if (!from || !to?.location || !origin) continue;
+      const target = to && headsFor(to);
+      if (!from || !target || !origin) continue;
       const mode = getLeg(trip, from.id, to.id).mode;
-      const straightKm = haversineM(origin, to.location) / 1000;
+      const straightKm = haversineM(origin, target) / 1000;
       if (mode === "FLIGHT") out.km.flown += straightKm;
       else if (mode === "FERRY" || mode === "BOAT") out.km.sea += straightKm;
       else {

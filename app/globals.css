@@ -852,7 +852,7 @@ body:has(.home)::before {
 .column-head > .menu,
 .column-head > .btn,
 .column-head > .today-badge {
-  align-self: center;
+  align-self: flex-start;
 }
 /* Today's column, in the logo's sunset. */
 .column.today {
@@ -2142,4 +2142,10 @@ legend {
   max-width: 100%;
   white-space: normal;
   text-align: left;
+}
+
+/* Where and when to turn up, on the card. */
+.meet {
+  color: var(--text);
+  font-weight: 600;
 }
