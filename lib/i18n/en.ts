@@ -914,6 +914,31 @@ export const en = {
     cash: "cash only",
     checkin: "Online check-in: {title}",
   },
+  /** Google Drive sync (phone only). */
+  drive: {
+    title: "Google Drive sync",
+    connect: "Connect Google Drive",
+    disconnect: "Disconnect",
+    syncNow: "Sync now",
+    signIn: "Sign in again",
+    signInAgain: "Google asks you to sign in again.",
+    synced: "Synced at {time}",
+    notSynced: "Not synced. Your changes are safe on the phone and will be sent later.",
+    intro: "Your trips will be the same on the phone and the PC, without moving files. Changes from both sides are merged, and offline the phone works as before.",
+    pcFirst: "On the PC, choose the same Google account as the place for your trips in TripDeck's settings.",
+    how: "Changes are sent moments after you make them, and new ones from the PC arrive while the app is open. A trip deleted here also goes from Drive and the PC.",
+    privacy: "On your Drive, TripDeck sees only the files it created (the TripDeck folder). Vouchers and tickets stay on this phone only.",
+    disconnectConfirm: "Disconnect Google Drive on this phone? Your trips stay on the phone and on Drive, but no longer sync.",
+    deleteTrip: "Delete trip",
+    deleteConfirm: "Delete “{name}” from this phone, Google Drive and the PC? Its vouchers are deleted too.",
+    newTripNote: "The trip will also appear on your PC, through Google Drive.",
+    error: {
+      offline: "Google can't be reached. Check your connection and try again.",
+      notRegistered: "This build of the app is not registered in your Google Cloud project. The README (“TripDeck on your Android phone”) explains how.",
+      noAccess: "Syncing needs access to TripDeck's files on Drive. Try again and tick that permission.",
+      failed: "Could not connect to Google Drive. Try again.",
+    },
+  },
   /** The plan and a question as text for the Claude app (phone only). */
   ask: {
     title: "Ask Claude",

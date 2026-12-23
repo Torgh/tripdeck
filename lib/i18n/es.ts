@@ -924,6 +924,31 @@ export const es: Messages = {
     cash: "solo efectivo",
     checkin: "Check-in online: {title}",
   },
+  /** Google Drive sync (phone only). */
+  drive: {
+    title: "Sincronización con Google Drive",
+    connect: "Conectar Google Drive",
+    disconnect: "Desconectar",
+    syncNow: "Sincronizar ahora",
+    signIn: "Iniciar sesión de nuevo",
+    signInAgain: "Google te pide iniciar sesión de nuevo.",
+    synced: "Sincronizado a las {time}",
+    notSynced: "Sin sincronizar. Tus cambios están a salvo en el teléfono y se enviarán más tarde.",
+    intro: "Tus viajes serán los mismos en el teléfono y en el PC, sin mover archivos. Los cambios de ambos lados se combinan y sin conexión el teléfono funciona como antes.",
+    pcFirst: "En el PC, elige la misma cuenta de Google como lugar para tus viajes en los ajustes de TripDeck.",
+    how: "Los cambios se envían poco después de hacerlos y los del PC llegan mientras la app está abierta. Un viaje eliminado aquí también desaparece de Drive y del PC.",
+    privacy: "En tu Drive, TripDeck solo ve los archivos que creó (la carpeta TripDeck). Los bonos y billetes se quedan solo en este teléfono.",
+    disconnectConfirm: "¿Desconectar Google Drive en este teléfono? Tus viajes se quedan en el teléfono y en Drive, pero dejan de sincronizarse.",
+    deleteTrip: "Eliminar viaje",
+    deleteConfirm: "¿Eliminar «{name}» de este teléfono, Google Drive y el PC? También se eliminan sus bonos.",
+    newTripNote: "El viaje también aparecerá en tu PC a través de Google Drive.",
+    error: {
+      offline: "No se puede contactar con Google. Comprueba la conexión e inténtalo de nuevo.",
+      notRegistered: "Esta versión de la app no está registrada en tu proyecto de Google Cloud. El README («TripDeck on your Android phone») explica cómo hacerlo.",
+      noAccess: "Para sincronizar hace falta acceso a los archivos de TripDeck en Drive. Inténtalo de nuevo y marca ese permiso.",
+      failed: "No se pudo conectar con Google Drive. Inténtalo de nuevo.",
+    },
+  },
   /** The plan and a question as text for the Claude app (phone only). */
   ask: {
     title: "Preguntar a Claude",

@@ -136,10 +136,12 @@ describe("GoogleDriveStore", () => {
     drive.fetch.mockClear();
     expect((await g.get("t1"))?.name).toBe("Malta");
     await g.put(trip("t1", "Malta & Gozo", "2026-10-02T00:00:00.000Z"));
-    // Just the download and the upload: no folder lookup, no listing.
+    // The download, the upload and which versions the file has: no folder lookup, no listing.
     expect(drive.fetch.mock.calls.map(([url, init]) => `${init?.method ?? "GET"} ${new URL(String(url)).pathname}`)).toEqual([
       "GET /drive/v3/files/f2",
+      "GET /drive/v3/files/f2",
       "PATCH /upload/drive/v3/files/f2",
+      "GET /drive/v3/files/f2/revisions",
     ]);
     expect((await g.get("t1"))?.name).toBe("Malta & Gozo");
   });

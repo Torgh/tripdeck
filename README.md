@@ -114,13 +114,14 @@ Environment variables still work and take precedence over Settings: `GOOGLE_CLIE
 
 ### 4. TripDeck on your Android phone (optional)
 
-`mobile/` is a small Android app for the road: it shows your trips offline and lets you plan and edit them, with nothing to host and no account. It shares the trip logic in `lib/` and the dialogs in `components/` with the desktop app.
+`mobile/` is a small Android app for the road: it shows your trips offline and lets you plan and edit them, with nothing to host and no account needed; connect your Google Drive and it stays in sync with the PC. It shares the trip logic in `lib/` and the dialogs in `components/` with the desktop app.
 
 ![TripDeck on the phone: the trip list with days to go, today with the next card and its Navigate and Voucher buttons, and the next day with its map in dark mode](docs/phone.png)
 
+- **Sync with the PC through Google Drive (optional):** tap the cloud at the top of the trip list and connect the Google account TripDeck on the PC stores its trips in (section 2). Changes are uploaded moments after you make them; changes from the PC, or from Claude on the PC, arrive while the app is open, checked every 30 seconds. What was edited on both sides is merged, also when the phone was offline. A trip deleted on one side goes from the other. Vouchers stay on the phone. It needs the setup under *Google Drive on the phone* below.
 - **Getting a trip onto the phone:** start a new one there (**+** → *New trip*), or in a trip on the PC choose **Export → JSON**, then on the phone tap **+** at the top of the trip list → import (on an empty phone: *Your first trip goes here*) and pick the `.tripdeck.json` from OneDrive, Google Drive, Downloads or an email. Importing a newer export of the same trip updates it and keeps the changes made on the phone. The trips are listed soonest first under *Coming up*, each with the days left, the ones that are over under *Earlier*. Hold a trip to open it, send it to the PC or remove it from the phone.
 - **Planning and editing on the phone:** the round **+** adds a card to the day on the screen or to Ideas, with place search. On a card, ✎ edits it and **⋯** moves it to another day, deletes it or shows what's nearby; hold a card to drag it to another place in the day. The day's own **⋯** finds the best order, moves or removes the day, and the **+** after the last day adds one. The start of the day and how you get from card to card are changed right in the plan. Everything you delete or move can be undone. **⋯** in the trip's header has *To sort out*, reminders, trip settings, the route outline, climate, the summary, the calendar file and the read-only copy.
-- **Sending changes back to the PC:** *Send to the PC* in the trip's **⋯** menu shares a `.tripdeck.json` through Android's share sheet (Google Drive, OneDrive, email, Quick Share…). Import it on the PC's home page: it is merged into the trip there, so changes made on both sides are kept; if both changed the same detail of a card, the later edit wins. There is no automatic sync between the phone and the PC.
+- **Sending changes to the PC as a file (without Google Drive):** *Send to the PC* in the trip's **⋯** menu shares a `.tripdeck.json` through Android's share sheet (Google Drive, OneDrive, email, Quick Share…). Import it on the PC's home page: it is merged into the trip there, so changes made on both sides are kept; if both changed the same detail of a card, the later edit wins.
 - **Ask Claude on the phone:** *Ask Claude* in the trip's or a day's **⋯** menu shares your question and the plan as text with the Claude app (or any other app; *Copy* puts it on the clipboard). Choose the whole trip or one day; notes are included unless you untick them, prices and booking numbers only when you tick them. Claude only advises there – it cannot change the plan on the phone.
 - **What needs the PC or internet:** the in-app ✨ AI features, public-transport routes and the PDF are on the PC only. Search, nearby places, new routes, elevations, time zones, climate and exchange rates are looked up online, without keys: the phone sends the search text or coordinates to OpenStreetMap services (Photon, Overpass, OSRM), Open-Meteo and Wikipedia, and only the currency to frankfurter.dev. Offline you can still edit; missing routes are filled in later.
 - **Day view:** opens on today's day during the trip; its day is marked *Today* and a *Today* button brings you back from any other day. Swipe left or right to change days. It shows times, travel between stops (with the public-transport lines, stops and departure times, offline too), clock changes on flights, where you wake up and sleep, rentals in use and when they go back, booking status, references and prices, opening-hours and dive-safety warnings, plus the Ideas list. During the trip the next card is marked *Next*, with big *Navigate* and *Voucher* buttons.
@@ -134,6 +135,20 @@ Environment variables still work and take precedence over Settings: `GOOGLE_CLIE
 
   ![TripDeck on a tablet held sideways: the days with a line about each down the left, the plan and the map beside it](docs/tablet.png)
 - **Google or free map tiles:** when you build the APK with `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` in `.env.local` (and the Map Tiles API enabled for that key), the map shows Google's tiles; otherwise OpenFreeMap. The key is then inside the APK, so keep such a build to yourself and don't publish it.
+
+#### Google Drive on the phone
+
+Google recognises the app by its package name and signing certificate, so nothing secret goes into the APK. Register it once, in the **same Google Cloud project** as the PC's OAuth client – in another project the phone would not see the PC's files:
+
+1. Print the fingerprint of the certificate your builds are signed with (debug builds use `~/.android/debug.keystore`; each computer has its own):
+
+   ```bash
+   keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey
+   ```
+2. In *Google Auth Platform → Clients*, create an OAuth client of type **Android** with the package name `io.github.torgh.tripdeck` and that **SHA-1** fingerprint. There is nothing to copy back.
+3. On the phone, tap the cloud, then **Connect Google Drive**, and allow access to the files TripDeck creates.
+
+*Disconnect* on the phone only makes the phone forget the account; the PC stays connected.
 
 It runs on Android 8.0 or newer. To build it you need Node.js 24 or newer, JDK 21 and Android Studio 2026.1.4 or newer (Android SDK 37 and an emulator); it is built with Capacitor 9 (Gradle 9.8, Android Gradle Plugin 9.4). Start an emulator or connect a phone with USB debugging, then:
 
@@ -185,6 +200,7 @@ lib/
   sync.ts, merge.ts            browser ⇄ server sync (polls every 15 s); edits made in both places are merged per card and leg
   server/osm.ts, google.ts     map providers
   server/cache.ts              Google answers (routes, elevations, time zones) kept in ~/.tripdeck/cache, so none is paid for twice
+  driveStore.ts                trips on Google Drive, shared by the PC and the phone app (mobile/src/drive.ts)
   server/tripStore.ts          local / OneDrive folder, Google Drive; server/cloudAuth.ts – OAuth tokens
   server/tripLock.ts           one save at a time per trip across the web app and the MCP server
 ```

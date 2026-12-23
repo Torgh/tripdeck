@@ -1616,3 +1616,19 @@ body:has(.fab) .toast {
     width: 100%;
   }
 }
+
+/* Google Drive sync: the cloud in the trip list's header. */
+.icon-btn.drive {
+  color: var(--muted);
+}
+.icon-btn.drive.on {
+  color: var(--accent);
+}
+.icon-btn.drive.attention {
+  color: var(--warn);
+}
+.drive-account {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}

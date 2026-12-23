@@ -7,9 +7,11 @@ import { useStore } from "@/lib/store";
 import type { Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import { removeTripAttachments } from "./attachments";
+import { DriveDialog } from "./DriveDialog";
+import { loadDrive, useDriveSync } from "./drive";
 import { onReminderTap, syncReminders, useRemindersEnabled } from "./notify";
 import { sendTrip, shareDownloads } from "./share";
-import { copiesOf, forgetTrip, keepImported, loadTrips } from "./storage";
+import { forgetTrip, importFromPc, loadTrips } from "./storage";
 import { TripList } from "./TripList";
 import { TripScreen } from "./TripScreen";
 
@@ -28,8 +30,20 @@ export function App() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    loadTrips().then(() => setLoaded(true));
+    Promise.all([loadTrips(), loadDrive()]).then(() => setLoaded(true));
   }, []);
+  useDriveSync(loaded);
+  const [driveOpen, setDriveOpen] = useState(false);
+
+  // A trip deleted here or, synced, on the PC takes its vouchers with it.
+  useEffect(
+    () =>
+      useStore.subscribe((s, prev) => {
+        if (s.trips === prev.trips) return;
+        for (const id of Object.keys(prev.trips)) if (!s.trips[id]) void removeTripAttachments(id).catch(() => undefined);
+      }),
+    [],
+  );
 
   // The phone's notifications follow the trips: a change to the plan moves them, a removed trip takes
   // its own. A moment later, not on every key typed into the plan.
@@ -94,7 +108,7 @@ export function App() {
       const json: unknown = JSON.parse(await file.text());
       const fromPc = tripFromPc(json);
       const here = useStore.getState().trips[fromPc.id];
-      keepImported(importOnPhone(json, here, copiesOf(fromPc.id)), fromPc);
+      importFromPc(fromPc, (copies) => importOnPhone(json, here, copies));
       setNotice(t(here ? "phone.updated" : "phone.imported", { name: fromPc.name }));
       setOpenId(fromPc.id);
     } catch (e) {
@@ -105,7 +119,6 @@ export function App() {
   const deleteTrip = (id: string) => {
     setOpenId(null);
     forgetTrip(id);
-    void removeTripAttachments(id).catch(() => undefined);
   };
 
   if (!loaded) return <div className="splash" />;
@@ -136,6 +149,7 @@ export function App() {
           onSend={send}
           onDemo={() => addTrip(demoTrip())}
           onDelete={deleteTrip}
+          onDrive={() => setDriveOpen(true)}
         />
       )}
       {/* No `accept`: cloud apps often hand over .tripdeck.json files without a JSON type. */}
@@ -149,6 +163,7 @@ export function App() {
           if (file) void importFile(file);
         }}
       />
+      {driveOpen && <DriveDialog onClose={() => setDriveOpen(false)} />}
       {notice && (
         <div className="toast" role="status">
           {notice}

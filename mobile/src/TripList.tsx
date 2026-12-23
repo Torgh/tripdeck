@@ -7,7 +7,9 @@ import { nextTripId, sortTrips, tripCountdown, tripDates } from "@/lib/itinerary
 import { rich } from "@/lib/i18n/rich";
 import type { Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
+import { useSyncState } from "@/lib/sync";
 import { ActionSheet } from "./ActionSheet";
+import { useDrive } from "./drive";
 
 interface Props {
   trips: Trip[];
@@ -18,6 +20,8 @@ interface Props {
   onSend: (trip: Trip) => void;
   onDemo: () => void;
   onDelete: (id: string) => void;
+  /** Google Drive: connect it, or see how the sync is doing. */
+  onDrive: () => void;
 }
 
 const code = (s: string) => <code>{s}</code>;
@@ -25,9 +29,13 @@ const code = (s: string) => <code>{s}</code>;
 /** How long a finger rests on a trip before its menu opens. */
 const HOLD_MS = 450;
 
-export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDemo, onDelete }: Props) {
+export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDemo, onDelete, onDrive }: Props) {
   const t = useT();
   const lang = useLang();
+  const drive = useDrive();
+  const synced = !!drive.email;
+  const syncFailed = useSyncState((s) => s.state.status === "error");
+  const attention = drive.signInAgain || (synced && syncFailed);
   const sorted = sortTrips(trips, now);
   const next = nextTripId(trips, now);
   const demo = useMemo(() => demoTrip(), []);
@@ -80,6 +88,14 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
       <header className="appbar">
         <img src="./icon.svg" alt="" className="logo" />
         <h1 className="grow">TripDeck</h1>
+        <button
+          className={`icon-btn drive${attention ? " attention" : synced ? " on" : ""}`}
+          aria-label={`${t("drive.title")}${attention ? ` – ${t("sync.notSynced")}` : ""}`}
+          title={t("drive.title")}
+          onClick={onDrive}
+        >
+          <Icon name={attention ? "warn" : "cloud"} size={22} />
+        </button>
         {sorted.length > 0 && (
           <button className="icon-btn accent" aria-label={t("phone.addTrip")} title={t("phone.addTrip")} onClick={() => setAdding("choose")}>
             <Icon name="plus" size={22} />
@@ -104,6 +120,12 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
               <Icon name="plus" size={18} />
               {t("home.newTrip")}
             </button>
+            {!synced && (
+              <button className="btn" onClick={onDrive}>
+                <Icon name="cloud" size={18} />
+                {t("drive.connect")}
+              </button>
+            )}
             <p className="muted small first-or">{t("phone.lookAround")}</p>
             {demoTile}
             <p className="first-how muted small">{rich(t("phone.howTo"), { b: (s) => <b>{s}</b> })}</p>
@@ -120,7 +142,7 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
             <h2 className="list-group">{t("phone.tryIt")}</h2>
             <div className="trip-row">{demoTile}</div>
             <p className="muted small center">
-              {t("phone.holdHint")} {t("phone.importNote")}
+              {t("phone.holdHint")} {!synced && t("phone.importNote")}
             </p>
           </>
         )}
@@ -134,10 +156,10 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
             { icon: "export", label: t("phone.sendToPc"), hint: t("phone.sendToPcHint"), onSelect: () => onSend(menuFor) },
             {
               icon: "trash",
-              label: t("phone.removeFromPhone"),
+              label: t(synced ? "drive.deleteTrip" : "phone.removeFromPhone"),
               danger: true,
               onSelect: () => {
-                if (confirm(t("phone.removeConfirm", { name: menuFor.name }))) onDelete(menuFor.id);
+                if (confirm(t(synced ? "drive.deleteConfirm" : "phone.removeConfirm", { name: menuFor.name }))) onDelete(menuFor.id);
               },
             },
           ]}
@@ -155,7 +177,7 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
       )}
       {adding === "new" && (
         <Modal title={t("home.newTrip")} onClose={() => setAdding(undefined)}>
-          <NewTripForm note={t("phone.newTripNote")} onCreate={onCreate} />
+          <NewTripForm note={t(synced ? "drive.newTripNote" : "phone.newTripNote")} onCreate={onCreate} />
         </Modal>
       )}
     </div>

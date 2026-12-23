@@ -959,6 +959,31 @@ export const pl: Messages = {
     cash: "tylko gotówka",
     checkin: "Odprawa online: {title}",
   },
+  /** Google Drive sync (phone only). */
+  drive: {
+    title: "Synchronizacja z Dyskiem Google",
+    connect: "Połącz z Dyskiem Google",
+    disconnect: "Odłącz",
+    syncNow: "Synchronizuj teraz",
+    signIn: "Zaloguj ponownie",
+    signInAgain: "Google prosi o ponowne zalogowanie.",
+    synced: "Zsynchronizowano o {time}",
+    notSynced: "Nie zsynchronizowano. Zmiany są bezpieczne w telefonie i zostaną wysłane później.",
+    intro: "Twoje podróże będą takie same w telefonie i na komputerze, bez przenoszenia plików. Zmiany z obu stron łączą się, a bez internetu telefon działa jak dotąd.",
+    pcFirst: "Na komputerze wybierz w ustawieniach TripDeck to samo konto Google jako miejsce zapisu podróży.",
+    how: "Zmiany są wysyłane chwilę po edycji, a nowe z komputera pobierane, gdy aplikacja jest otwarta. Podróż usunięta tutaj znika też z Dysku i z komputera.",
+    privacy: "TripDeck widzi na Dysku tylko pliki, które sam utworzył (folder TripDeck). Vouchery i bilety zostają wyłącznie w telefonie.",
+    disconnectConfirm: "Odłączyć Dysk Google na tym telefonie? Podróże zostaną w telefonie i na Dysku, ale przestaną się synchronizować.",
+    deleteTrip: "Usuń podróż",
+    deleteConfirm: "Usunąć „{name}” z telefonu, Dysku Google i komputera? Vouchery z tej podróży też zostaną usunięte.",
+    newTripNote: "Podróż pojawi się też na komputerze przez Dysk Google.",
+    error: {
+      offline: "Brak połączenia z Google. Sprawdź internet i spróbuj ponownie.",
+      notRegistered: "Ta wersja aplikacji nie jest zarejestrowana w Twoim projekcie Google Cloud. Jak to zrobić, opisuje README („TripDeck on your Android phone”).",
+      noAccess: "Bez zgody na dostęp do plików TripDeck na Dysku synchronizacja nie zadziała. Spróbuj ponownie i zaznacz tę zgodę.",
+      failed: "Nie udało się połączyć z Dyskiem Google. Spróbuj ponownie.",
+    },
+  },
   /** The plan and a question as text for the Claude app (phone only). */
   ask: {
     title: "Zapytaj Claude",
