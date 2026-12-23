@@ -1,0 +1,409 @@
+/*
+ * The desktop app's dialogs (components/) on the phone: full screen, finger-sized, with the buttons
+ * always in reach at the bottom. Everything is inside .backdrop, so the phone's own screens, which use
+ * some of the same class names, are not touched. The desktop's version is in app/globals.css.
+ */
+.backdrop {
+  --ai: #7c3aed;
+  --ai-soft: #ede9fe;
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  justify-content: center;
+  background: var(--surface);
+  font-size: 15px;
+
+  .modal {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 760px;
+    height: 100%;
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: calc(env(safe-area-inset-top, 0px) + 6px) 6px 6px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-head h2 {
+    flex: 1;
+    min-width: 0;
+    font-size: 18px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .modal-body {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 16px;
+    padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .modal-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 10px);
+    border-top: 1px solid var(--border);
+  }
+
+  /* A note in the foot goes above the buttons, not squeezed beside them. */
+  .modal-foot > .muted {
+    flex-basis: 100%;
+  }
+  .modal-body .row > .btn {
+    flex-shrink: 0;
+  }
+
+  h3 {
+    margin: 12px 0 4px;
+    font-size: 15px;
+  }
+  a {
+    color: var(--accent);
+  }
+
+  /* 16px or more in a field, or the WebView zooms in on it. */
+  input,
+  select,
+  textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+  }
+  input[type="checkbox"] {
+    flex: none;
+    width: 22px !important;
+    min-height: 0;
+    height: 22px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  ::placeholder {
+    color: var(--muted);
+    opacity: 0.75;
+  }
+  label {
+    display: grid;
+    align-content: start;
+    gap: 5px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  label[hidden] {
+    display: none;
+  }
+  label:has(> input[type="checkbox"]) {
+    display: flex;
+    align-items: center;
+    gap: 8px !important;
+    min-height: 40px;
+    color: var(--text);
+    font-size: 14px !important;
+  }
+  fieldset {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 10px 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  legend {
+    padding: 0 4px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .wrap {
+    flex-wrap: wrap;
+  }
+  .stack {
+    display: grid;
+    gap: 14px;
+  }
+  .grid2,
+  .grid3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr));
+    gap: 12px;
+  }
+
+  .btn {
+    white-space: nowrap;
+    font-size: 15px;
+  }
+  .btn:disabled {
+    opacity: 0.5;
+  }
+  .btn.small {
+    min-height: 40px;
+    min-width: 40px;
+    padding: 0 10px;
+  }
+  .btn.ghost {
+    border-color: transparent;
+    background: none;
+  }
+  .btn.danger {
+    color: var(--danger);
+  }
+  .btn.ai {
+    border-color: transparent;
+    background: var(--ai-soft);
+    color: var(--ai);
+    font-weight: 600;
+  }
+  .btn.add-booking {
+    justify-self: start;
+    border-style: dashed;
+    color: var(--accent);
+  }
+  .linklike {
+    min-height: 32px;
+    padding: 0 2px;
+    border: none;
+    background: none;
+    color: var(--info);
+    font: inherit;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--accent-soft);
+    color: var(--text);
+    font-weight: 500;
+  }
+  .badge.status-pending {
+    background: var(--warn-soft);
+    color: var(--warn);
+  }
+  .badge.status-todo {
+    background: var(--info-soft);
+    color: var(--info);
+  }
+  .badge.overdue {
+    background: color-mix(in srgb, var(--danger) 14%, transparent);
+    color: var(--danger);
+    font-weight: 600;
+  }
+  .error {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    color: var(--danger);
+  }
+  .issue {
+    margin: 0;
+  }
+  .spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: dialog-spin 0.8s linear infinite;
+  }
+
+  /* Place search */
+  .results {
+    display: grid;
+    gap: 6px;
+  }
+  .result {
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-2);
+    text-align: left;
+  }
+
+  /* Suggestions, tips, the optimiser */
+  .suggestion {
+    display: grid;
+    gap: 6px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .suggestion.added {
+    opacity: 0.55;
+  }
+  .tips {
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--ai-soft);
+  }
+  .order-list,
+  .outline-stops {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding-left: 22px;
+  }
+  /* The stop's name on its own line, its days and buttons under it. */
+  .outline-stops .row {
+    flex-wrap: wrap;
+  }
+  .outline-stops .row > .grow {
+    flex-basis: 100%;
+  }
+  .metrics {
+    display: grid;
+    gap: 8px;
+  }
+  .metric {
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-2);
+    font-size: 13px;
+  }
+  .metric strong {
+    display: block;
+    font-size: 15px;
+  }
+
+  /* To sort out, budget, entry rules */
+  .todo-list,
+  .budget-list,
+  .entry-list {
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    list-style: none;
+  }
+  .todo-list li,
+  .budget-list li,
+  .entry-list li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 0;
+    border: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .todo-group {
+    color: var(--muted);
+  }
+  .todo-group.warn,
+  .todo-icon.warn {
+    color: var(--warn);
+  }
+  .budget-total {
+    margin: 14px 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .expense-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    margin: 8px 0;
+  }
+  .expense-form .btn {
+    grid-column: 1 / -1;
+    min-height: 44px;
+  }
+  .entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .entry-ask {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--ai-soft);
+  }
+  .entry-list li {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .entry-done {
+    white-space: nowrap;
+  }
+
+  /* Climate, summary */
+  .climate {
+    overflow-x: auto;
+  }
+  .climate table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .climate th,
+  .climate td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    white-space: nowrap;
+  }
+  .climate td.damp {
+    background: var(--info-soft);
+  }
+  .climate td.wet {
+    background: color-mix(in srgb, var(--info) 30%, var(--info-soft));
+  }
+  .climate tr.trip-month th {
+    color: var(--sun-text);
+  }
+  .summary-tiles {
+    display: grid;
+    gap: 8px;
+  }
+  .summary-tile {
+    display: flex;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface-2);
+  }
+  .summary-icon {
+    font-size: 20px;
+    line-height: 1.2;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .backdrop {
+    --ai: #c4b5fd;
+    --ai-soft: #2e1065;
+  }
+}
+@keyframes dialog-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

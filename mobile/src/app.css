@@ -1287,9 +1287,24 @@ p {
   margin-top: -4px;
   padding: 0 14px 12px;
 }
-/* Lined up with the title, past the time column. */
-.card-tools.timed {
-  padding-left: 72px;
+/* Edit and the card's menu, at the right edge of every card. */
+.tools-end {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.tool-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 34px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+}
+.tool-icon:active {
+  background: var(--surface-2);
 }
 .tool-chip {
   display: inline-flex;
@@ -1421,4 +1436,183 @@ p {
 .viewer-pages img {
   width: 100%;
   height: auto;
+}
+
+/* ---------- Editing the plan ---------- */
+
+/* Add a card to the day on the screen. */
+.fab {
+  position: fixed;
+  right: calc(env(safe-area-inset-right, 0px) + 16px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: none;
+  border-radius: 18px;
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+}
+.fab:active {
+  opacity: 0.8;
+}
+/* The last card scrolls clear of the button. */
+.content:has(+ .fab) {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 88px);
+}
+/* A message goes above the button and the Undo note. */
+body:has(.fab) .toast {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+}
+.day-chip.add {
+  place-items: center;
+  width: 44px;
+  border-style: dashed;
+  background: none;
+  color: var(--accent);
+}
+.day-head {
+  position: relative;
+  padding-right: 44px;
+}
+.day-menu {
+  position: absolute;
+  top: -10px;
+  right: -6px;
+}
+.day-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.day-start input,
+.leg input,
+.leg select {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.leg input {
+  width: 72px;
+}
+/* A held card is dragged: no text selection, and above its neighbours. */
+.card-row {
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+.timeline li.dragging {
+  position: relative;
+  z-index: 5;
+  opacity: 0.85;
+}
+.strip.night {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.strip.free {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.free-idea {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.issue-fix {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.entry-edit {
+  margin-bottom: 12px;
+}
+.sheet.actions {
+  gap: 0;
+  padding-inline: 8px;
+}
+.sheet-item:disabled {
+  opacity: 0.5;
+}
+.sheet-item.danger {
+  color: var(--danger);
+}
+.sheet-item:has(.sheet-hint) {
+  padding-block: 8px;
+}
+.sheet-hint {
+  display: block;
+  line-height: 1.3;
+}
+.sheet-count {
+  min-width: 24px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+/* What was just changed, with Undo; beside the add button. */
+.undo-toast {
+  position: fixed;
+  left: 16px;
+  right: 84px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  max-width: 460px;
+  min-height: 52px;
+  padding-left: 14px;
+  border-radius: var(--radius);
+  background: var(--text);
+  color: var(--bg);
+  font-size: 14px;
+  box-shadow: 0 8px 24px rgb(2 6 23 / 0.25);
+}
+.undo-toast .undo-btn {
+  min-height: 44px;
+  padding: 0 10px;
+  border: none;
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.undo-toast .icon-btn {
+  width: 36px;
+  color: inherit;
+}
+/* Beside an open map the button stays with the plan. */
+@media (min-width: 900px), (orientation: landscape) and (min-width: 560px) {
+  .screen > .fab {
+    position: relative;
+    inset: auto;
+    grid-area: plan;
+    align-self: end;
+    justify-self: end;
+    margin: 0 16px calc(env(safe-area-inset-bottom, 0px) + 16px) 0;
+  }
+  .day-chip.add {
+    width: 100%;
+  }
 }

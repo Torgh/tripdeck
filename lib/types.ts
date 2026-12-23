@@ -429,6 +429,8 @@ export interface Trip {
   items: Record<string, Item>;
   /** Keyed by `legKey(fromId, toId)`. */
   legs: Record<string, Leg>;
+  /** `updatedAt` of the phone's copy last merged in on the PC, so the phone knows what the PC has (lib/roundTrip.ts). */
+  mergedFrom?: string;
   updatedAt: string;
 }
 

@@ -1,18 +1,48 @@
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
+import type { FreeDay } from "@/lib/ideaFit";
 import { navigationUrl, placeUrl } from "@/lib/itinerary";
 import type { RentalDay } from "@/lib/rentals";
 import { defaultModeTo, rentalSummary } from "@/lib/rentals";
 import type { Night } from "@/lib/stays";
+import { useStore } from "@/lib/store";
+import { undoable } from "@/lib/undo";
 import { formatDayLabel, formatDuration, formatHm } from "@/lib/time";
-import { freshRoute, getLeg, type DayTimeline, type Issue, type TimelineEntry } from "@/lib/timeline";
+import { freshRoute, getLeg, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
 import { vehicleIcon } from "@/lib/transit";
-import { BOOKING_STATUS_ICON, DIVE_PREP_ICON, diveGas, divePrepUrl, itemIcon, type Item, type Trip } from "@/lib/types";
+import {
+  BOOKING_STATUS_ICON,
+  DIVE_PREP_ICON,
+  diveGas,
+  divePrepUrl,
+  IDEAS,
+  isRoutable,
+  itemIcon,
+  legKey,
+  MANUAL_MODES,
+  ROUTABLE_MODES,
+  type ContainerId,
+  type Item,
+  type TravelMode,
+  type Trip,
+} from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import type { Lang, T } from "@/lib/i18n";
 import { useAttach } from "./attachments";
+import { SortableList, SortableRow, type DragHandle } from "./Sortable";
 
-interface DayProps {
+/** What can be changed from the plan; the dialogs and menus themselves are in TripScreen. */
+export interface PlanActions {
+  onEdit: (itemId: string) => void;
+  /** The card's menu: move, what's nearby, delete. */
+  onMenu: (itemId: string) => void;
+  onAddStay: () => void;
+  onDayMenu: () => void;
+  /** A card is being dragged, so the touch is not a swipe to another day. */
+  onDragStart: () => void;
+}
+
+interface DayProps extends PlanActions {
   trip: Trip;
   timeline: DayTimeline;
   warnings: Map<string, Issue[]>;
@@ -31,6 +61,16 @@ interface DayProps {
   spent?: string;
   /** Cash to have on you for the day's cash-only payments on site: "600 MXN". */
   cash?: string;
+  /** Ideas near this day, when it has time to spare. */
+  free?: FreeDay;
+}
+
+/** Puts a day (or Ideas) in the order its cards were dragged to. */
+function useReorder(trip: Trip, container: ContainerId) {
+  const t = useT();
+  const setOrder = useStore((s) => s.setContainerOrder);
+  return (id: string, order: string[]) =>
+    undoable(trip.id, t("undo.moved", { title: trip.items[id]?.title ?? "" }), () => setOrder(trip.id, container, order));
 }
 
 export function DayView({
@@ -47,6 +87,8 @@ export function DayView({
   onSelect,
   spent,
   cash,
+  free,
+  ...actions
 }: DayProps) {
   const t = useT();
   const lang = useLang();
@@ -55,6 +97,10 @@ export function DayView({
   const ongoing = rentals.filter((r) => r.phase !== "pickup");
   const leaving = base && !(night.kind === "stay" && night.stay.id === base.id);
   const first = tomorrow && trip.items[tomorrow.itemId];
+  const day = trip.days[dayIndex];
+  const reorder = useReorder(trip, day.id);
+  const updateDay = useStore((s) => s.updateDay);
+  const moveItem = useStore((s) => s.moveItem);
 
   return (
     <>
@@ -87,6 +133,18 @@ export function DayView({
           {trip.days[dayIndex]?.label && ` · ${trip.days[dayIndex].label}`}
         </h2>
         {isToday && <span className="badge">{t("phoneDay.today")}</span>}
+        <button className="icon-btn day-menu" aria-label={t("board.dayMenu")} onClick={actions.onDayMenu}>
+          <Icon name="more" size={20} />
+        </button>
+        <label className="day-start muted small">
+          {t("board.starts")}
+          <input
+            type="time"
+            value={day.startTime}
+            aria-label={t("board.dayStarts")}
+            onChange={(e) => updateDay(trip.id, day.id, { startTime: e.target.value || "09:00" })}
+          />
+        </label>
         {timeline.travelMin > 0 && (
           <span className="muted small">{t("phoneDay.onTheRoad", { duration: formatDuration(timeline.travelMin, lang) })}</span>
         )}
@@ -121,18 +179,27 @@ export function DayView({
         </div>
       ))}
 
-      {entries.length === 0 && <p className="empty muted">{t("phoneDay.nothing")}</p>}
+      {entries.length === 0 && (
+        <p className="empty muted">
+          {t("phoneDay.nothing")} {t("phoneDay.empty")}
+        </p>
+      )}
 
-      <ol className="timeline">
+      <SortableList ids={day.itemIds} onStart={actions.onDragStart} onMove={reorder}>
         {entries.map((entry) => {
           const item = trip.items[entry.itemId];
           if (!item) return null;
           return (
-            <li key={entry.itemId}>
-              {entry.fromId && entry.legMin != null && entry.legMin >= 1 && (
+            <SortableRow key={entry.itemId} id={entry.itemId}>
+              {(handle) => (
+                <>
+              {/* Under a minute there is nothing to say; without a time there is something to fill in. */}
+              {entry.fromId && (entry.legMin == null || entry.legMin >= 1) && (
                 <LegRow trip={trip} entry={entry} from={entry.fromId === base?.id ? base.title : undefined} />
               )}
               <ItemCard
+                handle={handle}
+                {...actions}
                 trip={trip}
                 item={item}
                 dayIndex={dayIndex}
@@ -143,12 +210,41 @@ export function DayView({
                 next={item.id === nextId}
                 onSelect={onSelect}
               />
-            </li>
+                </>
+              )}
+            </SortableRow>
           );
         })}
-      </ol>
+      </SortableList>
 
-      <div className="strip night">{nightLabel(night, t)}</div>
+      {free && (
+        <div className="strip free">
+          <div className="small">💡 {t("board.ideasNearby", { n: free.ideas.length })}</div>
+          {free.ideas.map(({ item, km }) => (
+            <div key={item.id} className="free-idea">
+              <span className="grow">
+                {itemIcon(item)} {item.title} <span className="muted small">· {km < 1 ? "<1" : Math.round(km)} km</span>
+              </span>
+              <button
+                className="btn small"
+                aria-label={`${t("board.moveHereTitle")}: ${item.title}`}
+                onClick={() => undoable(trip.id, t("undo.moved", { title: item.title }), () => moveItem(trip.id, item.id, day.id))}
+              >
+                {t("board.moveHere")}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="strip night">
+        <span className="grow">{nightLabel(night, t)}</span>
+        {night.kind === "none" && (
+          <button className="btn small" onClick={actions.onAddStay}>
+            {t("board.addStay")}
+          </button>
+        )}
+      </div>
     </>
   );
 }
@@ -157,37 +253,44 @@ export function IdeasView({
   trip,
   highlightId,
   onSelect,
+  ...actions
 }: {
   trip: Trip;
   highlightId?: string;
   onSelect: (itemId: string) => void;
-}) {
+} & PlanActions) {
   const t = useT();
   const lang = useLang();
+  const reorder = useReorder(trip, IDEAS);
   return (
     <>
       <div className="day-head">
         <h2>{t("common.ideas")}</h2>
         <span className="muted small">{t("phoneDay.notScheduled")}</span>
       </div>
-      <ol className="timeline">
+      {trip.ideas.length === 0 && <p className="empty muted">{t("phoneDay.ideasEmpty")}</p>}
+      <SortableList ids={trip.ideas} onStart={actions.onDragStart} onMove={reorder}>
         {trip.ideas.map((id) => {
           const item = trip.items[id];
           return item ? (
-            <li key={id}>
-              <ItemCard
-                trip={trip}
-                item={item}
-                dayIndex={-1}
-                lang={lang}
-                issues={[]}
-                highlighted={item.id === highlightId}
-                onSelect={onSelect}
-              />
-            </li>
+            <SortableRow key={id} id={id}>
+              {(handle) => (
+                <ItemCard
+                  handle={handle}
+                  {...actions}
+                  trip={trip}
+                  item={item}
+                  dayIndex={-1}
+                  lang={lang}
+                  issues={[]}
+                  highlighted={item.id === highlightId}
+                  onSelect={onSelect}
+                />
+              )}
+            </SortableRow>
           ) : null;
         })}
-      </ol>
+      </SortableList>
     </>
   );
 }
@@ -208,7 +311,9 @@ function nightLabel(night: Night, t: T): string {
 function LegRow({ trip, entry, from }: { trip: Trip; entry: TimelineEntry; from?: string }) {
   const t = useT();
   const lang = useLang();
-  const mode = getLeg(trip, entry.fromId!, entry.itemId).mode;
+  const setLeg = useStore((s) => s.setLeg);
+  const { mode, manualMin } = getLeg(trip, entry.fromId!, entry.itemId);
+  const key = legKey(entry.fromId!, entry.itemId);
   const origin = trip.items[entry.fromId!];
   const target = trip.items[entry.itemId];
   // Saved with the trip, so the lines and stops are there offline too.
@@ -216,8 +321,38 @@ function LegRow({ trip, entry, from }: { trip: Trip; entry: TimelineEntry; from?
   const transit = route?.transit;
   return (
     <div className="leg">
-      {t(`mode.${mode}`)} · {entry.legEstimated ? "~" : ""}
-      {formatDuration(entry.legMin!, lang)}
+      <select
+        value={mode}
+        aria-label={t("board.howThere")}
+        onChange={(e) => setLeg(trip.id, key, { mode: e.target.value as TravelMode, auto: false })}
+      >
+        {[...ROUTABLE_MODES, ...MANUAL_MODES].map((m) => (
+          <option key={m} value={m}>
+            {t(`mode.${m}`)}
+          </option>
+        ))}
+      </select>{" "}
+      {!isRoutable(mode) ? (
+        <>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            value={manualMin ?? ""}
+            placeholder={entry.legMin != null ? String(Math.round(entry.legMin)) : undefined}
+            aria-label={t("board.durationMin")}
+            onChange={(e) => setLeg(trip.id, key, { manualMin: e.target.value === "" ? undefined : Number(e.target.value) })}
+          />{" "}
+          {t("common.min")}
+        </>
+      ) : entry.legMin != null ? (
+        <>
+          {entry.legEstimated ? "~" : ""}
+          {formatDuration(entry.legMin, lang)}
+        </>
+      ) : (
+        t("board.addLocations")
+      )}
       {from && t("phoneDay.from", { place: from })}
       {transit?.length ? (
         <ol className="transit">
@@ -282,7 +417,8 @@ function subtitle(trip: Trip, item: Item, dayIndex: number, t: T, lang: Lang): s
   }
 }
 
-interface CardProps {
+interface CardProps extends PlanActions {
+  handle: DragHandle;
   trip: Trip;
   item: Item;
   dayIndex: number;
@@ -294,7 +430,7 @@ interface CardProps {
   lang: Lang;
 }
 
-function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, next, onSelect, lang }: CardProps) {
+function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, next, onSelect, onEdit, onMenu, lang }: CardProps) {
   const t = useT();
   const attach = useAttach();
   const attached = attach?.count(item.id) ?? 0;
@@ -315,11 +451,19 @@ function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, next, onSe
   // DiveDeck runs on the computer: a link to localhost opens nothing on the phone.
   const prepUrl = prep && divePrepUrl(prep, { remote: true });
   if (prepUrl) links.push({ href: prepUrl, label: "DiveDeck" });
+  const updateDay = useStore((s) => s.updateDay);
+  const moveItem = useStore((s) => s.moveItem);
+  const applyFix = (fix: IssueFix) =>
+    undoable(trip.id, fix.label, () => {
+      if (fix.dayStart) updateDay(trip.id, fix.dayStart.dayId, { startTime: fix.dayStart.time });
+      if (fix.moveTo) moveItem(trip.id, item.id, fix.moveTo.dayId);
+    });
   const details = Boolean(item.notes || item.tips || links.length || item.aiReason || prep);
 
   return (
     <article id={`card-${item.id}`} className={`card type-${item.type}${highlighted ? " highlight" : ""}${next ? " next" : ""}`}>
-      <div className="card-row">
+      {/* Held, a card can be dragged to another place in the day. */}
+      <div className="card-row" {...handle}>
         <button
           className="card-main"
           // Tapping a card also shows it on the map; only cards with details fold open.
@@ -380,29 +524,6 @@ function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, next, onSe
         )}
       </div>
 
-      {/* Only Navigate sits beside the title, so the title keeps the card's width; the rest is a quiet row. */}
-      {!next && (pin || voucher) && (
-        <div className={`card-tools${entry ? " timed" : ""}`}>
-          {pin && (
-            <a className="tool-chip" href={pin} target="_blank" rel="noreferrer" aria-label={t("phoneDay.showOnMap", { title: item.title })}>
-              <Icon name="pin" size={15} />
-              {t("phoneDay.showOnMapShort")}
-            </a>
-          )}
-          {voucher && (
-            <button
-              className={`tool-chip${attached ? " has" : ""}`}
-              aria-label={t("attachments.button", { title: item.title, n: attached })}
-              onClick={() => voucher.open(item.id)}
-            >
-              <Icon name="ticket" size={15} />
-              {t("phoneDay.voucher")}
-              {attached > 0 && ` · ${attached}`}
-            </button>
-          )}
-        </div>
-      )}
-
       {next && (nav || attach) && (
         <div className="next-actions">
           {nav && (
@@ -421,10 +542,49 @@ function ItemCard({ trip, item, dayIndex, entry, issues, highlighted, next, onSe
         </div>
       )}
 
+      {/* Only Navigate sits beside the title, so the title keeps the card's width; the rest is a quiet row. */}
+      <div className="card-tools">
+        {!next && pin && (
+          <a className="tool-chip" href={pin} target="_blank" rel="noreferrer" aria-label={t("phoneDay.showOnMap", { title: item.title })}>
+            <Icon name="pin" size={15} />
+            {t("phoneDay.showOnMapShort")}
+          </a>
+        )}
+        {!next && voucher && (
+          <button
+            className={`tool-chip${attached ? " has" : ""}`}
+            aria-label={t("attachments.button", { title: item.title, n: attached })}
+            onClick={() => voucher.open(item.id)}
+          >
+            <Icon name="ticket" size={15} />
+            {t("phoneDay.voucher")}
+            {attached > 0 && ` · ${attached}`}
+          </button>
+        )}
+        <span className="tools-end">
+          <button className="tool-icon" aria-label={`${t("common.edit")}: ${item.title}`} onClick={() => onEdit(item.id)}>
+            <Icon name="edit" size={18} />
+          </button>
+          <button className="tool-icon" aria-label={t("phone.cardMenu", { title: item.title })} onClick={() => onMenu(item.id)}>
+            <Icon name="more" size={18} />
+          </button>
+        </span>
+      </div>
+
       {issues.map((issue, i) => (
         <div key={i} className={`issue ${issue.level}`}>
           <Icon name={issue.level === "warn" ? "warn" : "info"} size={14} />
-          <span>{issue.message}</span>
+          <span>
+            {issue.message}
+            {issue.fix && (
+              <>
+                {" "}
+                <button className="issue-fix" onClick={() => applyFix(issue.fix!)}>
+                  {issue.fix.label}
+                </button>
+              </>
+            )}
+          </span>
         </div>
       ))}
 

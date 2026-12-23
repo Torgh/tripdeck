@@ -53,3 +53,16 @@ describe("saving in the browser", () => {
     expect(stored?.state).toMatchObject({ trips: { [trip.id]: { name: "Gozo" } } });
   });
 });
+
+it("forgets a deleted trip's synced copy, and lists it as deleted only when it was synced", () => {
+  const [synced, local] = ["Synced", "Local"].map((name) => createTrip({ name, destination: "", days: 1 }));
+  useStore.setState({
+    trips: { [synced.id]: synced, [local.id]: local },
+    synced: { [synced.id]: synced.updatedAt },
+    bases: { [synced.id]: synced },
+    deleted: [],
+  });
+  useStore.getState().deleteTrip(synced.id);
+  useStore.getState().deleteTrip(local.id);
+  expect(useStore.getState()).toMatchObject({ trips: {}, synced: {}, bases: {}, deleted: [synced.id] });
+});

@@ -1,18 +1,22 @@
 import { App as NativeApp } from "@capacitor/app";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { demoTrip } from "@/lib/demo";
-import { parseTripFile } from "@/lib/tripOps";
+import { retryLookups } from "@/lib/hooks";
+import { importOnPhone, tripFromPc } from "@/lib/roundTrip";
+import { useStore } from "@/lib/store";
 import type { Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import { removeTripAttachments } from "./attachments";
 import { onReminderTap, syncReminders, useRemindersEnabled } from "./notify";
-import { loadTrips, saveTrips } from "./storage";
+import { sendTrip, shareDownloads } from "./share";
+import { copiesOf, forgetTrip, keepImported, loadTrips } from "./storage";
 import { TripList } from "./TripList";
 import { TripScreen } from "./TripScreen";
 
 export function App() {
   const t = useT();
-  const [trips, setTrips] = useState<Record<string, Trip> | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const trips = useStore((s) => s.trips);
   const [openId, setOpenId] = useState<string | null>(null);
   /** The day a tapped reminder opens on. */
   const [openDay, setOpenDay] = useState<number>();
@@ -24,13 +28,16 @@ export function App() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    loadTrips().then(setTrips);
+    loadTrips().then(() => setLoaded(true));
   }, []);
 
-  // The phone's notifications follow the trips: a newer import moves them, a removed trip takes its own.
+  // The phone's notifications follow the trips: a change to the plan moves them, a removed trip takes
+  // its own. A moment later, not on every key typed into the plan.
   useEffect(() => {
-    if (trips) void syncReminders(Object.values(trips), lang, reminders);
-  }, [trips, lang, reminders, now]);
+    if (!loaded) return;
+    const timer = setTimeout(() => void syncReminders(Object.values(trips), lang, reminders), 1000);
+    return () => clearTimeout(timer);
+  }, [loaded, trips, lang, reminders, now]);
   useEffect(
     () =>
       onReminderTap((tripId, dayIndex) => {
@@ -39,11 +46,6 @@ export function App() {
       }),
     [],
   );
-
-  const update = useCallback((next: Record<string, Trip>) => {
-    setTrips(next);
-    void saveTrips(next);
-  }, []);
 
   // Android back button: from a trip back to the list, from the list out of the app.
   const openRef = useRef(openId);
@@ -57,10 +59,15 @@ export function App() {
       if (openRef.current) setOpenId(null);
       else void NativeApp.exitApp();
     });
-    const resume = NativeApp.addListener("resume", () => setNow(new Date()));
+    const resume = NativeApp.addListener("resume", () => {
+      setNow(new Date());
+      retryLookups();
+    });
+    window.addEventListener("online", retryLookups);
     return () => {
       void back.then((h) => h.remove());
       void resume.then((h) => h.remove());
+      window.removeEventListener("online", retryLookups);
     };
   }, []);
 
@@ -70,29 +77,38 @@ export function App() {
     return () => clearTimeout(t);
   }, [notice]);
 
+  useEffect(() => shareDownloads(() => setNotice(t("phone.sendFailed"))), [t]);
+
   const addTrip = (trip: Trip) => {
-    const replaced = trips?.[trip.id];
-    update({ ...trips, [trip.id]: trip });
-    setNotice(t(replaced ? "phone.updated" : "phone.imported", { name: trip.name }));
+    useStore.getState().saveTrip(trip);
     setOpenId(trip.id);
   };
+  const send = (trip: Trip) =>
+    void sendTrip(trip).catch((err) => {
+      console.warn("Could not send the trip:", err);
+      setNotice(t("phone.sendFailed"));
+    });
 
   const importFile = async (file: File) => {
     try {
-      addTrip(parseTripFile(JSON.parse(await file.text()), { keepId: true }));
+      const json: unknown = JSON.parse(await file.text());
+      const fromPc = tripFromPc(json);
+      const here = useStore.getState().trips[fromPc.id];
+      keepImported(importOnPhone(json, here, copiesOf(fromPc.id)), fromPc);
+      setNotice(t(here ? "phone.updated" : "phone.imported", { name: fromPc.name }));
+      setOpenId(fromPc.id);
     } catch (e) {
       setNotice(e instanceof SyntaxError ? t("phone.notJson") : (e as Error).message);
     }
   };
 
   const deleteTrip = (id: string) => {
-    if (!trips) return;
-    const { [id]: _removed, ...rest } = trips;
-    update(rest);
+    setOpenId(null);
+    forgetTrip(id);
     void removeTripAttachments(id).catch(() => undefined);
   };
 
-  if (!trips) return <div className="splash" />;
+  if (!loaded) return <div className="splash" />;
   const open = openId ? trips[openId] : undefined;
 
   return (
@@ -107,6 +123,8 @@ export function App() {
             setOpenId(null);
             setOpenDay(undefined);
           }}
+          onSend={() => send(open)}
+          onDeleted={() => deleteTrip(open.id)}
         />
       ) : (
         <TripList
@@ -114,6 +132,8 @@ export function App() {
           now={now}
           onOpen={setOpenId}
           onImport={() => fileInput.current?.click()}
+          onCreate={addTrip}
+          onSend={send}
           onDemo={() => addTrip(demoTrip())}
           onDelete={deleteTrip}
         />

@@ -109,7 +109,10 @@ export const useStore = create<State>()(
         deleteTrip: (tripId) =>
           set((s) => {
             const { [tripId]: _removed, ...rest } = s.trips;
-            return { trips: rest, deleted: s.synced[tripId] ? [...s.deleted, tripId] : s.deleted };
+            const { [tripId]: known, ...synced } = s.synced;
+            const { [tripId]: _base, ...bases } = s.bases;
+            // Forgotten as synced: a copy sent back from the phone must not look deleted elsewhere.
+            return { trips: rest, synced, bases, deleted: known ? [...s.deleted, tripId] : s.deleted };
           }),
         updateTrip: (tripId, patch) => mutate(tripId, (t) => ({ ...t, ...patch })),
         addItem: (tripId, item, container, index) => reorder(tripId, (t) => ops.addItem(t, item, container, index)),

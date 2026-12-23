@@ -7,7 +7,9 @@ import type { PlaceResult, RouteOut } from "./google";
  * Photon (search), Overpass (nearby places), FOSSGIS OSRM (routing) and Open-Meteo (elevation).
  * They are community-run: fine for personal planning, not for heavy traffic.
  */
-const HEADERS = { "User-Agent": "TripDeck/0.1 (personal trip planner; https://github.com/)" };
+// The phone app calls them from its WebView, which sends its own User-Agent.
+const HEADERS: Record<string, string> =
+  typeof window === "undefined" ? { "User-Agent": "TripDeck/0.1 (personal trip planner; https://github.com/)" } : {};
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
@@ -194,6 +196,9 @@ const OVERPASS_MIRRORS = [
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ];
 
+/** On the phone someone is watching the spinner, so a server that does not answer is given up sooner. */
+const OVERPASS_TIMEOUT_MS = typeof window === "undefined" ? 30_000 : 12_000;
+
 async function overpass(query: string): Promise<{ elements?: OverpassElement[] }> {
   let lastError: unknown;
   for (const url of OVERPASS_MIRRORS) {
@@ -202,7 +207,7 @@ async function overpass(query: string): Promise<{ elements?: OverpassElement[] }
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ data: query }),
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(OVERPASS_TIMEOUT_MS),
       });
       // Overloaded servers answer 200 with a "runtime error" remark and no elements.
       if (data.remark && !data.elements?.length) throw new HttpError(503, data.remark);

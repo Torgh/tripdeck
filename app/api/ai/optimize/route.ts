@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { bestOrder, evaluate, travelMatrix, type OptInput, type OptMetrics } from "@/lib/optimize";
+import { evaluate } from "@/lib/optimize";
+import { prepareDay } from "@/lib/optimizeDay";
 import { aiConfigured, structured } from "@/lib/server/claude";
 import { routeMatrix } from "@/lib/server/maps";
 import { translator, writeIn } from "@/lib/i18n";
 import { handle, HttpError, langSchema, latLngSchema, readBody } from "@/lib/server/http";
-import { dayDate, formatHm, parseHm } from "@/lib/time";
-import { legKey, ROUTABLE_MODES, MANUAL_MODES, type OpeningPeriod } from "@/lib/types";
+import { dayDate, formatHm } from "@/lib/time";
+import { ROUTABLE_MODES, MANUAL_MODES, type OpeningPeriod } from "@/lib/types";
 
 export const maxDuration = 120;
 
@@ -78,31 +79,8 @@ export const POST = handle(async (req) => {
   if (ids.size !== input.items.length) throw new HttpError(400, "Stop ids must be unique.");
 
   const weekday = input.date ? dayDate(input.date, 0).getUTCDay() : undefined;
-  const nodes = [
-    ...(input.base ? [{ id: input.base.id ?? "START", at: input.base }] : []),
-    ...input.items.map((it) => ({ id: it.id, at: it, leavesFrom: it.leavesFrom })),
-  ];
   // Without a Google key (or over quota) the matrix falls back to straight-line estimates.
-  const { minutes, estimated } = await travelMatrix(nodes, input.mode, routeMatrix, (from, to) =>
-    input.manualLegs?.[legKey(from, to)],
-  );
-
-  const optInput: OptInput = {
-    stops: input.items.map((it) => ({
-      id: it.id,
-      durationMin: it.durationMin,
-      fixedStart: parseHm(it.fixedStart),
-      periods: it.openingPeriods,
-    })),
-    matrix: minutes,
-    hasStart: !!input.base,
-    dayStartMin: parseHm(input.dayStartTime) ?? 540,
-    weekday,
-  };
-
-  const currentIdx = input.items.map((_, i) => i);
-  const baselineIdx = bestOrder(optInput);
-  const toIds = (order: number[]) => order.map((i) => input.items[i].id);
+  const { minutes, estimated, optInput, currentIdx, baselineIdx, toIds, answer } = await prepareDay(input, routeMatrix);
   const labels = [...(input.base ? ["START"] : []), ...input.items.map((i) => i.id)];
 
   const prompt = {
@@ -158,20 +136,5 @@ export const POST = handle(async (req) => {
   const indexOf = new Map(input.items.map((it, i) => [it.id, i]));
   const proposedIdx = valid ? ai.order.map((id) => indexOf.get(id)!) : baselineIdx;
 
-  const metrics: Record<"current" | "baseline" | "proposed", OptMetrics> = {
-    current: evaluate(optInput, currentIdx),
-    baseline: evaluate(optInput, baselineIdx),
-    proposed: evaluate(optInput, proposedIdx),
-  };
-
-  return {
-    order: toIds(proposedIdx),
-    baselineOrder: toIds(baselineIdx),
-    reasoning: valid
-      ? ai.reasoning
-      : t("optimize.invalid"),
-    tips: ai.tips.slice(0, 3),
-    metrics,
-    estimated,
-  };
+  return answer(proposedIdx, valid ? ai.reasoning : t("optimize.invalid"), ai.tips.slice(0, 3));
 });
