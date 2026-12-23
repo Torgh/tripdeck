@@ -17,12 +17,13 @@ import type { Todo } from "@/lib/todo";
 import type { ContainerId, Trip } from "@/lib/types";
 import { AskClaudeDialog } from "./AskClaudeDialog";
 import { PhoneJournal } from "./PhoneJournal";
+import { ExpenseDialog } from "@/components/ExpenseForm";
 
 export type Dialog =
   | { kind: "editor"; target: EditorTarget }
   | { kind: "suggest"; container: ContainerId; anchorItemId?: string }
   | { kind: "optimize"; dayId: string }
-  | { kind: "ask" | "journal"; day?: number }
+  | { kind: "ask" | "journal" | "expense"; day?: number }
   | { kind: "settings" | "todo" | "budget" | "entry" | "climate" | "summary" | "outline" | "share" | "packing" };
 
 /**
@@ -66,6 +67,8 @@ export function TripDialogs({
       return <TripSettings trip={trip} onDeleted={onDeleted} onClose={close} />;
     case "budget":
       return budget ? <BudgetDialog trip={trip} budget={budget} onEdit={edit} onClose={close} /> : null;
+    case "expense":
+      return <ExpenseDialog trip={trip} currency={budget?.currency ?? "EUR"} day={dialog.day} onClose={close} />;
     case "entry":
       return <EntryDialog trip={trip} onClose={close} />;
     case "outline":

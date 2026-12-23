@@ -12,11 +12,13 @@ export function BudgetView({
   budget,
   onDay,
   onEdit,
+  onExpense,
 }: {
   trip: Trip;
   budget: Budget;
   onDay: (dayIndex: number) => void;
   onEdit: () => void;
+  onExpense: () => void;
 }) {
   const t = useT();
   const lang = useLang();
@@ -51,6 +53,10 @@ export function BudgetView({
             </div>
           </>
         ) : null}
+        <button className="btn primary" onClick={onExpense}>
+          <Icon name="plus" />
+          {t("budgetDialog.newExpense")}
+        </button>
         <button className="btn" onClick={onEdit}>
           <Icon name="edit" />
           {t("phone.editBudget")}

@@ -46,7 +46,7 @@ const ENTRY_TAB = -3;
 const REMINDERS_TAB = -4;
 
 /** Which menu is open: the trip's, the day's, a card's, or the days a card can be moved to. */
-type Sheet = { kind: "trip" | "day" } | { kind: "card" | "move"; itemId: string };
+type Sheet = { kind: "trip" | "day" | "add" } | { kind: "card" | "move"; itemId: string };
 
 /**
  * Open: the map above the plan (beside it, held sideways). Collapsed: a "Show map" bar. Full: the
@@ -251,6 +251,18 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
     onDragStart: () => (touch.current = null),
   };
 
+  // On the way one adds what was spent and how the day went as often as places; before it, only places.
+  const underway = today !== undefined || ended;
+  const addPlace = () => setDialog({ kind: "editor", target: { kind: "new", container } });
+  /** The day on the screen, unless it is still to come. */
+  const spentOn = selected >= 0 && (today === undefined || selected <= today) ? selected : today;
+  const addExpense = () => setDialog({ kind: "expense", day: spentOn });
+  const onAdd = () => {
+    if (selected === BUDGET_TAB) addExpense();
+    else if (underway && selected >= 0) setSheet({ kind: "add" });
+    else addPlace();
+  };
+
   const touch = useRef<{ x: number; y: number } | null>(null);
   const last = trip.days.length - 1;
   const located = selected >= 0 ? trip.days[selected].itemIds.filter((id) => trip.items[id]?.location).length : 0;
@@ -430,7 +442,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
           ) : selected === ENTRY_TAB ? (
             <EntryView trip={trip} entry={trip.entry} onEdit={() => setDialog({ kind: "entry" })} />
           ) : selected === BUDGET_TAB && budget ? (
-            <BudgetView trip={trip} budget={budget} onDay={select} onEdit={() => setDialog({ kind: "budget" })} />
+            <BudgetView trip={trip} budget={budget} onDay={select} onEdit={() => setDialog({ kind: "budget" })} onExpense={addExpense} />
           ) : selected < 0 ? (
             <IdeasView {...actions} trip={trip} highlightId={highlightId} onSelect={setHighlightId} />
           ) : (
@@ -455,12 +467,8 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
             />
           )}
         </main>
-        {selected >= IDEAS_TAB && (
-          <button
-            className="fab"
-            aria-label={t("board.addCard")}
-            onClick={() => setDialog({ kind: "editor", target: { kind: "new", container } })}
-          >
+        {(selected >= IDEAS_TAB || selected === BUDGET_TAB) && (
+          <button className="fab" aria-label={t("phone.addTitle")} onClick={onAdd}>
             <Icon name="plus" size={26} />
           </button>
         )}
@@ -492,6 +500,17 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
               { icon: "export", label: t("phone.sendToPc"), hint: t("phone.sendToPcHint"), onSelect: onSend },
               !!trip.startDate && { icon: "export", label: t("exportMenu.ics"), hint: t("exportMenu.icsHint"), onSelect: exportCalendar },
               { icon: "export", label: t("exportMenu.share"), hint: t("exportMenu.shareHint"), onSelect: () => setDialog({ kind: "share" }) },
+            ]}
+          />
+        )}
+        {sheet?.kind === "add" && (
+          <ActionSheet
+            title={t("phone.addTitle")}
+            onClose={() => setSheet(undefined)}
+            actions={[
+              { icon: "wallet", label: t("phone.addExpense"), onSelect: addExpense },
+              { icon: "book", label: t("phone.addJournal"), onSelect: () => setDialog({ kind: "journal", day: spentOn }) },
+              { icon: "map", label: t("phone.addPlace"), onSelect: addPlace },
             ]}
           />
         )}

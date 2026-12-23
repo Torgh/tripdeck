@@ -3,6 +3,7 @@ import { plural } from "./plural";
 /** English, the reference: every other language has the same keys (see Messages). */
 export const en = {
   undo: {
+    expenseAdded: "Expense added: {amount}",
     button: "Undo",
     moved: "Moved \"{title}\"",
     deleted: "Deleted \"{title}\"",
@@ -499,6 +500,8 @@ export const en = {
       "Or paste a confirmation into the chat. Each booking lands on the right day within a few seconds. Set up the TripDeck MCP server in <a>Settings</a>; for in-app import add an Anthropic API key there.",
   },
   budgetDialog: {
+    newExpense: "New expense",
+    addAmount: "Add {amount}",
     expenses: "🧾 Spent during the trip",
     spentOf: "Spent {spent} of {planned} planned",
     spentParts: "bookings paid {paid} + expenses {expenses}",
@@ -627,6 +630,10 @@ export const en = {
     resizeHint: "Drag to resize · double-click to hide the map",
   },
   phone: {
+    addTitle: "Add",
+    addPlace: "A place or a booking",
+    addExpense: "An expense",
+    addJournal: "Journal: a note or photos",
     importNote: "Importing a newer export of a trip updates it and keeps the changes made on this phone.",
     newTripNote: "The trip is kept on this phone; send it to your PC from its menu.",
     addTrip: "Add a trip",

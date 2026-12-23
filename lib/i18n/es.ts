@@ -3,6 +3,7 @@ import { plural } from "./plural";
 
 export const es: Messages = {
   undo: {
+    expenseAdded: "Gasto añadido: {amount}",
     button: "Deshacer",
     moved: "«{title}» movida",
     deleted: "«{title}» eliminada",
@@ -505,6 +506,8 @@ export const es: Messages = {
       "O pega una confirmación en el chat. Cada reserva cae en el día correcto en unos segundos. Configura el servidor MCP de TripDeck en <a>Ajustes</a>; para importar en la app, añade allí una clave de API de Anthropic.",
   },
   budgetDialog: {
+    newExpense: "Nuevo gasto",
+    addAmount: "Añadir {amount}",
     expenses: "🧾 Gastos durante el viaje",
     spentOf: "Gastado {spent} de {planned} previstos",
     spentParts: "reservas pagadas {paid} + gastos {expenses}",
@@ -636,6 +639,10 @@ export const es: Messages = {
     resizeHint: "Arrastra para cambiar el tamaño · doble clic para ocultar el mapa",
   },
   phone: {
+    addTitle: "Añadir",
+    addPlace: "Un lugar o una reserva",
+    addExpense: "Un gasto",
+    addJournal: "Diario: una nota o fotos",
     importNote: "Importar una exportación más reciente actualiza el viaje y conserva los cambios hechos en este teléfono.",
     newTripNote: "El viaje se guarda en este teléfono; envíalo a tu PC desde su menú.",
     addTrip: "Añadir un viaje",
