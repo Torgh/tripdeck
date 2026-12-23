@@ -40,7 +40,7 @@ import { useVoucherSyncFor } from "./voucherSync";
 const MapView = lazy(() => import("./MapView").then((m) => ({ default: m.MapView })));
 const TripDialogs = lazy(() => import("./TripDialogs").then((m) => ({ default: m.TripDialogs })));
 
-const IDEAS_TAB = -1;
+export const IDEAS_TAB = -1;
 const BUDGET_TAB = -2;
 const ENTRY_TAB = -3;
 const REMINDERS_TAB = -4;

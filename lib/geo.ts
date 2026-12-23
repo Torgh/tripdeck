@@ -62,7 +62,12 @@ export function decodePolyline(encoded: string): LatLng[] {
  * Handles `@lat,lng,zoom`, `!3dlat!4dlng`, `?q=lat,lng` and `query=lat,lng` forms.
  */
 export function parseCoordinates(input: string): LatLng | undefined {
-  const text = decodeURIComponent(input.trim());
+  let text = input.trim();
+  try {
+    text = decodeURIComponent(text);
+  } catch {
+    // A stray "%", e.g. "50% off": read as it is.
+  }
   const patterns = [
     /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
     /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
