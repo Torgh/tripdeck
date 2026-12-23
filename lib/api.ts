@@ -19,6 +19,9 @@ export function answerLocally(api: LocalApi | undefined) {
   localApi = api;
 }
 
+/** Whether TripDeck's own server is there: in the web app, not in the phone app. */
+export const hasServer = () => !localApi;
+
 /** POSTs JSON to one of the app's API routes and throws the server's `{ error }` message on failure. */
 export async function postJSON<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
   if (localApi) {

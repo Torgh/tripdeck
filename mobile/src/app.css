@@ -1747,3 +1747,14 @@ select.paid-by {
 .expense-form .split-people .btn {
   grid-column: auto;
 }
+
+/* Vouchers on Google Drive too: the switch in the sync dialog. */
+.drive-vouchers {
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  font-weight: 400;
+}

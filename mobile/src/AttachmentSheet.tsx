@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Item } from "@/lib/types";
 import { itemIcon } from "@/lib/types";
 import { useT } from "@/lib/useLang";
-import { addAttachment, AttachmentError, removeAttachment, type Attachment } from "./attachments";
+import { addAttachment, AttachmentError, type Attachment } from "./attachments";
+import { removeAttachment, syncVouchers, useVoucherSync } from "./voucherSync";
+import { useDrive } from "./drive";
 
 /**
  * One object URL per picture, made once and kept: a few vouchers per trip, so nothing worth freeing –
@@ -33,7 +35,7 @@ function useBack(onBack: () => void) {
   }, [onBack]);
 }
 
-/** A card's vouchers, tickets and QR codes: add, open full screen, remove. Kept on this phone only. */
+/** A card's vouchers, tickets and QR codes: add, open full screen, remove. On Google Drive too when that is switched on. */
 export function AttachmentSheet({
   tripId,
   item,
@@ -52,6 +54,8 @@ export function AttachmentSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [viewing, setViewing] = useState<Attachment>();
+  const signedIn = useDrive((s) => !!s.email);
+  const onDrive = useVoucherSync((s) => s.on) && signedIn;
   useBack(viewing ? () => setViewing(undefined) : onClose);
   const firstPages = useMemo(() => attachments.map((a) => a.pages[0]), [attachments]);
   const thumbs = useUrls(firstPages);
@@ -67,6 +71,7 @@ export function AttachmentSheet({
     } finally {
       setBusy(false);
       onChanged();
+      void syncVouchers([tripId]);
     }
   };
 
@@ -98,8 +103,8 @@ export function AttachmentSheet({
                 className="icon-btn danger"
                 aria-label={t("attachments.remove", { name: a.name })}
                 onClick={async () => {
-                  if (!confirm(t("attachments.removeConfirm", { name: a.name }))) return;
-                  await removeAttachment(a.id);
+                  if (!confirm(t(a.ref ? "attachments.removeEverywhere" : "attachments.removeConfirm", { name: a.name }))) return;
+                  await removeAttachment(a);
                   onChanged();
                 }}
               >
@@ -112,7 +117,7 @@ export function AttachmentSheet({
         <button className="btn primary wide" disabled={busy} onClick={() => input.current?.click()}>
           {busy ? t("attachments.adding") : t("attachments.add")}
         </button>
-        <p className="muted small">{t("attachments.privacy")}</p>
+        <p className="muted small">{t(onDrive ? "attachments.privacyDrive" : "attachments.privacy")}</p>
         {/* No `accept` filter beyond the kinds: cloud apps often hand over PDFs without a type. */}
         <input
           ref={input}

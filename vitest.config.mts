@@ -24,6 +24,8 @@ export default defineConfig({
         // Browser-only glue (React hooks, fetch helpers) – exercised in the app, not in unit tests.
         "lib/hooks.ts",
         "lib/useRates.ts",
+        "lib/useForecast.ts",
+        "lib/useVouchers.ts",
         "lib/api.ts",
         "lib/config.ts",
         "lib/useTheme.ts",

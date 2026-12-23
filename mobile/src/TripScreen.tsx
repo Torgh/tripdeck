@@ -34,6 +34,7 @@ import { remindersOf } from "./notify";
 import { RemindersView } from "./RemindersView";
 import { DayView, IdeasView, type PlanActions } from "./DayView";
 import type { Dialog } from "./TripDialogs";
+import { useVoucherSyncFor } from "./voucherSync";
 
 // The map library is big; load it only once a trip is open so the trip list starts instantly.
 const MapView = lazy(() => import("./MapView").then((m) => ({ default: m.MapView })));
@@ -184,6 +185,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
   const reminders = useMemo(() => remindersOf(trip, lang, now), [trip, lang, now]);
   const packed = packingProgress(trip);
   const { byItem: attachments, reload: reloadAttachments } = useAttachments(trip.id);
+  useVoucherSyncFor(trip.id);
   const [attachFor, setAttachFor] = useState<string>();
   const attach = useMemo(
     () => ({ count: (itemId: string) => attachments.get(itemId)?.length ?? 0, open: setAttachFor }),

@@ -4,6 +4,7 @@ import { assertLocal, handle, HttpError, readBody } from "@/lib/server/http";
 import { saveIfUnchanged } from "@/lib/server/tripLock";
 import { assertTripId, tripStore } from "@/lib/server/tripStore";
 import type { Trip } from "@/lib/types";
+import { voucherStore } from "@/lib/server/voucherStore";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -52,5 +53,7 @@ export const DELETE = handle<Ctx>(async (req, { params }) => {
   const { id } = await params;
   assertTripId(id);
   await tripStore().delete(id);
+  // The trip is gone; vouchers that could not follow it are only left over.
+  await voucherStore().deleteTrip(id).catch((err) => console.warn("Could not delete the trip's vouchers:", err));
   return { ok: true };
 });

@@ -7,6 +7,7 @@ import { importOnPhone } from "@/lib/roundTrip";
 import { HttpError } from "@/lib/server/errors";
 import { forgetStorage, syncNow, syncWith, useServerSync } from "@/lib/sync";
 import { copiesOf } from "./storage";
+import { DriveVouchers } from "@/lib/vouchers";
 
 /** mobile/android/…/GoogleAuthPlugin.java */
 interface GoogleAuth {
@@ -48,7 +49,7 @@ async function accessToken(email?: string, interactive = false): Promise<string>
 }
 
 /** fetch() for Google Drive, with failures as HttpErrors; 404 is returned to the caller. */
-async function driveFetch(url: string, init: RequestInit = {}, retry = true): Promise<Response> {
+export async function driveFetch(url: string, init: RequestInit = {}, retry = true): Promise<Response> {
   let bearer: string;
   try {
     bearer = await accessToken(useDrive.getState().email);
@@ -93,7 +94,11 @@ syncWith({
     await store.put(trip);
     return {};
   },
-  delete: (id) => newStore().delete(id),
+  async delete(id) {
+    await newStore().delete(id);
+    // Also those only the PC added. The trip is gone; what could not follow it is only left over.
+    await new DriveVouchers((url, init) => driveFetch(url, init)).deleteTrip(id).catch((err) => console.warn("Could not delete the vouchers:", err));
+  },
   // A trip imported from a file earlier: changes made here and on the PC since are both kept.
   join: (here, there) => importOnPhone(there, here, copiesOf(here.id)),
 });

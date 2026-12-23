@@ -133,7 +133,7 @@ export function oneDriveTripsFolder(): string | undefined {
 }
 
 /** fetch() with the provider's token, turning failures into HttpErrors. 404 is returned to the caller. */
-async function cloudFetch(url: string, init: RequestInit = {}): Promise<Response> {
+export async function cloudFetch(url: string, init: RequestInit = {}): Promise<Response> {
   const label = "Google Drive";
   const token = await accessToken("google");
   if (!token) throw new HttpError(401, `${label} is not connected.`);

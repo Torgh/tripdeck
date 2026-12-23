@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useVoucherSync } from "./voucherSync";
 
 /**
- * Vouchers, tickets, boarding passes and QR codes kept with a card, on this phone only: they are in
- * the app's own storage (IndexedDB), work offline and never leave the phone – not even in an export.
+ * Vouchers, tickets, boarding passes and QR codes kept with a card on this phone: they are in the app's
+ * own storage (IndexedDB) and work offline. They leave the phone only when their sync with Google Drive
+ * is switched on (voucherSync.ts), and are never in an export.
  * A PDF is turned into one picture per page when it is added, so it opens without a PDF viewer.
  */
 export interface Attachment {
@@ -13,6 +15,11 @@ export interface Attachment {
   addedAt: string;
   /** The pictures to show: the image itself, or the PDF's pages. */
   pages: Blob[];
+  /** The PDF the pages are of; not on PDFs added before it was kept. */
+  original?: Blob;
+  /** Its file on Google Drive, and the account it is in, once uploaded. */
+  ref?: string;
+  account?: string;
 }
 
 /** A PDF with more pages than this keeps only the first ones (vouchers are one or two). */
@@ -54,13 +61,14 @@ export function tripAttachments(tripId: string): Promise<Attachment[]> {
   return run("readonly", (s) => s.index("trip").getAll(tripId) as IDBRequest<Attachment[]>);
 }
 
-export function removeAttachment(id: string): Promise<undefined> {
+/** Only from this phone; `removeAttachment` in voucherSync.ts also takes it off Drive. */
+export function deleteLocal(id: string): Promise<undefined> {
   return run("readwrite", (s) => s.delete(id) as IDBRequest<undefined>);
 }
 
 /** Everything kept for a trip that was removed from the phone. */
 export async function removeTripAttachments(tripId: string): Promise<void> {
-  for (const a of await tripAttachments(tripId)) await removeAttachment(a.id);
+  for (const a of await tripAttachments(tripId)) await deleteLocal(a.id);
 }
 
 /** Whether a file is a PDF, by its type or – cloud apps often send none – its name. */
@@ -106,31 +114,38 @@ export class AttachmentError extends Error {
   }
 }
 
-/** Keeps a picture or PDF with a card. */
-export async function addAttachment(tripId: string, itemId: string, file: File): Promise<Attachment> {
+export async function saveAttachment(a: Attachment): Promise<void> {
+  await run("readwrite", (s) => s.put(a));
+}
+
+/** The pictures to show for a file, and the PDF itself to keep. */
+export async function pagesOf(file: File): Promise<Pick<Attachment, "pages" | "original">> {
   if (file.size > MAX_FILE_BYTES) throw new AttachmentError("tooBig");
-  let pages: Blob[];
   if (isPdf(file)) {
     try {
-      pages = await pdfPages(file);
+      return { pages: await pdfPages(file), original: file };
     } catch (err) {
       console.warn("Could not read the PDF:", err);
       throw new AttachmentError("unreadable");
     }
-  } else if (file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|heic)$/i.test(file.name)) {
-    pages = [file];
-  } else {
-    throw new AttachmentError("notSupported");
   }
+  if (file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|heic)$/i.test(file.name)) {
+    return { pages: [file] };
+  }
+  throw new AttachmentError("notSupported");
+}
+
+/** Keeps a picture or PDF with a card. */
+export async function addAttachment(tripId: string, itemId: string, file: File): Promise<Attachment> {
   const attachment: Attachment = {
     id: crypto.randomUUID(),
     tripId,
     itemId,
     name: file.name,
     addedAt: new Date().toISOString(),
-    pages,
+    ...(await pagesOf(file)),
   };
-  await run("readwrite", (s) => s.put(attachment));
+  await saveAttachment(attachment);
   return attachment;
 }
 
@@ -145,6 +160,7 @@ export function useAttach() {
 export function useAttachments(tripId: string) {
   const [byItem, setByItem] = useState<Map<string, Attachment[]>>(new Map());
   const [version, setVersion] = useState(0);
+  const synced = useVoucherSync((s) => s.version);
   useEffect(() => {
     let live = true;
     tripAttachments(tripId)
@@ -157,7 +173,7 @@ export function useAttachments(tripId: string) {
     return () => {
       live = false;
     };
-  }, [tripId, version]);
+  }, [tripId, version, synced]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { byItem, reload };
 }

@@ -14,6 +14,7 @@ import { sendTrip, shareDownloads } from "./share";
 import { forgetTrip, importFromPc, loadTrips } from "./storage";
 import { TripList } from "./TripList";
 import { TripScreen } from "./TripScreen";
+import { loadVoucherSync } from "./voucherSync";
 
 export function App() {
   const t = useT();
@@ -30,7 +31,7 @@ export function App() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    Promise.all([loadTrips(), loadDrive()]).then(() => setLoaded(true));
+    Promise.all([loadTrips(), loadDrive(), loadVoucherSync()]).then(() => setLoaded(true));
   }, []);
   useDriveSync(loaded);
   const [driveOpen, setDriveOpen] = useState(false);

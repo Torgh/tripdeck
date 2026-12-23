@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
-import { postJSON } from "@/lib/api";
+import { hasServer, postJSON } from "@/lib/api";
 import { centroid } from "@/lib/geo";
 import { formatMoney, parsePrice } from "@/lib/money";
 import { rentalSummary } from "@/lib/rentals";
@@ -43,6 +43,7 @@ import type { PlaceResult } from "@/lib/server/google";
 import { Modal, Spinner } from "./Modal";
 import { PlaceSearch } from "./PlaceSearch";
 import { bookingChoices, bookingHolder, bookingParts } from "@/lib/sharedBooking";
+import { Vouchers } from "./Vouchers";
 
 export type EditorTarget =
   | { kind: "new"; container: ContainerId; type?: ItemType }
@@ -775,6 +776,8 @@ export function ItemEditor({
               </label>
             </div>}
           </fieldset>}
+
+          {existing && hasServer() && <Vouchers tripId={trip.id} itemId={existing.id} />}
 
           <label>
             {t("editor.notes")}
