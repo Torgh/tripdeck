@@ -1,6 +1,7 @@
 import { nanoid } from "nanoid";
 import { computeTripTimeline } from "./timeline";
 import { IDEAS, type ContainerId, type Day, type Item, type TravelMode, type Trip } from "./types";
+import { handOverBooking } from "./sharedBooking";
 
 /** Pure trip operations shared by the browser store and the MCP server. */
 
@@ -104,8 +105,8 @@ export function copyTrip(trip: Trip, name: string): Trip {
     Object.values(plan.items).map((item) => {
       const next: Item = { ...item };
       if (item.booking) {
-        const { provider, url, price, onSite, cash } = item.booking;
-        const kept = Object.entries({ provider, url, price, onSite, cash }).filter(([, v]) => v !== undefined);
+        const { provider, url, price, onSite, cash, partOf } = item.booking;
+        const kept = Object.entries({ provider, url, price, onSite, cash, partOf }).filter(([, v]) => v !== undefined);
         if (kept.length) next.booking = Object.fromEntries(kept);
         else delete next.booking;
       }
@@ -181,7 +182,8 @@ export function moveItem(trip: Trip, itemId: string, container: ContainerId, ind
   return withContainers(detached, { [target]: insertAt(containers[target], itemId, index) });
 }
 
-export function removeItem(trip: Trip, itemId: string): Trip {
+export function removeItem(before: Trip, itemId: string): Trip {
+  const trip = handOverBooking(before, itemId);
   const { [itemId]: _removed, ...items } = trip.items;
   const legs = Object.fromEntries(Object.entries(trip.legs).filter(([k]) => !k.split(">").includes(itemId)));
   return { ...detach(trip, itemId), items, legs };

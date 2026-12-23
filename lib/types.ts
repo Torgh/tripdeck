@@ -185,6 +185,8 @@ export const BOOKING_STATUS_ICON: Record<BookingStatus, string> = {
 };
 
 export interface Booking {
+  /** Part of the booking on this other card (its id), which holds the number, the price and the status. */
+  partOf?: string;
   provider?: string;
   reference?: string;
   url?: string;

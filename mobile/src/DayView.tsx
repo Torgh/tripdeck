@@ -34,6 +34,7 @@ import { useLang, useT } from "@/lib/useLang";
 import type { Lang, T } from "@/lib/i18n";
 import { useAttach } from "./attachments";
 import { SortableList, SortableRow, type DragHandle } from "./Sortable";
+import { bookingHolder, withSharedBooking } from "@/lib/sharedBooking";
 
 /** What can be changed from the plan; the dialogs and menus themselves are in TripScreen. */
 export interface PlanActions {
@@ -453,7 +454,8 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
   const mode = entry?.fromId ? getLeg(trip, entry.fromId, entry.itemId).mode : defaultModeTo(trip, item.id);
   const nav = navigationUrl(item, mode);
   const pin = placeUrl(item);
-  const b = item.booking;
+  const holder = bookingHolder(trip, item);
+  const b = withSharedBooking(trip, item).booking;
   const links = [
     b?.url && { href: b.url, label: t("phoneDay.booking") },
     item.place?.websiteUri && { href: item.place.websiteUri, label: t("phoneDay.website") },
@@ -511,6 +513,7 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
             {item.tour?.stops.length ? (
               <div className="small">🗺️ {item.tour.stops.map((s) => s.name).join(" → ")}</div>
             ) : null}
+            {holder && <div className="muted small">🔗 {t("sharedBooking.partOf", { title: holder.title })}</div>}
             {b && (b.provider || b.reference || b.price || b.status || b.onSite) && (
               <div className="booking small">
                 {[

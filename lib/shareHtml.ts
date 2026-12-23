@@ -4,6 +4,7 @@ import { nightsOf } from "./stays";
 import { formatHm } from "./time";
 import type { DayTimeline } from "./timeline";
 import { meetingText, itemIcon, type Item, type Trip } from "./types";
+import { withSharedBooking } from "./sharedBooking";
 
 /**
  * A read-only copy of the plan as one self-contained web page, for travel companions: no app, no
@@ -59,7 +60,7 @@ export function tripShareHtml(trip: Trip, timelines: DayTimeline[], options: Sha
   const nights = nightsOf(trip);
 
   const card = (item: Item, times?: { start: number; end: number; fixed: boolean }) => {
-    const b = item.booking;
+    const b = withSharedBooking(trip, item).booking;
     const booking = [
       b?.status && t(`bookingStatus.${b.status}`),
       options.references && b?.provider,

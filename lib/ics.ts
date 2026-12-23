@@ -3,6 +3,7 @@ import { translator, type Lang } from "./i18n";
 import { dayDate, formatHm, isoDate, zonedTimeToUtc } from "./time";
 import type { DayTimeline } from "./timeline";
 import { headsFor, meetingText, itemIcon, type Item, type Trip } from "./types";
+import { withSharedBooking } from "./sharedBooking";
 
 /**
  * The trip as an iCalendar file (.ics) for Google Calendar, Outlook or the phone's calendar: one
@@ -97,8 +98,9 @@ export function tripCalendar(trip: Trip, timelines: DayTimeline[], { lang = "en"
   timelines.forEach((tl, d) => {
     const date = isoDate(dayDate(trip.startDate!, d));
     for (const e of tl.entries) {
-      const item = trip.items[e.itemId];
-      if (!item) continue;
+      const card = trip.items[e.itemId];
+      if (!card) continue;
+      const item = withSharedBooking(trip, card);
       const desc = description(item, t);
       const where = headsFor(item)?.address;
       const common = [

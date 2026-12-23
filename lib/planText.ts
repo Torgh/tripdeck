@@ -7,6 +7,7 @@ import { nightsOf } from "./stays";
 import { formatDuration, formatHm } from "./time";
 import { getLeg, type DayTimeline } from "./timeline";
 import { itemIcon, meetingText, type Item, type Trip } from "./types";
+import { withSharedBooking } from "./sharedBooking";
 
 /** What of the plan goes into a chat with an assistant that cannot open TripDeck itself. */
 export interface PlanTextOptions {
@@ -29,7 +30,7 @@ export function tripPlanText(trip: Trip, timelines: DayTimeline[], options: Plan
   const nights = nightsOf(trip);
 
   const details = (item: Item): string[] => {
-    const b = item.booking;
+    const b = withSharedBooking(trip, item).booking;
     const about = [
       itemSubtitle(item),
       meetingText(item) && `${t("meeting.title")}: ${meetingText(item)}`,

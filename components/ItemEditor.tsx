@@ -42,6 +42,7 @@ import type { Lang } from "@/lib/i18n";
 import type { PlaceResult } from "@/lib/server/google";
 import { Modal, Spinner } from "./Modal";
 import { PlaceSearch } from "./PlaceSearch";
+import { bookingChoices, bookingHolder, bookingParts } from "@/lib/sharedBooking";
 
 export type EditorTarget =
   | { kind: "new"; container: ContainerId; type?: ItemType }
@@ -123,6 +124,9 @@ export function ItemEditor({
     bookingOpen ||
     !BOOKING_OPTIONAL.has(draft.type) ||
     Object.values(draft.booking ?? {}).some((v) => v !== undefined && v !== "" && v !== false);
+  const holder = bookingHolder(trip, draft);
+  const choices = bookingChoices(trip, draft.id);
+  const parts = bookingParts(trip, draft.id);
   const dayIndex = trip.days.findIndex((d) => d.itemIds.includes(draft.id));
 
   const pickPlace = (p: PlaceResult) =>
@@ -714,7 +718,37 @@ export function ItemEditor({
           )}
           {draft.type !== "rental" && showBooking && <fieldset>
             <legend>{t("editor.booking")}</legend>
-            <div className="grid2">
+            {(choices.length > 0 || draft.booking?.partOf) && (
+              <label>
+                {t("sharedBooking.label")}
+                <select
+                  value={holder?.id ?? ""}
+                  onChange={(e) => {
+                    const { onSite, cash } = draft.booking ?? {};
+                    // Its own number and price would be the same ones twice.
+                    set({ booking: { ...(e.target.value ? { partOf: e.target.value } : {}), onSite, cash } });
+                  }}
+                >
+                  <option value="">{t("sharedBooking.own")}</option>
+                  {choices.map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {t("sharedBooking.partOf", { title: i.title })}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {holder && (
+              <div className="small muted">
+                {[holder.booking?.provider, holder.booking?.reference && `#${holder.booking.reference}`, holder.booking?.price]
+                  .filter(Boolean)
+                  .join(" · ")}
+                <br />
+                {t("sharedBooking.hint")}
+              </div>
+            )}
+            {parts.length > 0 && <div className="small muted">🔗 {t("sharedBooking.parts", { titles: parts.map((i) => i.title).join(", ") })}</div>}
+            {!holder && <div className="grid2">
               <label>
                 {t("editor.provider")}
                 <input
@@ -739,7 +773,7 @@ export function ItemEditor({
                   onChange={(e) => set({ booking: { ...draft.booking, url: e.target.value || undefined } })}
                 />
               </label>
-            </div>
+            </div>}
           </fieldset>}
 
           <label>
