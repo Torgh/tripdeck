@@ -10,9 +10,12 @@ const Widget = registerPlugin<{
   addListener(event: "open", listener: () => void): Promise<{ remove: () => Promise<void> }>;
 }>("Widget");
 
+/** The phone has the widget. */
+export const hasWidget = () => Capacitor.isNativePlatform();
+
 /** Gives the home screen widget the stops to come. */
 export async function syncWidget(trips: Trip[], lang: Lang): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
+  if (!hasWidget()) return;
   const t = translator(lang);
   try {
     await Widget.set({ stops: JSON.stringify(widgetStops(trips, lang)), navigate: t("phoneDay.navigateShort"), empty: t("phoneDay.widgetEmpty") });
@@ -23,7 +26,7 @@ export async function syncWidget(trips: Trip[], lang: Lang): Promise<void> {
 
 /** Tapping the widget opens its stop's day. */
 export function onWidgetTap(open: (tripId: string, day?: number) => void): () => void {
-  if (!Capacitor.isNativePlatform()) return () => undefined;
+  if (!hasWidget()) return () => undefined;
   const receive = () =>
     void Widget.takeTapped()
       .then(({ tripId, day }) => tripId && open(tripId, day))

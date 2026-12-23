@@ -983,6 +983,8 @@ export const pl: Messages = {
     forSome: "za: {names}",
   },
   vouchers: {
+    onSave: "Dodadzą się po zapisaniu karty.",
+    saveFailed: "Karta jest zapisana, ale nie wszystkie pliki udało się dodać: {error} Zapisz jeszcze raz, żeby ponowić.",
     title: "Vouchery i bilety",
     where: "Leżą tam, gdzie podróże, jako osobne pliki. Na telefonie widać je, gdy synchronizacja z Dyskiem Google obejmuje vouchery.",
     removeConfirm: "Usunąć „{name}”?",
@@ -1027,6 +1029,13 @@ export const pl: Messages = {
     settleWho: "Zaznacz, kto jechał i kto płacił",
     settled: "Wszyscy na zero",
     spent: "wydane {amount}",
+  },
+  hint: {
+    gotIt: "Rozumiem",
+    share: "Następnym razem szybciej: w Gmailu, galerii albo Mapach wybierz Udostępnij → TripDeck i wskaż kartę.",
+    voucherSync: "Te pliki mogą się otwierać także na komputerze, przez Twój Dysk Google.",
+    turnOn: "Włącz",
+    widget: "Następny punkt może być na ekranie głównym telefonu: przytrzymaj puste miejsce, potem Widżety → TripDeck.",
   },
   climate: {
     title: "🌤️ Klimat w miesiącach",

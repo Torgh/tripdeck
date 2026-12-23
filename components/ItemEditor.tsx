@@ -43,7 +43,8 @@ import type { PlaceResult } from "@/lib/server/google";
 import { Modal, Spinner } from "./Modal";
 import { PlaceSearch } from "./PlaceSearch";
 import { bookingChoices, bookingHolder, bookingParts } from "@/lib/sharedBooking";
-import { Vouchers } from "./Vouchers";
+import { NewVouchers, Vouchers } from "./Vouchers";
+import { addVoucher } from "@/lib/useVouchers";
 
 export type EditorTarget =
   | { kind: "new"; container: ContainerId; type?: ItemType }
@@ -118,6 +119,11 @@ export function ItemEditor({
   const [tab, setTab] = useState<"details" | "tips">(target.kind === "edit" && ai ? (target.tab ?? "details") : "details");
   const [tipsState, setTipsState] = useState<{ loading: boolean; error?: string }>({ loading: false });
 
+  /** Vouchers picked for a new card, sent once it is saved. */
+  const [files, setFiles] = useState<File[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string>();
+
   const set = (patch: Partial<Item>) => setDraft((d) => ({ ...d, ...patch }));
   // A viewpoint or a meal rarely has a booking: its empty section waits behind a button.
   const [bookingOpen, setBookingOpen] = useState(false);
@@ -191,12 +197,30 @@ export function ItemEditor({
     }
   };
 
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
     const fallback =
       draft.type === "rental" ? t("editor.rentalTitle", { vehicle: t(`vehicle.${draft.rental?.vehicle ?? "car"}`) }) : t("editor.untitled");
     const item: Item = { ...draft, title: draft.title.trim() || fallback };
-    if (existing) updateItem(trip.id, item.id, item);
+    // Already there after a try whose files did not all get through.
+    if (existing || trip.items[item.id]) updateItem(trip.id, item.id, item);
     else addItem(trip.id, item, container);
+    if (files.length) {
+      setSaving(true);
+      setSaveError(undefined);
+      let left = files;
+      try {
+        for (const file of files) {
+          await addVoucher(trip.id, item.id, file);
+          left = left.filter((f) => f !== file);
+        }
+      } catch (err) {
+        setFiles(left);
+        setSaveError((err as Error).message);
+        setSaving(false);
+        return;
+      }
+    }
     onClose();
   };
 
@@ -222,12 +246,13 @@ export function ItemEditor({
           <button className="btn" onClick={onClose}>
             {t("common.cancel")}
           </button>
-          <button className="btn primary" onClick={save}>
-            {t("common.save")}
+          <button className="btn primary" disabled={saving} onClick={save}>
+            {saving && <Spinner />} {t("common.save")}
           </button>
         </>
       }
     >
+      {saveError && <div className="issue warn">{t("vouchers.saveFailed", { error: saveError })}</div>}
       {existing && ai && (
         <div className="row">
           <button className={`btn small${tab === "details" ? " primary" : ""}`} onClick={() => setTab("details")}>
@@ -777,7 +802,8 @@ export function ItemEditor({
             </div>}
           </fieldset>}
 
-          {existing && hasServer() && <Vouchers tripId={trip.id} itemId={existing.id} />}
+          {hasServer() &&
+            (existing ? <Vouchers tripId={trip.id} itemId={existing.id} /> : <NewVouchers files={files} onChange={setFiles} />)}
 
           <label>
             {t("editor.notes")}

@@ -3,9 +3,10 @@ import type { Item } from "@/lib/types";
 import { itemIcon } from "@/lib/types";
 import { useT } from "@/lib/useLang";
 import { addAttachment, AttachmentError, type Attachment } from "./attachments";
-import { removeAttachment, syncVouchers, useVoucherSync } from "./voucherSync";
+import { setVoucherSync, removeAttachment, syncVouchers, useVoucherSync } from "./voucherSync";
 import { useDrive } from "./drive";
 import { urlOfBlob } from "./blobUrl";
+import { Hint } from "./Hint";
 
 function useUrls(blobs: Blob[]): string[] {
   return useMemo(() => blobs.map(urlOfBlob), [blobs]);
@@ -105,6 +106,13 @@ export function AttachmentSheet({
             </li>
           ))}
         </ul>
+        {/* One at a time, once there is something to keep. */}
+        {attachments.length > 0 &&
+          (signedIn && !signInAgain && !onDrive ? (
+            <Hint id="voucherSync" text={t("hint.voucherSync")} action={{ label: t("hint.turnOn"), onSelect: () => void setVoucherSync(true) }} />
+          ) : (
+            <Hint id="share" text={t("hint.share")} />
+          ))}
         {error && <div className="issue warn">{error}</div>}
         <button className="btn primary wide" disabled={busy} onClick={() => input.current?.click()}>
           {busy ? t("attachments.adding") : t("attachments.add")}

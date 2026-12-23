@@ -948,6 +948,8 @@ export const es: Messages = {
     forSome: "para: {names}",
   },
   vouchers: {
+    onSave: "Se añaden al guardar la tarjeta.",
+    saveFailed: "La tarjeta está guardada, pero no se pudieron añadir todos los archivos: {error} Guarda otra vez para reintentarlo.",
     title: "Vales y billetes",
     where: "Se guardan donde tus viajes, como archivos aparte. En el teléfono aparecen si la sincronización con Google Drive incluye los vales.",
     removeConfirm: "¿Quitar «{name}»?",
@@ -992,6 +994,13 @@ export const es: Messages = {
     settleWho: "Indica quién viajó y quién pagó",
     settled: "Todos en paz",
     spent: "{amount} gastados",
+  },
+  hint: {
+    gotIt: "Entendido",
+    share: "La próxima vez, más rápido: en Gmail, la galería o Maps elige Compartir → TripDeck y escoge la tarjeta.",
+    voucherSync: "También se pueden abrir en el ordenador, a través de tu Google Drive.",
+    turnOn: "Activar",
+    widget: "La próxima parada puede estar en la pantalla de inicio: mantén pulsado un hueco y elige Widgets → TripDeck.",
   },
   climate: {
     title: "🌤️ Clima por meses",

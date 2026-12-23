@@ -938,6 +938,8 @@ export const en = {
     forSome: "for {names}",
   },
   vouchers: {
+    onSave: "Added when you save the card.",
+    saveFailed: "The card is saved, but not every file could be added: {error} Save again to retry.",
     title: "Vouchers & tickets",
     where: "Kept where your trips are, as files of their own. On the phone they show when its Google Drive sync includes vouchers.",
     removeConfirm: "Remove “{name}”?",
@@ -982,6 +984,13 @@ export const en = {
     settleWho: "Say who travelled and who paid",
     settled: "Everybody is even",
     spent: "{amount} spent",
+  },
+  hint: {
+    gotIt: "Got it",
+    share: "Quicker next time: in Gmail, the gallery or Maps choose Share → TripDeck, and pick the card there.",
+    voucherSync: "These can open on your computer too, through your Google Drive.",
+    turnOn: "Turn on",
+    widget: "The next stop can be on your home screen: hold an empty spot on it, then Widgets → TripDeck.",
   },
   climate: {
     title: "🌤️ Climate by month",
