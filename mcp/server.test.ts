@@ -195,6 +195,14 @@ describe.skipIf(!bun)("MCP server", () => {
     expect((await call("update_packing", { trip_id: tripId, remove: ["nope"] })).isError).toBe(true);
     await ok("update_packing", { trip_id: tripId, remove: [snorkel] });
 
+    await ok("update_trip", { trip_id: tripId, travellers: ["Ala", "Bartek"] });
+    const shared = await ok("add_expense", { trip_id: tripId, amount: "€40", paid_by: "ala" });
+    expect(await ok("get_trip", { trip_id: tripId })).toContain("💸 Bartek owes Ala €20");
+    expect((await call("add_expense", { trip_id: tripId, amount: "€4", paid_by: "Nobody" })).isError).toBe(true);
+    expect((await call("update_trip", { trip_id: tripId, travellers: ["Bartek"] })).isError).toBe(true);
+    await ok("remove_expense", { trip_id: tripId, expense_id: idIn(shared, /\[([\w-]+)\]/) });
+    await ok("update_trip", { trip_id: tripId, travellers: [] });
+
     // The route in broad strokes, laid over the days.
     expect(
       await ok("set_outline", {

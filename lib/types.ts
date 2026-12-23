@@ -195,6 +195,8 @@ export interface Booking {
   status?: BookingStatus;
   /** Already paid – the budget splits paid from still to pay. */
   paid?: boolean;
+  /** The traveller (id) who paid it. */
+  paidBy?: string;
   /**
    * Still to pay at the place itself, as written with its currency: "600 MXN" (a cenote's entrance,
    * a park fee). Counted in the budget as still to pay, apart from `price`.
@@ -411,6 +413,18 @@ export interface Expense {
   kind: ExpenseKind;
   note?: string;
   createdAt: string;
+  /** The traveller (id) who paid. */
+  paidBy?: string;
+  /** The travellers (ids) it was for; none: everybody. */
+  sharedBy?: string[];
+  /** `paidBy` giving money back to `sharedBy`: settles the split, costs the trip nothing. */
+  settlement?: boolean;
+}
+
+/** Somebody who goes on the trip, for sharing its costs. */
+export interface Traveller {
+  id: string;
+  name: string;
 }
 
 export type PackGroup = "documents" | "clothes" | "health" | "tech" | "dive" | "other";
@@ -447,6 +461,8 @@ export interface Trip {
   entry?: EntryCheck;
   /** What was spent during the trip beyond the bookings, keyed by id. */
   expenses?: Record<string, Expense>;
+  /** Who goes, keyed by id. */
+  travellers?: Record<string, Traveller>;
   /** What to pack, keyed by id. */
   packing?: Record<string, PackItem>;
   days: Day[];

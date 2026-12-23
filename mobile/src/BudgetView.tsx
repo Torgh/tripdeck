@@ -1,8 +1,10 @@
 import { Icon } from "@/components/Icon";
-import { formatMoney, type Budget, type BudgetLine } from "@/lib/money";
+import { useRates } from "@/lib/hooks";
+import { foreignCurrencies, formatMoney, tripSpending, type Budget, type BudgetLine } from "@/lib/money";
 import { tripDayTitle } from "@/lib/itinerary";
 import { ITEM_TYPE_ICON, itemIcon, type ItemType, type Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
+import { tripSplit } from "@/lib/split";
 
 /** What the trip costs: totals, paid and still to pay, per day and per kind. */
 export function BudgetView({
@@ -20,6 +22,8 @@ export function BudgetView({
   const lang = useLang();
   const m = (n: number) => formatMoney(n, budget.currency, lang);
   const { limit, total } = budget;
+  const rates = useRates(budget.currency, foreignCurrencies(trip, budget.currency).length > 0);
+  const split = tripSplit(trip, budget, tripSpending(trip, budget, rates));
   const byType = (Object.entries(budget.byType) as [ItemType, number][]).sort((a, b) => b[1] - a[1]);
   const toPay = budget.lines.filter((l) => !l.paid);
 
@@ -52,6 +56,25 @@ export function BudgetView({
           {t("phone.editBudget")}
         </button>
       </section>
+
+      {split && (split.transfers.length > 0 || split.unassigned > 0) && (
+        <section>
+          <h3 className="budget-heading">{t("split.title")}</h3>
+          <ul className="budget-list">
+            {split.transfers.map((x) => (
+              <li key={`${x.from.id}-${x.to.id}`}>
+                <button onClick={onEdit}>
+                  <span className="grow">
+                    💸 {x.from.name} → {x.to.name}
+                  </span>
+                  <span>{m(x.amount)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {split.unassigned > 0 && <p className="muted small">{t("split.unassigned", { amount: m(split.unassigned) })}</p>}
+        </section>
+      )}
 
       {budget.cash.length > 0 && (
         <section>

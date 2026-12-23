@@ -102,6 +102,7 @@ import {
   type TourStop,
   type Trip, type PackGroup } from "../lib/types";
 import { bookingChoices } from "../lib/sharedBooking";
+import { isTravellerUsed, travellerNamed, travellersOf, tripSplit } from "../lib/split";
 
 const INSTRUCTIONS = `TripDeck is the user's trip planner. Trips have numbered days (columns) of cards (places, food, activities, stays, rentals, dives, transport) plus an "Ideas" list for unscheduled cards.
 The user sees every change live on a drag-and-drop board with a map, so make changes with the tools instead of only describing them.
@@ -321,6 +322,21 @@ function spendingLines(s: Spending): string[] {
   return [...lines, ""];
 }
 
+/** Who travels, and who owes whom. */
+function splitLines(trip: Trip, budget: Budget, spending: Spending): string[] {
+  const names = travellersOf(trip).map((p) => p.name);
+  if (!names.length) return [];
+  const m = (n: number) => formatMoney(n, budget.currency);
+  const split = tripSplit(trip, budget, spending);
+  return [
+    `## Travellers: ${names.join(", ")}`,
+    ...(split?.balances.map((b) => `- ${b.traveller.name} paid ${m(b.paid)}, share ${m(b.share)}`) ?? []),
+    ...(split?.transfers.map((x) => `💸 ${x.from.name} owes ${x.to.name} ${m(x.amount)}`) ?? []),
+    ...(split?.unassigned ? [`ℹ️ Not split: ${m(split.unassigned)} without who paid it (add_expense paid_by, booking.paid_by)`] : []),
+    "",
+  ];
+}
+
 /** The saved entry check: one line per country, its warnings and what is still to do (also under To sort out). */
 function entryLines(trip: Trip): string[] {
   const passports = trip.passports?.length ? trip.passports.map((c) => countryName(c)).join(", ") : "not set";
@@ -395,6 +411,7 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
   if (todos.length) lines.push("## To sort out", ...todos.map((t) => `- ${todoLabel(t)}`), "");
   if (budget) lines.push(...budgetLines(budget));
   if (spending) lines.push(...spendingLines(spending));
+  if (budget && spending) lines.push(...splitLines(trip, budget, spending));
   lines.push(...entryLines(trip));
   const packing = Object.values(trip.packing ?? {});
   if (packing.length) lines.push("## Packing list", ...packing.map((p) => `- ${p.done ? "☑️" : "☐"} ${packLabel(p, trip, "en")} [${p.id}]`), "");
@@ -593,6 +610,7 @@ const cardFields = {
       url: z.string().max(500).optional(),
       price: z.string().max(60).optional().describe('As written, with the currency: "€189", "1 500 THB"'),
       paid: z.boolean().optional().describe("Already paid"),
+      paid_by: z.string().max(40).optional().describe('The traveller who paid it (a name from update_trip travellers); "" clears it'),
       on_site: z
         .string()
         .max(60)
@@ -618,6 +636,14 @@ const cardFields = {
     })
     .optional(),
 };
+
+/** The id of the traveller of that name. */
+function travellerId(trip: Trip, name: string): string {
+  const found = travellerNamed(trip, name);
+  if (found) return found.id;
+  const names = travellersOf(trip).map((p) => p.name).join(", ");
+  throw new HttpError(400, `No traveller "${name}" (${names || "none yet"}) – add them with update_trip travellers.`);
+}
 
 type CardArgs = { [K in keyof typeof cardFields]?: z.infer<(typeof cardFields)[K]> };
 
@@ -722,7 +748,7 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
     item.tour = stops.length ? { stops } : undefined;
   }
   if (a.booking) {
-    const { on_site, book_by, no_reference, part_of, ...rest } = a.booking;
+    const { on_site, book_by, no_reference, part_of, paid_by, ...rest } = a.booking;
     if (part_of) {
       if (!bookingChoices(trip, item.id).some((i) => i.id === part_of)) {
         throw new HttpError(400, `part_of ${part_of}: not a card with a booking of its own (or other cards are part of this one).`);
@@ -732,6 +758,7 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
       item.booking = { ...item.booking, ...rest };
       if (part_of === "") item.booking.partOf = undefined;
     }
+    if (paid_by !== undefined) item.booking.paidBy = paid_by ? travellerId(trip, paid_by) : undefined;
     if (no_reference !== undefined) item.booking.noReference = no_reference || undefined;
     if (on_site !== undefined) item.booking.onSite = on_site || undefined;
     if (book_by !== undefined) item.booking.bookBy = book_by || undefined;
@@ -924,6 +951,11 @@ server.registerTool(
         .max(5)
         .optional()
         .describe("Passports the travellers hold, ISO 3166-1 alpha-2 (e.g. ['PL']); entry rules are checked for these"),
+      travellers: z
+        .array(z.string().trim().min(1).max(40))
+        .max(20)
+        .optional()
+        .describe("Names of everybody who shares the costs, the user included; replaces the list. Then say who paid with add_expense paid_by and booking.paid_by"),
       day_start: z
         .object({ day: z.number().int().min(1), time: hhmm })
         .optional()
@@ -954,6 +986,12 @@ server.registerTool(
           currency: a.budget_currency ?? budgetCurrency(t),
           ...(a.budget_limit !== undefined && { limit: a.budget_limit > 0 ? a.budget_limit : undefined }),
         };
+      }
+      if (a.travellers) {
+        const kept = a.travellers.map((name) => travellerNamed(t, name) ?? { id: ops.newId(), name });
+        const gone = travellersOf(t).find((p) => !kept.some((k) => k.id === p.id) && isTravellerUsed(t, p.id));
+        if (gone) throw new HttpError(400, `${gone.name} paid for something or shares an expense – change that first.`);
+        next.travellers = Object.fromEntries(kept.map((p) => [p.id, p]));
       }
       if (a.dates_open) next = ops.clearDates(next, a.timing ?? next.timing);
       else if (a.timing !== undefined && !(a.start_date ?? next.startDate)) next = ops.clearDates(next, a.timing);
@@ -1485,6 +1523,8 @@ server.registerTool(
       kind: z.enum(EXPENSE_KINDS as [ExpenseKind, ...ExpenseKind[]]).default("other"),
       day: z.number().int().min(0).optional().describe("The day it was spent on (1 = first day); 0 or none = the trip as a whole"),
       note: z.string().max(120).optional().describe("What it was, e.g. 'Dinner at Louisvanich'"),
+      paid_by: z.string().max(40).optional().describe("The traveller who paid (a name from update_trip travellers)"),
+      shared_by: z.array(z.string().max(40)).max(20).optional().describe("The travellers it was for; leave out for everybody"),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
@@ -1504,6 +1544,8 @@ server.registerTool(
         kind: a.kind,
         note: a.note?.trim() || undefined,
         createdAt: new Date().toISOString(),
+        ...(a.paid_by && { paidBy: travellerId(t, a.paid_by) }),
+        ...(a.shared_by?.length && { sharedBy: a.shared_by.map((name) => travellerId(t, name)) }),
       };
       return { ...t, expenses: { ...t.expenses, [id]: expense } };
     });
