@@ -2,8 +2,8 @@ import { entryActions } from "./entry";
 import { translator, type Lang } from "./i18n";
 import { formatMoney, parsePrice } from "./money";
 import { dayDate, formatDayLabel, formatHm, isoDate, parseHm, zonedTimeToUtc } from "./time";
-import type { DayTimeline } from "./timeline";
-import { itemIcon, type Item, type Trip } from "./types";
+import { beThereBy, type DayTimeline } from "./timeline";
+import { itemIcon, meetingText, type Item, type Trip } from "./types";
 
 /**
  * A reminder for the traveller's phone: online check-in, tomorrow's early start, a rental to take back,
@@ -20,10 +20,12 @@ export interface Reminder {
   dayIndex?: number;
 }
 
-export type ReminderKind = "checkin" | "tomorrow" | "return" | "entry" | "booking";
+export type ReminderKind = "checkin" | "meeting" | "tomorrow" | "return" | "entry" | "booking";
 
 /** Online check-in usually opens 24 h before a flight (some airlines 23 h, some 48 h). */
 export const CHECKIN_BEFORE_MIN = 24 * 60;
+/** Before it is time to leave for a meeting point. */
+export const MEETING_BEFORE_MIN = 30;
 /** The evening before a day with fixed times. */
 export const EVENING = "19:00";
 /** Formalities: this many days before their deadline. */
@@ -91,11 +93,29 @@ export function tripReminders(trip: Trip, timelines: DayTimeline[], lang: Lang =
       });
     }
 
+    // Half an hour before leaving for a meeting point.
+    for (const { e, item } of items) {
+      const by = beThereBy(item);
+      if (!item.meeting?.time || by === undefined) continue;
+      const travel = Math.round(e.legMin ?? 0);
+      out.push({
+        key: `meeting:${item.id}`,
+        kind: "meeting",
+        at: wallTime(dateOf(d), by - travel - MEETING_BEFORE_MIN, item.location?.timeZone),
+        title: `${itemIcon(item)} ${item.title}`,
+        body: [`${t("meeting.title")}: ${meetingText(item)}`, travel > 0 && t("reminders.leaveBy", { time: formatHm(by - travel) })]
+          .filter(Boolean)
+          .join(" · "),
+        itemId: item.id,
+        dayIndex: d,
+      });
+    }
+
     // The evening before: the day's fixed times (pick-ups, dives, ferries) and the cash it needs.
     const fixed = items.filter(({ e, item }) => e.fixed && item.type !== "stay");
     const cash = cashFor(items.map((x) => x.item), lang);
     if (fixed.length || cash.length) {
-      const first = fixed.slice(0, 3).map(({ e, item }) => `${formatHm(e.start)} ${itemIcon(item)} ${item.title}`);
+      const first = fixed.slice(0, 3).map(({ e, item }) => `${formatHm(beThereBy(item) ?? e.start)} ${itemIcon(item)} ${item.title}`);
       out.push({
         key: `tomorrow:${tl.dayId}`,
         kind: "tomorrow",

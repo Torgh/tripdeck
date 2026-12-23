@@ -9,7 +9,7 @@ import { tripDayDate } from "@/lib/itinerary";
 import { formatDuration, formatHm, isoDate } from "@/lib/time";
 import { defaultModeTo } from "@/lib/rentals";
 import { durationOf, findBase, manualLegMinutes } from "@/lib/timeline";
-import { itemIcon, legKey, MANUAL_MODES, ROUTABLE_MODES, type TravelMode, type Trip } from "@/lib/types";
+import { headsFor, leavesElsewhere, itemIcon, legKey, MANUAL_MODES, ROUTABLE_MODES, type TravelMode, type Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import { Modal, Spinner } from "./Modal";
 
@@ -70,14 +70,14 @@ export function OptimizeDialog({
             id: i.id,
             title: i.title,
             type: i.type,
-            lat: i.location!.lat,
-            lng: i.location!.lng,
+            lat: headsFor(i)!.lat,
+            lng: headsFor(i)!.lng,
             durationMin: durationOf(i),
             // A stay's time is the earliest check-in, not an appointment to be on time for.
-            fixedStart: i.type === "stay" ? undefined : i.startTime,
+            fixedStart: i.type === "stay" ? undefined : (i.startTime ?? i.meeting?.time),
             openingPeriods: i.place?.openingPeriods,
             notes: i.notes,
-            leavesFrom: i.transport?.toLocation && { lat: i.transport.toLocation.lat, lng: i.transport.toLocation.lng },
+            leavesFrom: leavesElsewhere(i),
           })),
           manualLegs: manualLegs(),
           note: note || undefined,

@@ -16,7 +16,7 @@ import { tripDates, tripDayLabel, tripDayTitle } from "@/lib/itinerary";
 import { formatDuration, formatHm } from "@/lib/time";
 import { computeTripTimeline, getLeg, type Issue } from "@/lib/timeline";
 import type { T } from "@/lib/i18n";
-import { BOOKING_STATUS_ICON, DIVE_PREP_ICON, diveGas, itemIcon, type Item } from "@/lib/types";
+import { meetingText, BOOKING_STATUS_ICON, DIVE_PREP_ICON, diveGas, itemIcon, type Item } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import { setPrintOptions, usePrintOptions } from "@/lib/usePrintOptions";
 import { TripMap } from "./TripMap";
@@ -339,6 +339,7 @@ function ItemDetails({ item, show }: { item: Item; show: PrintOptions }) {
     // The whole preparation, so the paper copy has it without DiveDeck.
     if (d.prep?.details) bits.push(d.prep.details);
   }
+  if (meetingText(item)) bits.push(`${t("meeting.title")}: ${meetingText(item)}`);
   if (item.tour?.stops.length) bits.push(t("print.visits", { stops: item.tour.stops.map((s) => s.name).join(" → ") }));
   const b = item.booking;
   const reference = show.references && b?.reference;

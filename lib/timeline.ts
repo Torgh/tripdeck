@@ -6,6 +6,7 @@ import { formatDayLabel, formatHm, parseHm } from "./time";
 import {
   DEFAULT_DURATION_MIN,
   isRoutable,
+  headsFor,
   leavesFrom,
   legKey,
   type Item,
@@ -75,6 +76,13 @@ function softStart(item: Item): boolean {
   return !b || !(b.status || b.reference?.trim() || b.provider?.trim() || b.price?.trim());
 }
 
+/** When to be there, minutes after midnight: the meeting time when it is before the start, else the fixed start. */
+export function beThereBy(item: Item): number | undefined {
+  const start = parseHm(item.startTime);
+  const meet = parseHm(item.meeting?.time);
+  return meet !== undefined && (start === undefined || meet < start) ? meet : start;
+}
+
 export function durationOf(item: Item): number {
   return item.durationMin ?? DEFAULT_DURATION_MIN[item.type];
 }
@@ -92,14 +100,15 @@ export function getLeg(trip: Trip, fromId: string, toId: string): Leg {
 export function legMinutes(trip: Trip, from: Item, to: Item): { minutes?: number; estimated: boolean } {
   const leg = getLeg(trip, from.id, to.id);
   const origin = leavesFrom(from);
+  const target = headsFor(to);
   const routed = freshRoute(trip, from, to);
   if (!isRoutable(leg.mode)) {
     if (leg.manualMin != null) return { minutes: leg.manualMin, estimated: false };
   } else if (routed) {
     return { minutes: routed.durationSec / 60, estimated: false };
   }
-  if (origin && to.location) {
-    return { minutes: estimateMinutes(origin, to.location, leg.mode), estimated: true };
+  if (origin && target) {
+    return { minutes: estimateMinutes(origin, target, leg.mode), estimated: true };
   }
   return { estimated: true };
 }
@@ -111,8 +120,9 @@ export function legMinutes(trip: Trip, from: Item, to: Item): { minutes?: number
 export function freshRoute(trip: Trip, from: Item, to: Item): RouteResult | undefined {
   const leg = getLeg(trip, from.id, to.id);
   const origin = leavesFrom(from);
-  if (!isRoutable(leg.mode) || !origin || !to.location) return undefined;
-  return leg.result?.key === routeKey(leg.mode, origin, to.location) ? leg.result : undefined;
+  const target = headsFor(to);
+  if (!isRoutable(leg.mode) || !origin || !target) return undefined;
+  return leg.result?.key === routeKey(leg.mode, origin, target) ? leg.result : undefined;
 }
 
 /** The minutes of a ferry, boat or flight leg the user entered between two cards, if there is one. */
@@ -211,7 +221,9 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
       }
     }
 
-    const fixedStart = parseHm(item.startTime);
+    const due = beThereBy(item);
+    // With only a meeting time, that is when it starts.
+    const fixedStart = parseHm(item.startTime) ?? due;
     let start = cursor;
     if (fixedStart != null && entries.length === 0) {
       // The first appointment of the day sets when you leave, whatever the usual start time.
@@ -223,9 +235,9 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
       if (checkIn != null && cursor < checkIn - LATE_TOLERANCE_MIN) {
         issues.push({ level: "info", message: t("issue.beforeCheckIn", { at: formatHm(cursor), checkIn: formatHm(checkIn) }) });
       }
-    } else if (fixedStart != null) {
-      if (cursor > fixedStart + (softStart(item) ? SOFT_LATE_TOLERANCE_MIN : LATE_TOLERANCE_MIN)) {
-        const lateMin = Math.round(cursor - fixedStart);
+    } else if (fixedStart != null && due != null) {
+      if (cursor > due + (softStart(item) ? SOFT_LATE_TOLERANCE_MIN : LATE_TOLERANCE_MIN)) {
+        const lateMin = Math.round(cursor - due);
         // Leaving earlier helps only when the delay builds up from the day's start, not from an earlier appointment.
         const dayStart = (parseHm(day.startTime) ?? 9 * 60) - lateMin;
         const fix =
@@ -234,7 +246,7 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
             : undefined;
         issues.push({
           level: "warn",
-          message: t("issue.late", { at: formatHm(cursor), min: lateMin, start: item.startTime! }),
+          message: t(due < fixedStart ? "issue.lateMeeting" : "issue.late", { at: formatHm(cursor), min: lateMin, start: formatHm(due) }),
           fix,
         });
       }
@@ -258,7 +270,7 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
 
     // The first appointment of the day is planned backwards: be there by its start.
     const arriveBy = fixedStart != null && entries.length === 0;
-    const legAt = fromId ? { min: arriveBy ? fixedStart : leaveAt, arriveBy } : undefined;
+    const legAt = fromId ? { min: arriveBy ? (due ?? fixedStart) : leaveAt, arriveBy } : undefined;
     entries.push({ itemId: id, fromId, legMin, legEstimated, legAt, start, end, fixed: fixedStart != null, issues });
     cursor = end;
     prev = item;

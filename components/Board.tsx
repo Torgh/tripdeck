@@ -49,7 +49,9 @@ import {
   IDEAS,
   isRoutable,
   itemIcon,
+  headsFor,
   leavesFrom,
+  meetingText,
   legKey,
   MANUAL_MODES,
   ROUTABLE_MODES,
@@ -956,6 +958,11 @@ const ItemCard = memo(function ItemCard({
             <Icon name="lock" size={11} /> {item.startTime}
           </span>
         )}
+        {meetingText(item) && (
+          <span className="meet" title={t("meeting.legend")}>
+            🤝 {t("meeting.title")} {meetingText(item)}
+          </span>
+        )}
         {item.dive && (
           <span>
             {t("board.dives", { n: item.dive.dives })}
@@ -1045,8 +1052,8 @@ function legView(trip: Trip, entry: TimelineEntry) {
   if (!from || !to) return { tripId: trip.id };
   const leg = getLeg(trip, from.id, to.id);
   const origin = leavesFrom(from);
-  const failed =
-    isRoutable(leg.mode) && !!origin && !!to.location && leg.error?.key === routeKey(leg.mode, origin, to.location);
+  const target = headsFor(to);
+  const failed = isRoutable(leg.mode) && !!origin && !!target && leg.error?.key === routeKey(leg.mode, origin, target);
   return {
     tripId: trip.id,
     legKey: legKey(from.id, to.id),
@@ -1057,8 +1064,8 @@ function legView(trip: Trip, entry: TimelineEntry) {
     failed,
     legMin: entry.legMin,
     directions:
-      origin && to.location && GMAPS_MODE[leg.mode]
-        ? `https://www.google.com/maps/dir/?api=1&origin=${origin.lat},${origin.lng}&destination=${to.location.lat},${to.location.lng}&travelmode=${GMAPS_MODE[leg.mode]}`
+      origin && target && GMAPS_MODE[leg.mode]
+        ? `https://www.google.com/maps/dir/?api=1&origin=${origin.lat},${origin.lng}&destination=${target.lat},${target.lng}&travelmode=${GMAPS_MODE[leg.mode]}`
         : undefined,
   };
 }

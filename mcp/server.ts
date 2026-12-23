@@ -84,7 +84,9 @@ import {
   isRoutable,
   ITEM_TYPE_LABEL,
   itemIcon,
-  leavesFrom,
+  headsFor,
+  meetingText,
+  leavesElsewhere,
   legKey,
   MANUAL_MODES,
   MODE_LABEL,
@@ -226,6 +228,10 @@ function itemLine(item: Item, fullNotes = false): string {
     bits.push(
       `${item.transport.kind}${item.transport.number ? ` ${item.transport.number}` : ""}${item.transport.from || item.transport.to ? ` ${item.transport.from ?? "?"} → ${item.transport.to ?? "?"}` : ""}${to ? ` · arrives at ${to.address ?? ""} (${to.lat.toFixed(5)}, ${to.lng.toFixed(5)})` : ""}`,
     );
+  }
+  if (item.meeting) {
+    const at = item.meeting.location;
+    bits.push(`meet: ${meetingText(item) ?? ""}${at ? ` (${at.lat.toFixed(5)}, ${at.lng.toFixed(5)})` : ""}`);
   }
   if (item.stay) {
     bits.push(`${item.stay.nights} night(s)`);
@@ -545,6 +551,19 @@ const cardFields = {
     })
     .optional()
     .describe("Rentals (type rental): put the card on the pick-up day with start_time = pick-up time."),
+  meeting: z
+    .object({
+      time: hhmm.or(z.literal("")).optional(),
+      place: z.string().max(120).optional().describe('Its name or how to find it: "Dive centre", "in front of the church"'),
+      place_query: z.string().max(200).optional().describe("Find it by name, for the route and navigation"),
+      lat: z.number().min(-90).max(90).optional(),
+      lng: z.number().min(-180).max(180).optional(),
+    })
+    .nullable()
+    .optional()
+    .describe(
+      "Where and when to turn up, when it differs from the card's own place and start (a dive centre at 07:30 for a boat at 08:30). Put it here, not in the notes: travel times, warnings, navigation and reminders go by it. null removes it.",
+    ),
   tour_stops: z
     .array(
       z.object({
@@ -669,6 +688,18 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
       returnPlace: keepText(a.rental.return_place, item.rental?.returnPlace),
     };
   } else if (item.type === "rental" && !item.rental) item.rental = { vehicle: "car", days: 1 };
+  if (a.meeting === null) item.meeting = undefined;
+  else if (a.meeting) {
+    const m = a.meeting;
+    let location = item.meeting?.location;
+    if (m.place_query) {
+      const [place] = await searchPlaces(m.place_query, { bias: item.location ?? tripCenter(trip), maxResults: 1 });
+      if (!place) throw new HttpError(404, `No place found for the meeting point "${m.place_query}".`);
+      location = { lat: place.lat, lng: place.lng, address: place.address, placeId: place.placeId };
+    } else if (m.lat != null && m.lng != null) location = { lat: m.lat, lng: m.lng };
+    const meeting = { time: keepText(m.time, item.meeting?.time), place: keepText(m.place, item.meeting?.place), location };
+    item.meeting = Object.values(meeting).some(Boolean) ? meeting : undefined;
+  }
   if (a.tour_stops) {
     const stops: TourStop[] = [];
     for (const s of a.tour_stops) {
@@ -1275,8 +1306,8 @@ server.registerTool(
     const mode = a.mode ?? defaultModeTo(trip, day.itemIds.at(-1) ?? "");
     const nodes = [...(base?.location ? [base] : []), ...located].map((i) => ({
       id: i.id,
-      at: i.location!,
-      leavesFrom: i.transport?.toLocation && leavesFrom(i),
+      at: headsFor(i)!,
+      leavesFrom: leavesElsewhere(i),
     }));
     const { minutes, estimated } = await travelMatrix(nodes, mode, routeMatrix, (from, to) =>
       manualLegMinutes(trip, from, to),
@@ -1286,7 +1317,7 @@ server.registerTool(
         id: i.id,
         durationMin: durationOf(i),
         // A stay's time is the earliest check-in, not an appointment to be on time for.
-        fixedStart: i.type === "stay" ? undefined : parseHm(i.startTime),
+        fixedStart: i.type === "stay" ? undefined : parseHm(i.startTime ?? i.meeting?.time),
         periods: i.place?.openingPeriods,
       })),
       matrix: minutes,

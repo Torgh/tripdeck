@@ -28,6 +28,7 @@ import {
   type Gas,
   type Item,
   type ItemType,
+  type Meeting,
   RENTAL_VEHICLE_ICON,
   RENTAL_VEHICLES,
   type RentalDetails,
@@ -52,6 +53,8 @@ const NEW_RENTAL: RentalDetails = { vehicle: "car", days: 1 };
 const TRANSPORT_KINDS: TransportKind[] = ["flight", "ferry", "train", "bus", "car_rental", "boat", "other"];
 
 /** "Mon 12 Jan → Thu 15 Jan. " for a stay checked in on day `dayIndex`; empty in Ideas. */
+/** Card types you may have to turn up for somewhere else, or earlier. */
+const MEETING_TYPES = new Set<Item["type"]>(["activity", "dive", "place", "food", "transport"]);
 /** Card types whose booking section starts folded when it is empty. */
 const BOOKING_OPTIONAL = new Set<Item["type"]>(["place", "food"]);
 
@@ -146,6 +149,12 @@ export function ItemEditor({
       rental: type === "rental" ? (d.rental ?? NEW_RENTAL) : d.rental,
     }));
   const setRental = (patch: Partial<RentalDetails>) => set({ rental: { ...NEW_RENTAL, ...draft.rental, ...patch } });
+  const [meetingOpen, setMeetingOpen] = useState(false);
+  const setMeeting = (patch: Partial<Meeting>) => {
+    const next = { ...draft.meeting, ...patch };
+    set({ meeting: Object.values(next).some(Boolean) ? next : undefined });
+    setMeetingOpen(true);
+  };
   const stops = draft.tour?.stops ?? [];
   const setStops = (next: TourStop[]) => set({ tour: next.length ? { stops: next } : undefined });
   const moveStop = (from: number, to: number) => {
@@ -392,6 +401,55 @@ export function ItemEditor({
               />
             </label>
           </div>}
+
+          {MEETING_TYPES.has(draft.type) &&
+            (draft.meeting || meetingOpen ? (
+              <fieldset>
+                <legend>{t("meeting.legend")}</legend>
+                <div className="grid2">
+                  <label>
+                    {t("meeting.time")}
+                    <input type="time" value={draft.meeting?.time ?? ""} onChange={(e) => setMeeting({ time: e.target.value || undefined })} />
+                  </label>
+                  <label>
+                    {t("meeting.place")}
+                    <input
+                      value={draft.meeting?.place ?? ""}
+                      maxLength={120}
+                      placeholder={t("meeting.placeHint")}
+                      onChange={(e) => setMeeting({ place: e.target.value || undefined })}
+                    />
+                  </label>
+                </div>
+                <PlaceSearch
+                  bias={draft.meeting?.location ?? draft.location ?? tripCenter(trip)}
+                  onPick={(p) =>
+                    setMeeting({
+                      place: draft.meeting?.place || p.name,
+                      location: { lat: p.lat, lng: p.lng, address: p.address, placeId: p.placeId },
+                    })
+                  }
+                  onCoordinates={(p) => setMeeting({ location: { lat: p.lat, lng: p.lng } })}
+                />
+                {draft.meeting?.location && (
+                  <div className="row small">
+                    <span className="grow">
+                      📍{" "}
+                      {draft.meeting.location.address ??
+                        `${draft.meeting.location.lat.toFixed(5)}, ${draft.meeting.location.lng.toFixed(5)}`}
+                    </span>
+                    <button className="btn small ghost" onClick={() => setMeeting({ location: undefined })}>
+                      {t("editor.clear")}
+                    </button>
+                  </div>
+                )}
+                <div className="small muted">{t("meeting.hint")}</div>
+              </fieldset>
+            ) : (
+              <button type="button" className="btn small" style={{ justifySelf: "start" }} onClick={() => setMeetingOpen(true)}>
+                + {t("meeting.legend")}
+              </button>
+            ))}
 
           {draft.type === "dive" && (
             <fieldset>

@@ -1702,3 +1702,9 @@ body:has(.fab) .toast {
   white-space: normal;
   text-align: left;
 }
+
+/* Where and when to turn up, on the card. */
+.meet {
+  color: var(--text);
+  font-weight: 600;
+}

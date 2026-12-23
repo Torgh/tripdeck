@@ -749,6 +749,7 @@ export const es: Messages = {
     hm: "{h} h {m} min",
   },
   issue: {
+    lateMeeting: "Llegada ~{at}, {min} min después de la hora de encuentro ({start}).",
     beforeCheckIn: "Llega ~{at}, check-in desde las {checkIn}.",
     late: "Llega ~{at}, {min} min después de la hora fija {start}.",
     closedDay: "Cerrado este día de la semana según Google.",
@@ -898,6 +899,14 @@ export const es: Messages = {
       maskAndFins: "Máscara y aletas",
     },
   },
+  meeting: {
+    title: "Punto de encuentro",
+    legend: "Punto de encuentro",
+    time: "Encuentro a las",
+    place: "Dónde presentarse",
+    placeHint: "p. ej. centro de buceo, vestíbulo del hotel",
+    hint: "Solo si hay que presentarse en otro sitio o antes de que empiece la tarjeta. El trayecto, la navegación y un aviso lo tienen en cuenta.",
+  },
   climate: {
     title: "🌤️ Clima por meses",
     noPlaces: "Añade lugares al viaje (a los días o a Ideas) para ver el tiempo adonde vas.",
@@ -939,6 +948,7 @@ export const es: Messages = {
     toBookTitle: "📝 Por reservar: {title}",
     pendingTitle: "⏳ Aún sin confirmar: {title}",
     returnTitle: "{icon} Devolver: {title}",
+    leaveBy: "salir antes de las {time}",
     returnBy: "devolver antes de las {time}",
     returnToday: "se devuelve hoy",
     entryBody: "{country} – plazo {date}",
