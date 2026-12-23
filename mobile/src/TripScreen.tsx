@@ -22,6 +22,7 @@ import { containerOfItem, copyTrip } from "@/lib/tripOps";
 import { IDEAS, itemIcon, type ContainerId, type Trip } from "@/lib/types";
 import { undoable } from "@/lib/undo";
 import { LOCALE, type Lang } from "@/lib/i18n";
+import { useForecast } from "@/lib/useForecast";
 import { useLang, useT } from "@/lib/useLang";
 import { ActionSheet } from "./ActionSheet";
 import { BudgetView } from "./BudgetView";
@@ -105,6 +106,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
     () => mergeIssues(computeDiveWarnings(trip, timelines, lang), computeClockNotes(trip, timelines, lang)),
     [trip, timelines, lang],
   );
+  const forecast = useForecast(trip, now);
   const nights = useMemo(() => nightsOf(trip), [trip]);
   const rentals = useMemo(() => rentalsOf(trip, lang), [trip, lang]);
   const budget = useTripBudget(trip);
@@ -431,6 +433,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
             <DayView
               {...actions}
               key={selected}
+              forecast={forecast.get(trip.days[selected].id)}
               free={freeDays.get(trip.days[selected].id)}
               trip={trip}
               timeline={timelines[selected]}

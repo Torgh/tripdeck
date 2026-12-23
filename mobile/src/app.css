@@ -1618,3 +1618,17 @@ body:has(.fab) .toast {
   gap: 4px;
   overflow-wrap: anywhere;
 }
+
+/* The day's forecast in its header, and what it puts at risk (components/DayWeather.tsx). */
+.day-weather {
+  white-space: nowrap;
+}
+.weather-alert {
+  padding: 7px 10px;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.weather-alert {
+  margin-bottom: 8px;
+  border-radius: 10px;
+}

@@ -845,6 +845,14 @@ export const en = {
     customs: "Customs",
     other: "Other",
   },
+  forecast: {
+    title: "Forecast from Open-Meteo: {rain} mm of rain, wind up to {wind} km/h",
+    storm: "Thunderstorms are forecast. Have something indoors in reserve.",
+    rain: "Heavy rain is forecast ({mm} mm). Have something indoors in reserve.",
+    sea: "Rough sea is forecast ({sea}). Ask the operator if they are going out.",
+    waves: "waves {m} m",
+    wind: "wind {n} km/h",
+  },
   climate: {
     title: "🌤️ Climate by month",
     noPlaces: "Add places to the trip (to the days or Ideas) to see the weather where you are going.",

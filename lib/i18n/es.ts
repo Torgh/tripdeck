@@ -855,6 +855,14 @@ export const es: Messages = {
     customs: "Aduana",
     other: "Otro",
   },
+  forecast: {
+    title: "Previsión de Open-Meteo: {rain} mm de lluvia, viento de hasta {wind} km/h",
+    storm: "Se prevén tormentas. Ten en reserva algo a cubierto.",
+    rain: "Se prevé lluvia fuerte ({mm} mm). Ten en reserva algo a cubierto.",
+    sea: "Se prevé mar agitado ({sea}). Pregunta al operador si sale.",
+    waves: "olas de {m} m",
+    wind: "viento de {n} km/h",
+  },
   climate: {
     title: "🌤️ Clima por meses",
     noPlaces: "Añade lugares al viaje (a los días o a Ideas) para ver el tiempo adonde vas.",

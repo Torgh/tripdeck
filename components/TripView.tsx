@@ -20,6 +20,7 @@ import { tripCalendar } from "@/lib/ics";
 import { outlineLine } from "@/lib/outline";
 import { tripTodos } from "@/lib/todo";
 import { IDEAS, type ContainerId, type Item } from "@/lib/types";
+import { useForecast } from "@/lib/useForecast";
 import { useLang, useT } from "@/lib/useLang";
 import { Board, type RailTool, type ShowHow } from "./Board";
 import { ExportMenu } from "./ExportMenu";
@@ -116,6 +117,9 @@ export function TripView({ tripId }: { tripId: string | null }) {
   );
   // After the trip there is nothing left to sort out.
   const ended = !!trip && hasEnded(trip, new Date());
+  // One "now" for the page: the forecast only changes by the day.
+  const [now] = useState(() => new Date());
+  const forecast = useForecast(trip, now);
   const todos = useMemo(() => (trip && !ended ? tripTodos(trip) : []), [trip, ended]);
   const warnList = useMemo(() => (trip && !ended ? dayWarnings(trip, timelines, warnings) : []), [trip, ended, timelines, warnings]);
   const warnCounts = useMemo(
@@ -347,6 +351,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
           highlightId={highlightId}
           shown={inOrder(shown)}
           warnCounts={warnCounts}
+          forecast={forecast}
           tools={tools}
           onShow={onShow}
           onHide={onHide}

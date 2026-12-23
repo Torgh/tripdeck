@@ -33,6 +33,7 @@ import { themed } from "@/lib/colors";
 import { LOCALE } from "@/lib/i18n";
 import { ideasForFreeDays, type FreeDay } from "@/lib/ideaFit";
 import { navigationUrl, placeUrl, todayIndex, tripDayTitle } from "@/lib/itinerary";
+import type { DayForecast } from "@/lib/forecast";
 import { dayColor } from "@/lib/mapLayers";
 import { priceText } from "@/lib/money";
 import { defaultModeTo, rentalsOf, type RentalDay } from "@/lib/rentals";
@@ -60,6 +61,7 @@ import {
   type Trip,
 } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
+import { DayWeather, WeatherAlert } from "./DayWeather";
 import { Icon, type IconName } from "./Icon";
 import { Menu } from "./Menu";
 
@@ -107,6 +109,8 @@ interface BoardProps extends BoardHandlers {
   shown: ContainerId[];
   /** Warnings on each day's cards, by day index. */
   warnCounts: number[];
+  /** The weather of the coming days, by day id. */
+  forecast: Map<string, DayForecast>;
   /** The trip's own views, kept in the list under the days: entry rules, climate, budget, summary. */
   tools?: RailTool[];
 }
@@ -548,6 +552,7 @@ function DayColumn(
                 onChange={(e) => updateDay(trip.id, day.id, { startTime: e.target.value || "09:00" })}
               />
             </label>
+            <DayWeather forecast={props.forecast.get(day.id)} />
             {travel && <span> · {t("board.onRoad", { duration: travel })}</span>}
             {tl && tl.entries.length > 0 && <span> · {t("board.ends", { time: formatHm(tl.endMin) })}</span>}
           </div>
@@ -586,6 +591,7 @@ function DayColumn(
           </button>
         )}
       </div>
+      <WeatherAlert trip={trip} day={day} forecast={props.forecast.get(day.id)} />
       {props.rentals?.filter((r) => r.phase !== "pickup").map((r) => (
         <RentalStrip key={r.rental.id} rental={r} color={props.rentalColors.get(r.rental.id)} onReveal={props.onReveal} />
       ))}
