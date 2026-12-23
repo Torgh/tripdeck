@@ -26,6 +26,7 @@ export function mergeTrips(base: Trip, local: Trip, remote: Trip): Trip {
     expenses: mergeOptional(base.expenses, local.expenses, remote.expenses),
     travellers: mergeOptional(base.travellers, local.travellers, remote.travellers),
     packing: mergeOptional(base.packing, local.packing, remote.packing),
+    journal: mergeOptional(base.journal, local.journal, remote.journal),
     days,
     updatedAt: local.updatedAt > remote.updatedAt ? local.updatedAt : remote.updatedAt,
   };

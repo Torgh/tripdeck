@@ -438,6 +438,10 @@ export interface PackItem {
   done?: boolean;
 }
 
+export interface JournalEntry {
+  note: string;
+}
+
 export interface Trip {
   id: string;
   name: string;
@@ -465,6 +469,8 @@ export interface Trip {
   travellers?: Record<string, Traveller>;
   /** What to pack, keyed by id. */
   packing?: Record<string, PackItem>;
+  /** The journal: a note on how a day went, by day id. Its photos are kept with the vouchers (lib/journal.ts). */
+  journal?: Record<string, JournalEntry>;
   days: Day[];
   ideas: string[];
   items: Record<string, Item>;

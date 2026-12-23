@@ -100,7 +100,7 @@ export function setDayCount(trip: Trip, count: number): Trip {
  * preparation, expenses and timetables. Providers, links and prices stay, as a guide.
  */
 export function copyTrip(trip: Trip, name: string): Trip {
-  const { startDate: _s, timing: _t, entry: _e, expenses: _x, mergedFrom: _m, ...plan } = structuredClone(trip);
+  const { startDate: _s, timing: _t, entry: _e, expenses: _x, journal: _j, mergedFrom: _m, ...plan } = structuredClone(trip);
   const items = Object.fromEntries(
     Object.values(plan.items).map((item) => {
       const next: Item = { ...item };

@@ -87,6 +87,7 @@ describe.skipIf(!bun)("MCP server", () => {
         "update_item",
         "update_packing",
         "update_trip",
+        "write_journal",
       ].sort(),
     );
     const { prompts } = await client.listPrompts();
@@ -194,6 +195,12 @@ describe.skipIf(!bun)("MCP server", () => {
     expect(await ok("update_packing", { trip_id: tripId, tick: [snorkel] })).toBe("Packing list: 1 of 1 packed.");
     expect((await call("update_packing", { trip_id: tripId, remove: ["nope"] })).isError).toBe(true);
     await ok("update_packing", { trip_id: tripId, remove: [snorkel] });
+    await ok("write_journal", { trip_id: tripId, day: 1, note: "Calm sea." });
+    await ok("write_journal", { trip_id: tripId, day: 1, note: "Great lunch." });
+    expect(await ok("get_trip", { trip_id: tripId })).toContain("- Day 1: Calm sea. Great lunch.");
+    await ok("write_journal", { trip_id: tripId, day: 1, note: "", replace: true });
+    expect(await ok("get_trip", { trip_id: tripId })).not.toContain("## Journal");
+    expect((await call("write_journal", { trip_id: tripId, day: 99, note: "x" })).isError).toBe(true);
 
     await ok("update_trip", { trip_id: tripId, travellers: ["Ala", "Bartek"] });
     const shared = await ok("add_expense", { trip_id: tripId, amount: "€40", paid_by: "ala" });

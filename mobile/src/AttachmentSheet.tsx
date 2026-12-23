@@ -5,22 +5,10 @@ import { useT } from "@/lib/useLang";
 import { addAttachment, AttachmentError, type Attachment } from "./attachments";
 import { removeAttachment, syncVouchers, useVoucherSync } from "./voucherSync";
 import { useDrive } from "./drive";
+import { urlOfBlob } from "./blobUrl";
 
-/**
- * One object URL per picture, made once and kept: a few vouchers per trip, so nothing worth freeing –
- * and revoking them on unmount broke pictures still on screen (React runs effects twice in development).
- */
-const urlOf = new WeakMap<Blob, string>();
 function useUrls(blobs: Blob[]): string[] {
-  return useMemo(
-    () =>
-      blobs.map((b) => {
-        let url = urlOf.get(b);
-        if (!url) urlOf.set(b, (url = URL.createObjectURL(b)));
-        return url;
-      }),
-    [blobs],
-  );
+  return useMemo(() => blobs.map(urlOfBlob), [blobs]);
 }
 
 /** Android back closes the sheet (or the picture) before leaving the trip. */
