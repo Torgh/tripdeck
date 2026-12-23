@@ -307,6 +307,15 @@
     border: none;
     border-bottom: 1px solid var(--border);
   }
+  /* Who paid goes under the booking: beside it, the title would have no room. */
+  .todo-list li:has(> .paid-by) {
+    flex-wrap: wrap;
+  }
+  .todo-list li > .paid-by {
+    order: 1;
+    flex: 1 0 100%;
+    max-width: none;
+  }
   .todo-group {
     color: var(--muted);
   }
