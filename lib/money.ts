@@ -372,6 +372,8 @@ export interface Spending {
   currency: string;
   /** Expenses in trip order: by day, then as entered; the trip-wide ones last. */
   lines: ExpenseLine[];
+  /** Money travellers gave back to each other: in no total. */
+  settlements: ExpenseLine[];
   /** All expenses, in the budget's currency. */
   expenses: number;
   /** Bookings already paid plus the expenses. */
@@ -392,6 +394,7 @@ export function tripSpending(trip: Trip, budget: Budget, rates?: Rates): Spendin
   const out: Spending = {
     currency: budget.currency,
     lines: [],
+    settlements: [],
     expenses: 0,
     spent: budget.paid,
     planned: budget.total,
@@ -414,6 +417,10 @@ export function tripSpending(trip: Trip, budget: Budget, rates?: Rates): Spendin
     }
     const dayIndex = dayOf.get(expense.dayId ?? "");
     const line: ExpenseLine = { expense, dayIndex, money, converted: convert(money, budget.currency, rates) };
+    if (expense.settlement) {
+      out.settlements.push(line);
+      continue;
+    }
     out.lines.push(line);
     if (line.converted === undefined) {
       unconverted.add(money.currency!);

@@ -1708,3 +1708,42 @@ body:has(.fab) .toast {
   color: var(--text);
   font-weight: 600;
 }
+
+/* Travellers and the split of the costs (components/SplitSection.tsx) */
+.split-people,
+.split-people form,
+.expense-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.split-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-weight: 600;
+  font-size: 14px;
+}
+.split-people form input {
+  width: 130px;
+}
+.split-people .btn.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.expense-who {
+  grid-column: 1 / -1;
+}
+.expense-who select,
+select.paid-by {
+  width: auto;
+  max-width: 150px;
+}
+.expense-form .split-people .btn {
+  grid-column: auto;
+}

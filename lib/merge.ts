@@ -24,6 +24,7 @@ export function mergeTrips(base: Trip, local: Trip, remote: Trip): Trip {
     items,
     legs: mergeRecords(base.legs, local.legs, remote.legs),
     expenses: mergeOptional(base.expenses, local.expenses, remote.expenses),
+    travellers: mergeOptional(base.travellers, local.travellers, remote.travellers),
     packing: mergeOptional(base.packing, local.packing, remote.packing),
     days,
     updatedAt: local.updatedAt > remote.updatedAt ? local.updatedAt : remote.updatedAt,
