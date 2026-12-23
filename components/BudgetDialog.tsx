@@ -1,16 +1,15 @@
 "use client";
 
 import { useRates } from "@/lib/hooks";
-import { useState } from "react";
-import { formatMoney, parsePrice, RATE_CURRENCIES, tripSpending, type Budget, type BudgetLine, type Spending } from "@/lib/money";
+import { formatMoney, RATE_CURRENCIES, tripSpending, type Budget, type BudgetLine, type Spending } from "@/lib/money";
 import { useStore } from "@/lib/store";
 import { tripDayTitle } from "@/lib/itinerary";
-import { newId } from "@/lib/tripOps";
-import { EXPENSE_ICON, EXPENSE_KINDS, ITEM_TYPE_ICON, itemIcon, type ExpenseKind, type ItemType, type Traveller, type Trip } from "@/lib/types";
+import { EXPENSE_ICON, ITEM_TYPE_ICON, itemIcon, type ItemType, type Traveller, type Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import { Modal } from "./Modal";
 import { travellersOf } from "@/lib/split";
 import { SplitSection } from "./SplitSection";
+import { ExpenseForm, PaidBySelect } from "./ExpenseForm";
 
 /** What the trip costs: totals in one currency, paid and still to pay, per kind of card and per day. */
 export function BudgetDialog({
@@ -175,6 +174,10 @@ export function BudgetDialog({
           </section>
         )}
 
+        <ExpensesSection trip={trip} spending={spending} />
+
+        <SplitSection trip={trip} budget={budget} spending={spending} />
+
         {budget.lines.length > 0 && (
           <section>
             <h3>{t("budgetDialog.prices")}</h3>
@@ -212,10 +215,6 @@ export function BudgetDialog({
           </section>
         )}
 
-        <ExpensesSection trip={trip} spending={spending} />
-
-        <SplitSection trip={trip} budget={budget} spending={spending} />
-
         <p className="muted small">
           {t("budgetDialog.startDay")}
           {budget.ratesDate && t("budgetDialog.ecb", { date: budget.ratesDate })}
@@ -230,32 +229,10 @@ function ExpensesSection({ trip, spending }: { trip: Trip; spending: Spending })
   const t = useT();
   const lang = useLang();
   const updateTrip = useStore((s) => s.updateTrip);
-  const [draft, setDraft] = useState({ dayId: "", amount: "", kind: "food" as ExpenseKind, note: "", paidBy: undefined as string | undefined, sharedBy: [] as string[] });
-  const travellers = travellersOf(trip);
   const nameOf = (id: string) => trip.travellers?.[id]?.name;
-  const toggle = (id: string) =>
-    setDraft({ ...draft, sharedBy: draft.sharedBy.includes(id) ? draft.sharedBy.filter((x) => x !== id) : [...draft.sharedBy, id] });
   const m = (n: number) => formatMoney(n, spending.currency, lang);
-  const money = parsePrice(draft.amount);
-  const valid = !!money && (!!money.currency || money.amount === 0);
   const dayIndex = new Map(trip.days.map((d, i) => [d.id, i]));
 
-  const add = () => {
-    if (!valid) return;
-    const id = newId();
-    const expense = {
-      id,
-      dayId: draft.dayId || undefined,
-      amount: draft.amount.trim(),
-      kind: draft.kind,
-      note: draft.note.trim() || undefined,
-      createdAt: new Date().toISOString(),
-      ...(travellers.length > 1 && draft.paidBy ? { paidBy: draft.paidBy } : {}),
-      ...(travellers.length > 1 && draft.sharedBy.length ? { sharedBy: draft.sharedBy } : {}),
-    };
-    updateTrip(trip.id, { expenses: { ...trip.expenses, [id]: expense } });
-    setDraft({ ...draft, amount: "", note: "", sharedBy: [] });
-  };
   const remove = (id: string) => {
     const { [id]: _removed, ...rest } = trip.expenses ?? {};
     updateTrip(trip.id, { expenses: rest });
@@ -276,66 +253,7 @@ function ExpensesSection({ trip, spending }: { trip: Trip; spending: Spending })
           {t("budgetDialog.expenseNoCurrency", { items: spending.noCurrency.map((e) => e.amount).join(", ") })}
         </p>
       )}
-      <div className="expense-form">
-        <select value={draft.dayId} onChange={(e) => setDraft({ ...draft, dayId: e.target.value })} aria-label={t("budgetDialog.expenseDay")}>
-          <option value="">{t("budgetDialog.wholeTrip")}</option>
-          {trip.days.map((d, i) => (
-            <option key={d.id} value={d.id}>
-              {tripDayTitle(trip, i, lang)}
-            </option>
-          ))}
-        </select>
-        <select
-          value={draft.kind}
-          onChange={(e) => setDraft({ ...draft, kind: e.target.value as ExpenseKind })}
-          aria-label={t("budgetDialog.expenseKind")}
-        >
-          {EXPENSE_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {EXPENSE_ICON[k]} {t(`expenseKind.${k}`)}
-            </option>
-          ))}
-        </select>
-        <input
-          value={draft.amount}
-          placeholder={t("editor.example", { example: formatMoney(15, spending.currency, lang) })}
-          aria-label={t("budgetDialog.expenseAmount")}
-          onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
-          onKeyDown={(e) => e.key === "Enter" && add()}
-        />
-        <input
-          value={draft.note}
-          placeholder={t("budgetDialog.expenseNote")}
-          aria-label={t("budgetDialog.expenseNote")}
-          onChange={(e) => setDraft({ ...draft, note: e.target.value })}
-          onKeyDown={(e) => e.key === "Enter" && add()}
-        />
-        {travellers.length > 1 && (
-          <div className="expense-who">
-            <PaidBySelect travellers={travellers} value={draft.paidBy} onChange={(paidBy) => setDraft({ ...draft, paidBy })} />
-            <div className="split-people" role="group" aria-label={t("split.forWhom")}>
-              <button type="button" className={`btn small${draft.sharedBy.length ? "" : " on"}`} aria-pressed={!draft.sharedBy.length} onClick={() => setDraft({ ...draft, sharedBy: [] })}>
-                {t("split.forAll")}
-              </button>
-              {travellers.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={`btn small${draft.sharedBy.includes(p.id) ? " on" : ""}`}
-                  aria-pressed={draft.sharedBy.includes(p.id)}
-                  onClick={() => toggle(p.id)}
-                >
-                  {p.name}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <button className="btn small primary" disabled={!valid} onClick={add}>
-          {t("budgetDialog.addExpense")}
-        </button>
-      </div>
-      {draft.amount && !valid && <p className="small" style={{ color: "var(--warn)" }}>{t("editor.addCurrency", { example: formatMoney(15, spending.currency, lang) })}</p>}
+      <ExpenseForm trip={trip} currency={spending.currency} />
       {spending.lines.length > 0 && (
         <ul className="todo-list">
           {spending.lines.map(({ expense, money: amount, converted, dayIndex: d }) => (
@@ -363,20 +281,6 @@ function ExpensesSection({ trip, spending }: { trip: Trip; spending: Spending })
         </ul>
       )}
     </section>
-  );
-}
-
-function PaidBySelect({ travellers, value, onChange }: { travellers: Traveller[]; value?: string; onChange: (id: string | undefined) => void }) {
-  const t = useT();
-  return (
-    <select className="paid-by" value={value ?? ""} aria-label={t("split.paidBy")} onChange={(e) => onChange(e.target.value || undefined)}>
-      <option value="">{t("split.nobody")}</option>
-      {travellers.map((p) => (
-        <option key={p.id} value={p.id}>
-          {p.name}
-        </option>
-      ))}
-    </select>
   );
 }
 

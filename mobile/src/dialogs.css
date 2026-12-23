@@ -326,9 +326,14 @@
     gap: 8px;
     margin: 8px 0;
   }
-  .expense-form .btn {
+  .expense-form > .btn,
+  .expense-note {
     grid-column: 1 / -1;
     min-height: 44px;
+  }
+  .expense-amount {
+    font-size: 1.25rem;
+    font-weight: 600;
   }
   .entry {
     display: grid;

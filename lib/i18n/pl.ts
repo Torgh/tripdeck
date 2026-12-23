@@ -3,6 +3,7 @@ import { plural } from "./plural";
 
 export const pl: Messages = {
   undo: {
+    expenseAdded: "Dodano wydatek: {amount}",
     button: "Cofnij",
     moved: "Przeniesiono „{title}”",
     deleted: "Usunięto „{title}”",
@@ -537,6 +538,8 @@ export const pl: Messages = {
       "Albo wklej potwierdzenie do czatu. Każda rezerwacja w kilka sekund trafi na właściwy dzień. Serwer MCP TripDeck skonfigurujesz w <a>Ustawieniach</a>; aby importować w aplikacji, dodaj tam klucz API Anthropic.",
   },
   budgetDialog: {
+    newExpense: "Nowy wydatek",
+    addAmount: "Dodaj {amount}",
     expenses: "🧾 Wydatki w podróży",
     spentOf: "Wydano {spent} z planowanych {planned}",
     spentParts: "opłacone rezerwacje {paid} + wydatki {expenses}",
@@ -671,6 +674,10 @@ export const pl: Messages = {
     resizeHint: "Przeciągnij, aby zmienić rozmiar · kliknij dwukrotnie, aby schować mapę",
   },
   phone: {
+    addTitle: "Dodaj",
+    addPlace: "Miejsce albo rezerwacja",
+    addExpense: "Wydatek",
+    addJournal: "Dziennik: notatka albo zdjęcia",
     importNote: "Import nowszego eksportu aktualizuje podróż i zachowuje zmiany zrobione w tym telefonie.",
     newTripNote: "Podróż jest zapisana w tym telefonie; na komputer wyślesz ją z jej menu.",
     addTrip: "Dodaj podróż",
