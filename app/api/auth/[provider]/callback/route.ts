@@ -2,8 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { exchangeCode } from "@/lib/server/cloudAuth";
 import { writeConfig } from "@/lib/server/config";
 import { assertLocal } from "@/lib/server/http";
-import { copyTrips, migrateHiddenGoogleTrips, tripStore } from "@/lib/server/tripStore";
+import { migrateHiddenGoogleTrips, tripStore } from "@/lib/server/tripStore";
 import { providerParam, type ProviderCtx } from "../provider";
+import { copyTripsAndVouchers } from "@/lib/server/voucherStore";
 
 /** Finishes sign-in, switches storage to this provider and copies the trips over. */
 export async function GET(req: NextRequest, ctx: ProviderCtx) {
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest, ctx: ProviderCtx) {
     if (cloud === "google") await migrateHiddenGoogleTrips();
     writeConfig({ storage: cloud });
     const after = tripStore();
-    if (before.location !== after.location) await copyTrips(before, after);
+    if (before.location !== after.location) await copyTripsAndVouchers(before, after);
     return back({ status: "connected" });
   } catch (err) {
     return back({ status: "error", message: (err as Error).message });

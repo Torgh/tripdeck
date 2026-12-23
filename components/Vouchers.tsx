@@ -1,0 +1,73 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { addVoucher, deleteVoucher, useVouchers, voucherUrl } from "@/lib/useVouchers";
+import { useT } from "@/lib/useLang";
+import { Spinner } from "./Modal";
+
+/** A card's vouchers and tickets in the web app: open, add, remove. */
+export function Vouchers({ tripId, itemId }: { tripId: string; itemId: string }) {
+  const t = useT();
+  const vouchers = useVouchers(tripId).get(itemId) ?? [];
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await fn();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <fieldset>
+      <legend>{t("vouchers.title")}</legend>
+      {vouchers.length > 0 && (
+        <ul className="voucher-list">
+          {vouchers.map((v) => (
+            <li key={v.id}>
+              <a className="grow" href={voucherUrl(v)} target="_blank" rel="noreferrer">
+                {v.type === "application/pdf" ? "📄" : "🖼️"} {v.name}
+              </a>
+              <button
+                type="button"
+                className="btn small ghost danger"
+                aria-label={t("attachments.remove", { name: v.name })}
+                disabled={busy}
+                onClick={() => confirm(t("vouchers.removeConfirm", { name: v.name })) && void run(() => deleteVoucher(v))}
+              >
+                🗑
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button type="button" className="btn small" style={{ justifySelf: "start" }} disabled={busy} onClick={() => input.current?.click()}>
+        {busy ? <Spinner /> : null} {t("attachments.add")}
+      </button>
+      {error && <div className="error">{error}</div>}
+      <div className="small muted">{t("vouchers.where")}</div>
+      <input
+        ref={input}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif,image/heic,application/pdf,.pdf"
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = "";
+          if (files.length)
+            void run(async () => {
+              for (const file of files) await addVoucher(tripId, itemId, file);
+            });
+        }}
+      />
+    </fieldset>
+  );
+}

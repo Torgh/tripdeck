@@ -32,6 +32,7 @@ import { MapShowButton, Splitter, useMapWidth } from "./Splitter";
 import { SyncBadge } from "./SyncAgent";
 import { TripMap } from "./TripMap";
 import { UndoToast } from "./UndoToast";
+import { useVouchers } from "@/lib/useVouchers";
 
 // Dialogs are downloaded after the board, not with it.
 const dialogs = {
@@ -123,6 +124,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
   // One "now" for the page: the forecast only changes by the day.
   const [now] = useState(() => new Date());
   const forecast = useForecast(trip, now);
+  const vouchers = useVouchers(trip?.id);
   const todos = useMemo(() => (trip && !ended ? tripTodos(trip) : []), [trip, ended]);
   const warnList = useMemo(() => (trip && !ended ? dayWarnings(trip, timelines, warnings) : []), [trip, ended, timelines, warnings]);
   const warnCounts = useMemo(
@@ -363,6 +365,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
           shown={inOrder(shown)}
           warnCounts={warnCounts}
           forecast={forecast}
+          vouchers={vouchers}
           tools={tools}
           onShow={onShow}
           onHide={onHide}

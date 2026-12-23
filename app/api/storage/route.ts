@@ -2,7 +2,8 @@ import { z } from "zod";
 import { cloudAccount } from "@/lib/server/cloudAuth";
 import { writeConfig } from "@/lib/server/config";
 import { assertLocal, handle, HttpError, readBody } from "@/lib/server/http";
-import { copyTrips, oneDriveTripsFolder, tripStore } from "@/lib/server/tripStore";
+import { oneDriveTripsFolder, tripStore } from "@/lib/server/tripStore";
+import { copyTripsAndVouchers } from "@/lib/server/voucherStore";
 
 const schema = z.object({ storage: z.enum(["local", "google", "onedrive"]) });
 
@@ -17,6 +18,6 @@ export const POST = handle(async (req) => {
   const before = tripStore();
   writeConfig({ storage });
   const after = tripStore();
-  const copied = before.location === after.location ? 0 : await copyTrips(before, after);
+  const copied = before.location === after.location ? 0 : await copyTripsAndVouchers(before, after);
   return { ok: true, copied };
 });

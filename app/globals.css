@@ -2185,3 +2185,15 @@ select.paid-by {
   width: auto;
   max-width: 150px;
 }
+
+/* A card's vouchers in its editor. */
+.voucher-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.voucher-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

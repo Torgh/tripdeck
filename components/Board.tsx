@@ -34,6 +34,7 @@ import { LOCALE } from "@/lib/i18n";
 import { ideasForFreeDays, type FreeDay } from "@/lib/ideaFit";
 import { navigationUrl, placeUrl, todayIndex, tripDayTitle } from "@/lib/itinerary";
 import type { DayForecast } from "@/lib/forecast";
+import type { VoucherInfo } from "@/lib/vouchers";
 import { dayColor } from "@/lib/mapLayers";
 import { priceText } from "@/lib/money";
 import { defaultModeTo, rentalsOf, type RentalDay } from "@/lib/rentals";
@@ -67,6 +68,7 @@ import { DayWeather, WeatherAlert } from "./DayWeather";
 import { Icon, type IconName } from "./Icon";
 import { Menu } from "./Menu";
 import { bookingHolder } from "@/lib/sharedBooking";
+import { voucherUrl } from "@/lib/useVouchers";
 
 /** Hues kept apart from DAY_COLORS so a stay never looks like a day; no amber, which means a warning. */
 export const STAY_COLORS = ["#0d9488", "#db2777", "#4f46e5", "#65a30d", "#0891b2", "#9333ea", "#dc2626"];
@@ -114,6 +116,8 @@ interface BoardProps extends BoardHandlers {
   warnCounts: number[];
   /** The weather of the coming days, by day id. */
   forecast: Map<string, DayForecast>;
+  /** Vouchers and tickets, by card id. */
+  vouchers: Map<string, VoucherInfo[]>;
   /** The trip's own views, kept in the list under the days: entry rules, climate, budget, summary. */
   tools?: RailTool[];
 }
@@ -758,6 +762,7 @@ function SortableItem(
     item: Item;
     entry?: TimelineEntry;
     warnings: Map<string, Issue[]>;
+    vouchers: Map<string, VoucherInfo[]>;
     highlightId?: string;
     ai: boolean;
     toDays?: DayChoice[];
@@ -781,6 +786,7 @@ function SortableItem(
       <ItemCard
         item={item}
         holder={bookingHolder(trip, item)}
+        vouchers={props.vouchers.get(item.id)}
         entry={entry}
         tripId={trip.id}
         issues={[...(entry?.issues ?? []), ...(warnings.get(item.id) ?? [])]}
@@ -808,6 +814,7 @@ interface CardProps extends Pick<BoardHandlers, "onHighlight" | "onEdit" | "onSu
   item: Item;
   /** The card that holds its booking, when it shares one. */
   holder?: Item;
+  vouchers?: VoucherInfo[];
   entry?: TimelineEntry;
   issues: Issue[];
   highlighted: boolean;
@@ -832,6 +839,8 @@ function sameCard(a: CardProps, b: CardProps) {
     a.tripId === b.tripId &&
     a.item === b.item &&
     a.holder === b.holder &&
+    a.vouchers?.length === b.vouchers?.length &&
+    a.vouchers?.[0] === b.vouchers?.[0] &&
     a.highlighted === b.highlighted &&
     a.nav === b.nav &&
     a.ghost === b.ghost &&
@@ -851,6 +860,7 @@ const ItemCard = memo(function ItemCard({
   tripId,
   item,
   holder,
+  vouchers,
   entry,
   issues,
   highlighted,
@@ -1015,6 +1025,22 @@ const ItemCard = memo(function ItemCard({
             {BOOKING_STATUS_ICON[shared.status]}
             {shared.status !== "confirmed" && ` ${t(`bookingStatus.${shared.status}`)}`}
           </span>
+        )}
+        {vouchers && (
+          <a
+            className="badge"
+            href={vouchers.length === 1 ? voucherUrl(vouchers[0]) : undefined}
+            target="_blank"
+            rel="noreferrer"
+            title={vouchers.map((v) => v.name).join("\n")}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (vouchers.length > 1) onEdit(item.id);
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            📎 {vouchers.length}
+          </a>
         )}
         {!item.location && <span title={t("board.noLocation")}>📍?</span>}
       </div>

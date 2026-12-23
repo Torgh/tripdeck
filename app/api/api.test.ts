@@ -16,6 +16,8 @@ const { connectGoogle, fakeGoogleDrive, hideOneDrive, trip } = await import("@/l
 const tripsRoute = await import("./trips/route");
 const tripRoute = await import("./trips/[id]/route");
 const storageRoute = await import("./storage/route");
+const vouchersRoute = await import("./vouchers/[tripId]/route");
+const voucherRoute = await import("./vouchers/[tripId]/[id]/route");
 const configRoute = await import("./config/route");
 const startRoute = await import("./auth/[provider]/start/route");
 const callbackRoute = await import("./auth/[provider]/callback/route");
@@ -233,3 +235,43 @@ describe("Google sign-in", () => {
   });
 });
 
+describe("/api/vouchers", () => {
+  const upload = (query: string, body: string, type: string, headers: Record<string, string> = {}) =>
+    vouchersRoute.POST(
+      new NextRequest(`${ORIGIN}/api/vouchers/abc?${query}`, { method: "POST", headers: { host: "localhost:3000", "content-type": type, ...headers }, body }),
+      params({ tripId: "abc" }),
+    );
+  const list = async () => (await json(await vouchersRoute.GET(request("/api/vouchers/abc"), params({ tripId: "abc" })))).body.vouchers;
+
+  it("keeps a card's file, serves it as what it is, and deletes it with the trip", async () => {
+    await tripRoute.PUT(request("/api/trips/abc", { method: "PUT", body: trip("abc", "Malta") }), params({ id: "abc" }));
+    const { voucher } = (await json(await upload("item=ferry&name=Bilet.pdf", "%PDF", "application/pdf"))).body;
+    expect(await list()).toEqual([voucher]);
+    const file = await voucherRoute.GET(request(`/api/vouchers/abc/${voucher.id}`), params({ tripId: "abc", id: voucher.id }));
+    expect([await file.text(), file.headers.get("content-type"), file.headers.get("x-content-type-options")]).toEqual(["%PDF", "application/pdf", "nosniff"]);
+    await upload("item=ferry&name=qr.png", "png", "image/png");
+    await voucherRoute.DELETE(request(`/api/vouchers/abc/${voucher.id}`, { method: "DELETE" }), params({ tripId: "abc", id: voucher.id }));
+    expect((await list()).map((v: { name: string }) => v.name)).toEqual(["qr.png"]);
+    await tripRoute.DELETE(request("/api/trips/abc", { method: "DELETE" }), params({ id: "abc" }));
+    expect(await list()).toEqual([]);
+  });
+
+  it("refuses other kinds of files, odd ids and other sites", async () => {
+    expect((await upload("item=ferry&name=page.html", "<script>", "text/html")).status).toBe(415);
+    expect((await upload("item=../x&name=a.png", "png", "image/png")).status).toBe(400);
+    expect((await upload("item=ferry&name=a.png", "", "image/png")).status).toBe(400);
+    expect((await upload("item=ferry&name=a.png", "png", "image/png", { origin: "https://evil.example" })).status).toBe(403);
+    expect((await voucherRoute.GET(request("/api/vouchers/abc/..%2Fx"), params({ tripId: "abc", id: "../x" }))).status).toBe(400);
+    expect((await voucherRoute.GET(request("/api/vouchers/abc/none"), params({ tripId: "abc", id: "none" }))).status).toBe(404);
+  });
+
+  it("moves with the trips to another storage", async () => {
+    await tripRoute.PUT(request("/api/trips/abc", { method: "PUT", body: trip("abc", "Malta") }), params({ id: "abc" }));
+    await upload("item=ferry&name=Bilet.pdf", "%PDF", "application/pdf");
+    fs.mkdirSync(oneDrive, { recursive: true });
+    writeConfig({ oneDriveFolder: oneDrive });
+    expect((await json(await storageRoute.POST(request("/api/storage", { method: "POST", body: { storage: "onedrive" } }), undefined))).body.copied).toBe(1);
+    expect((await list()).map((v: { name: string }) => v.name)).toEqual(["Bilet.pdf"]);
+    expect(fs.readdirSync(path.join(oneDrive, "TripDeck", "Vouchers", "abc"))).toHaveLength(2);
+  });
+});

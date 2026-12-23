@@ -4,6 +4,7 @@ import { LOCALE } from "@/lib/i18n";
 import { syncNow, useSyncState } from "@/lib/sync";
 import { useLang, useT } from "@/lib/useLang";
 import { connectDrive, disconnectDrive, useDrive, type ConnectError } from "./drive";
+import { setVoucherSync, useVoucherSync } from "./voucherSync";
 
 /** Connecting Google Drive, and how the sync is doing. */
 export function DriveDialog({ onClose }: { onClose: () => void }) {
@@ -11,6 +12,7 @@ export function DriveDialog({ onClose }: { onClose: () => void }) {
   const lang = useLang();
   const { email, signInAgain } = useDrive();
   const sync = useSyncState((s) => s.state);
+  const vouchers = useVoucherSync();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ConnectError>();
 
@@ -67,6 +69,17 @@ export function DriveDialog({ onClose }: { onClose: () => void }) {
         </button>
       )}
       {error && error !== "cancelled" && <p className="error">{t(`drive.error.${error}`)}</p>}
+      {email && !signInAgain && (
+        <label className="row drive-vouchers">
+          <input type="checkbox" checked={vouchers.on} onChange={(e) => void setVoucherSync(e.target.checked)} />
+          <span>
+            <strong>{t("drive.vouchers")}</strong>
+            <br />
+            <span className="muted small">{t("drive.vouchersHint")}</span>
+            {vouchers.on && vouchers.failed && <span className="error small"> {t("drive.vouchersFailed")}</span>}
+          </span>
+        </label>
+      )}
       <p className="muted small">{t("drive.privacy")}</p>
     </Modal>
   );
