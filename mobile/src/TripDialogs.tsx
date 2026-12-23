@@ -23,8 +23,9 @@ export type Dialog =
   | { kind: "editor"; target: EditorTarget }
   | { kind: "suggest"; container: ContainerId; anchorItemId?: string }
   | { kind: "optimize"; dayId: string }
+  | { kind: "budget"; atSplit?: boolean }
   | { kind: "ask" | "journal" | "expense"; day?: number }
-  | { kind: "settings" | "todo" | "budget" | "entry" | "climate" | "summary" | "outline" | "share" | "packing" };
+  | { kind: "settings" | "todo" | "entry" | "climate" | "summary" | "outline" | "share" | "packing" };
 
 /**
  * The desktop app's own dialogs (components/), full screen on the phone (dialogs.css). In-app AI needs
@@ -66,7 +67,7 @@ export function TripDialogs({
     case "settings":
       return <TripSettings trip={trip} onDeleted={onDeleted} onClose={close} />;
     case "budget":
-      return budget ? <BudgetDialog trip={trip} budget={budget} onEdit={edit} onClose={close} /> : null;
+      return budget ? <BudgetDialog trip={trip} budget={budget} atSplit={dialog.atSplit} onEdit={edit} onClose={close} /> : null;
     case "expense":
       return <ExpenseDialog trip={trip} currency={budget?.currency ?? "EUR"} day={dialog.day} onClose={close} />;
     case "entry":

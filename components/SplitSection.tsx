@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatMoney, type Budget, type Spending } from "@/lib/money";
 import { isTravellerUsed, travellerNamed, travellersOf, tripSplit, type Transfer } from "@/lib/split";
 import { newId, useStore } from "@/lib/store";
@@ -8,11 +8,15 @@ import type { Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 
 /** Who travels, what each paid and who gives back how much to whom. */
-export function SplitSection({ trip, budget, spending }: { trip: Trip; budget: Budget; spending: Spending }) {
+export function SplitSection({ trip, budget, spending, scrollTo }: { trip: Trip; budget: Budget; spending: Spending; scrollTo?: boolean }) {
   const t = useT();
   const lang = useLang();
   const updateTrip = useStore((s) => s.updateTrip);
   const [name, setName] = useState("");
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (scrollTo) section.current?.scrollIntoView({ block: "start" });
+  }, [scrollTo]);
   const travellers = travellersOf(trip);
   const split = tripSplit(trip, budget, spending);
   const m = (n: number) => formatMoney(n, budget.currency, lang);
@@ -46,7 +50,7 @@ export function SplitSection({ trip, budget, spending }: { trip: Trip; budget: B
   };
 
   return (
-    <section className="split">
+    <section className="split" ref={section}>
       <h3>{t("split.title")}</h3>
       <div className="split-people">
         {travellers.map((p) => (

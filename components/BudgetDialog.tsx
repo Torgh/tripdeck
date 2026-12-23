@@ -15,11 +15,14 @@ import { ExpenseForm, PaidBySelect } from "./ExpenseForm";
 export function BudgetDialog({
   trip,
   budget,
+  atSplit,
   onEdit,
   onClose,
 }: {
   trip: Trip;
   budget: Budget;
+  /** Open it at who owes whom. */
+  atSplit?: boolean;
   onEdit: (itemId: string) => void;
   onClose: () => void;
 }) {
@@ -176,7 +179,7 @@ export function BudgetDialog({
 
         <ExpensesSection trip={trip} spending={spending} />
 
-        <SplitSection trip={trip} budget={budget} spending={spending} />
+        <SplitSection trip={trip} budget={budget} spending={spending} scrollTo={atSplit} />
 
         {budget.lines.length > 0 && (
           <section>

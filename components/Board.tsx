@@ -32,7 +32,7 @@ import { routeKey } from "@/lib/geo";
 import { themed } from "@/lib/colors";
 import { LOCALE } from "@/lib/i18n";
 import { ideasForFreeDays, type FreeDay } from "@/lib/ideaFit";
-import { navigationUrl, placeUrl, todayIndex, tripDayTitle } from "@/lib/itinerary";
+import { hasEnded, navigationUrl, placeUrl, todayIndex, tripDayTitle } from "@/lib/itinerary";
 import type { DayForecast } from "@/lib/forecast";
 import type { VoucherInfo } from "@/lib/vouchers";
 import { dayColor } from "@/lib/mapLayers";
@@ -120,6 +120,8 @@ interface BoardProps extends BoardHandlers {
   vouchers: Map<string, VoucherInfo[]>;
   /** The trip's own views, kept in the list under the days: entry rules, climate, budget, summary. */
   tools?: RailTool[];
+  /** Shown above the days: what is left to do after the trip. */
+  lead?: React.ReactNode;
 }
 
 /** A view of the whole trip, one click away in the list of days. */
@@ -159,7 +161,7 @@ export function Board(props: BoardProps) {
   const staySlots = useMemo(() => stayColorIndex(nights), [nights]);
   const rentals = useMemo(() => rentalsOf(trip, lang), [trip, lang]);
   const freeDays = useMemo(
-    () => new Map(ideasForFreeDays(trip, props.timelines).map((f) => [f.dayId, f])),
+    () => new Map((hasEnded(trip, new Date()) ? [] : ideasForFreeDays(trip, props.timelines)).map((f) => [f.dayId, f])),
     [trip, props.timelines],
   );
   const today = todayIndex(trip, new Date());
@@ -281,6 +283,7 @@ export function Board(props: BoardProps) {
       <div className="board">
         <DayRail {...props} today={today} ideasCount={containers[IDEAS]?.length ?? 0} />
         <div className="board-days" data-count={props.shown.length}>
+          {props.lead}
           {props.shown.map((id) => {
             if (id === IDEAS) return <IdeasColumn key={id} {...props} itemIds={containers[IDEAS]} dragging={!!drag} />;
             const i = trip.days.findIndex((d) => d.id === id);

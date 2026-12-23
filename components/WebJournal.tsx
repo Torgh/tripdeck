@@ -7,7 +7,7 @@ import { addVoucher, deleteVoucher, useVouchers, voucherUrl } from "@/lib/useVou
 import { JournalDialog, type JournalPhotos } from "./JournalDialog";
 
 /** The journal in the web app, its photos kept by the PC's server. */
-export function WebJournal({ trip, onClose }: { trip: Trip; onClose: () => void }) {
+export function WebJournal({ trip, day, onClose }: { trip: Trip; day?: number; onClose: () => void }) {
   const vouchers = useVouchers(trip.id);
   const photos = useMemo<JournalPhotos>(
     () => ({
@@ -22,5 +22,5 @@ export function WebJournal({ trip, onClose }: { trip: Trip; onClose: () => void 
     }),
     [vouchers, trip.id],
   );
-  return <JournalDialog trip={trip} photos={photos} onClose={onClose} />;
+  return <JournalDialog trip={trip} day={day} photos={photos} onClose={onClose} />;
 }

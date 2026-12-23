@@ -972,6 +972,17 @@ export const es: Messages = {
     noTrips: "Aún no hay ningún viaje al que añadirlo. Crea o importa uno y compártelo otra vez.",
     skipped: plural({ one: "{n} archivo no se pudo leer o supera los 25 MB.", other: "{n} archivos no se pudieron leer o superan los 25 MB." }),
   },
+  afterTrip: {
+    title: "Después del viaje",
+    intro: "El plan sigue aquí, tal como estaba.",
+    journal: "Termina el diario",
+    journalDays: "{n} de {days} días escritos",
+    journalDone: "Cada día tiene algo",
+    settle: "Ajustar cuentas",
+    settleWho: "Indica quién viajó y quién pagó",
+    settled: "Todos en paz",
+    spent: "{amount} gastados",
+  },
   climate: {
     title: "🌤️ Clima por meses",
     noPlaces: "Añade lugares al viaje (a los días o a Ideas) para ver el tiempo adonde vas.",

@@ -1758,3 +1758,52 @@ select.paid-by {
   color: var(--text);
   font-weight: 400;
 }
+
+/* After the trip: what is left to do, above the plan as it was. */
+.after-trip {
+  padding: 14px 14px 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.after-trip h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.after-trip p {
+  margin: 2px 0 8px;
+}
+.after-trip ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.after-trip li {
+  border-top: 1px solid var(--border);
+}
+.after-trip li button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 2px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.after-trip li strong,
+.after-trip li .small {
+  display: block;
+}
+.day-chip.after {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 6px 12px;
+  white-space: nowrap;
+}

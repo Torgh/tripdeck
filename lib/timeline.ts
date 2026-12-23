@@ -282,3 +282,8 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
 export function computeTripTimeline(trip: Trip, lang: Lang = "en"): DayTimeline[] {
   return trip.days.map((_, i) => computeDayTimeline(trip, i, lang));
 }
+
+/** The timelines without what to watch out for: after the trip there is nothing left to put right. */
+export function withoutIssues(timelines: DayTimeline[]): DayTimeline[] {
+  return timelines.map((day) => ({ ...day, entries: day.entries.map((e) => (e.issues.length ? { ...e, issues: [] } : e)) }));
+}
