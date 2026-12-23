@@ -11,6 +11,7 @@
 - **Flexible trip dates.** Change the first or last day in *Trip settings* at any time. Moving the first day shifts the whole trip; a later last day adds empty days, an earlier one removes days from the end and moves their cards to *Ideas*.
 - **Copy a trip.** *⋯ → Copy the trip* starts a new one from the same plan – places, days, times and notes – with its dates open and without booking numbers, payments, expenses or entry checks.
 - **Vouchers and tickets.** Add the PDF or picture of a confirmation to its card (📎 on the board opens it). The files are kept where your trips are: on this computer, in OneDrive or on Google Drive.
+- **Trip journal.** A short note and photos for each day, written on either device. *Page to send or print* makes one self-contained web page of it, without bookings or prices. Photos are made smaller and kept with the vouchers, so they reach the other device when vouchers are on Drive.
 - **Who owes whom.** Name the travellers in the budget and say who paid each booking and expense, and for whom: TripDeck works out the fewest payments that settle it, in the trip's currency, and *Paid back* ticks them off.
 - **One booking, several cards.** A three-day dive package or a two-museum pass sits on one card; the others say *part of* it and show its provider, number and status, and the price counts once.
 - **Meeting points.** A card can say where and when to turn up – the dive centre at 7:30 for a boat at 8:30, a hotel lobby for a tour. Travel times, late warnings, *Navigate* and a reminder before you leave go by it.
@@ -89,6 +90,7 @@ For Claude Desktop, add the same command to `mcpServers` in its config. The MCP 
 | `audit_trip` | The whole plan checked in one call: notes that contradict the booking status, missing booking numbers, arrival places and locations, travel times that are only estimates, prices without a currency, timing, dive and clock warnings, nights without a bed, entry rules – each with the call that fixes it |
 | `trip_summary` | The trip in numbers: days, nights, places, dives, journeys, kilometres, countries, cost |
 | `update_packing` | Add things to the packing list, tick them off or remove them |
+| `write_journal` | Add to or replace the journal's note on a day |
 | `climate` | Typical weather month by month in each region of the trip, to choose when to go |
 | `save_entry_check`, `set_entry_done` | Claude researches visas, passport rules and arrival forms for the trip's passports on the web and saves them (links only to the official sites it used as sources); tick formalities off. The board shows them under *Entry* in the header's ⋯ menu |
 

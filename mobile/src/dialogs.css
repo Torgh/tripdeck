@@ -398,3 +398,32 @@
     transform: rotate(360deg);
   }
 }
+
+/* The journal's photos of a day. */
+.journal-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+}
+.journal-photos figure {
+  position: relative;
+  margin: 0;
+}
+.journal-photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.journal-photos .icon-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  border-radius: 50%;
+  background: rgb(15 23 42 / 72%);
+  color: #fff;
+}
+.journal-note {
+  min-height: 9em;
+}

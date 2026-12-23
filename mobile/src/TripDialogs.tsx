@@ -16,12 +16,13 @@ import type { DayTimeline } from "@/lib/timeline";
 import type { Todo } from "@/lib/todo";
 import type { ContainerId, Trip } from "@/lib/types";
 import { AskClaudeDialog } from "./AskClaudeDialog";
+import { PhoneJournal } from "./PhoneJournal";
 
 export type Dialog =
   | { kind: "editor"; target: EditorTarget }
   | { kind: "suggest"; container: ContainerId; anchorItemId?: string }
   | { kind: "optimize"; dayId: string }
-  | { kind: "ask"; day?: number }
+  | { kind: "ask" | "journal"; day?: number }
   | { kind: "settings" | "todo" | "budget" | "entry" | "climate" | "summary" | "outline" | "share" | "packing" };
 
 /**
@@ -73,6 +74,8 @@ export function TripDialogs({
       return <ShareDialog trip={trip} timelines={timelines} onClose={close} />;
     case "packing":
       return <PackingDialog trip={trip} onClose={close} />;
+    case "journal":
+      return <PhoneJournal trip={trip} day={dialog.day} onClose={close} />;
     case "climate":
       return <ClimateDialog trip={trip} onClose={close} />;
     case "summary":

@@ -103,6 +103,7 @@ import {
   type Trip, type PackGroup } from "../lib/types";
 import { bookingChoices } from "../lib/sharedBooking";
 import { isTravellerUsed, travellerNamed, travellersOf, tripSplit } from "../lib/split";
+import { withJournalNote } from "../lib/journal";
 
 const INSTRUCTIONS = `TripDeck is the user's trip planner. Trips have numbered days (columns) of cards (places, food, activities, stays, rentals, dives, transport) plus an "Ideas" list for unscheduled cards.
 The user sees every change live on a drag-and-drop board with a map, so make changes with the tools instead of only describing them.
@@ -415,6 +416,8 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
   lines.push(...entryLines(trip));
   const packing = Object.values(trip.packing ?? {});
   if (packing.length) lines.push("## Packing list", ...packing.map((p) => `- ${p.done ? "☑️" : "☐"} ${packLabel(p, trip, "en")} [${p.id}]`), "");
+  const journal = trip.days.flatMap((d, i) => (trip.journal?.[d.id] ? [`- Day ${i + 1}: ${trip.journal[d.id].note.replace(/\s+/g, " ")}`] : []));
+  if (journal.length) lines.push("## Journal", ...journal, "");
   const nights = nightsOf(trip);
   const freeDays = new Map(ideasForFreeDays(trip, timelines).map((f) => [f.dayIndex, f]));
   // Said once, above the days, instead of on every leg planned from a typical week.
@@ -1569,6 +1572,31 @@ server.registerTool(
       return { ...t, expenses: rest };
     });
     return `Removed expense ${a.expense_id}.`;
+  }),
+);
+
+server.registerTool(
+  "write_journal",
+  {
+    title: "Write in the trip journal",
+    description:
+      "Adds to the journal's note on how a day went, or replaces it (get_trip lists the notes under Journal). Write what the user tells you, in their words and language; never invent what happened. Photos are added in the app.",
+    inputSchema: {
+      trip_id: tripId,
+      day: z.number().int().min(1),
+      note: z.string().max(5000).describe("Empty with replace removes the note"),
+      replace: z.boolean().default(false).describe("Replace the day's note instead of adding a paragraph"),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  },
+  tool(async (a) => {
+    await updateTrip(a.trip_id, (t) => {
+      const day = t.days[a.day - 1];
+      if (!day) throw new HttpError(404, `The trip has no day ${a.day}.`);
+      const before = a.replace ? "" : (t.journal?.[day.id]?.note ?? "");
+      return { ...t, journal: withJournalNote(t, day.id, [before, a.note.trim()].filter(Boolean).join("\n\n")) };
+    });
+    return `Journal of day ${a.day} saved.`;
   }),
 );
 

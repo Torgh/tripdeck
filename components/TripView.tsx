@@ -47,6 +47,7 @@ const dialogs = {
   climate: () => import("./ClimateDialog").then((m) => m.ClimateDialog),
   summary: () => import("./SummaryDialog").then((m) => m.SummaryDialog),
   packing: () => import("./PackingDialog").then((m) => m.PackingDialog),
+  journal: () => import("./WebJournal").then((m) => m.WebJournal),
   outline: () => import("./OutlineDialog").then((m) => m.OutlineDialog),
   share: () => import("./ShareDialog").then((m) => m.ShareDialog),
 };
@@ -61,6 +62,7 @@ const EntryDialog = dynamic(dialogs.entry, { ssr: false });
 const ClimateDialog = dynamic(dialogs.climate, { ssr: false });
 const SummaryDialog = dynamic(dialogs.summary, { ssr: false });
 const PackingDialog = dynamic(dialogs.packing, { ssr: false });
+const WebJournal = dynamic(dialogs.journal, { ssr: false });
 const OutlineDialog = dynamic(dialogs.outline, { ssr: false });
 const ShareDialog = dynamic(dialogs.share, { ssr: false });
 
@@ -91,7 +93,7 @@ type Dialog =
   | { kind: "budget" }
   | { kind: "entry" }
   | { kind: "climate" }
-  | { kind: "summary" | "packing" }
+  | { kind: "summary" | "packing" | "journal" }
   | { kind: "outline" }
   | { kind: "share" };
 
@@ -258,7 +260,8 @@ export function TripView({ tripId }: { tripId: string | null }) {
     },
     ...(hasPlaces ? [{ key: "climate", icon: "cloud" as const, label: t("trip.climate"), onOpen: () => setDialog({ kind: "climate" }) }] : []),
     ...(trip.days.length > 0
-      ? [{ key: "summary", icon: "list" as const, label: t("trip.summary"), onOpen: () => setDialog({ kind: "summary" }) }]
+      ? [{ key: "summary", icon: "list" as const, label: t("trip.summary"), onOpen: () => setDialog({ kind: "summary" }) },
+          { key: "journal", icon: "book" as const, label: t("journal.title"), onOpen: () => setDialog({ kind: "journal" }) }]
       : []),
   ];
 
@@ -413,6 +416,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
       {dialog?.kind === "outline" && <OutlineDialog trip={trip} onClose={close} />}
       {dialog?.kind === "share" && <ShareDialog trip={trip} timelines={timelines} onClose={close} />}
       {dialog?.kind === "packing" && <PackingDialog trip={trip} onClose={close} />}
+      {dialog?.kind === "journal" && <WebJournal trip={trip} onClose={close} />}
       {dialog?.kind === "climate" && <ClimateDialog trip={trip} onClose={close} />}
       {dialog?.kind === "summary" && <SummaryDialog trip={trip} timelines={timelines} budget={budget} onClose={close} />}
       {dialog?.kind === "todo" && (
