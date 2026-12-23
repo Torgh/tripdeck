@@ -12,8 +12,7 @@ import {
   reorderDay,
   setDates,
   setDayCount,
-  touch,
-} from "./tripOps";
+  touch, copyTrip } from "./tripOps";
 import { IDEAS, legKey, type Item } from "./types";
 
 const card = (id: string) => ({ id, title: id, type: "place" }) as unknown as Item;
@@ -224,5 +223,28 @@ describe("early plans with open dates", () => {
     expect(open.timing).toBe("autumn");
     expect(open.days).toEqual(trip.days);
     expect("timing" in clearDates(trip, " ")).toBe(false);
+  });
+});
+
+describe("copyTrip", () => {
+  it("keeps the plan and leaves the old trip's bookings, dates and money behind", () => {
+    const trip = tripWith([
+      [
+        { id: "h", type: "stay", title: "Hotel", booking: { provider: "Booking.com", reference: "123", price: "€90", status: "confirmed", paid: true } },
+        { id: "d", type: "dive", title: "Reef", dive: { dives: 2, gas: "air", prep: { status: "ready", summary: "ok", updatedAt: "x" } }, booking: { status: "todo" } },
+      ],
+    ]);
+    trip.expenses = { e: { id: "e", amount: "€5", kind: "food", createdAt: "x" } };
+    trip.legs = { "h>d": { mode: "TRANSIT", result: { key: "k", durationSec: 60, distanceM: 5, transit: [] } } };
+    const copy = copyTrip(trip, "Again");
+    expect(copy).toMatchObject({ name: "Again", days: trip.days, legs: { "h>d": { mode: "TRANSIT" } } });
+    expect(copy.id).not.toBe(trip.id);
+    expect(copy.startDate).toBeUndefined();
+    expect(copy.expenses).toBeUndefined();
+    expect(copy.legs["h>d"].result).toBeUndefined();
+    expect(copy.items.h.booking).toEqual({ provider: "Booking.com", price: "€90" });
+    expect(copy.items.d.booking).toBeUndefined();
+    expect(copy.items.d.dive).toEqual({ dives: 2, gas: "air" });
+    expect(trip.items.h.booking?.reference).toBe("123");
   });
 });

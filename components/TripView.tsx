@@ -11,7 +11,8 @@ import { computeDiveWarnings } from "@/lib/diveSafety";
 import { entryActions, entryState } from "@/lib/entry";
 import { useElevations, useHydrated, useRouteLegs, useTimeZones, useTripBudget } from "@/lib/hooks";
 import { formatMoney } from "@/lib/money";
-import { useTrip } from "@/lib/store";
+import { useStore, useTrip } from "@/lib/store";
+import { copyTrip } from "@/lib/tripOps";
 import { defaultDayIndex, hasEnded, tripDates } from "@/lib/itinerary";
 import { computeTripTimeline } from "@/lib/timeline";
 import { download, fileBase } from "@/lib/download";
@@ -322,6 +323,15 @@ export function TripView({ tripId }: { tripId: string | null }) {
             button={<Icon name="more" />}
             entries={[
               { label: t("trip.tripSettings"), onSelect: () => setDialog({ kind: "settings" }) },
+              {
+                label: t("trip.copyTrip"),
+                hint: t("trip.copyTripHint"),
+                onSelect: () => {
+                  const copy = copyTrip(trip, t("trip.copyName", { name: trip.name }));
+                  useStore.getState().saveTrip(copy);
+                  router.push(`/trip?id=${copy.id}`);
+                },
+              },
               { label: t("trip.settingsShort"), hint: t("trip.appSettings"), onSelect: () => router.push("/settings") },
             ]}
           />

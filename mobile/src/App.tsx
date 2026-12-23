@@ -138,6 +138,7 @@ export function App() {
           }}
           onSend={() => send(open)}
           onDeleted={() => deleteTrip(open.id)}
+          onCopy={addTrip}
         />
       ) : (
         <TripList
