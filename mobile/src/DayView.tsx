@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { DayWeather, WeatherAlert } from "@/components/DayWeather";
 import { Icon } from "@/components/Icon";
+import type { DayForecast } from "@/lib/forecast";
 import type { FreeDay } from "@/lib/ideaFit";
 import { navigationUrl, placeUrl } from "@/lib/itinerary";
 import type { RentalDay } from "@/lib/rentals";
@@ -62,6 +64,7 @@ interface DayProps extends PlanActions {
   spent?: string;
   /** Cash to have on you for the day's cash-only payments on site: "600 MXN". */
   cash?: string;
+  forecast?: DayForecast;
   /** Ideas near this day, when it has time to spare. */
   free?: FreeDay;
 }
@@ -89,6 +92,7 @@ export function DayView({
   spent,
   cash,
   free,
+  forecast,
   ...actions
 }: DayProps) {
   const t = useT();
@@ -146,6 +150,9 @@ export function DayView({
             onChange={(e) => updateDay(trip.id, day.id, { startTime: e.target.value || "09:00" })}
           />
         </label>
+        <span className="small">
+          <DayWeather forecast={forecast} />
+        </span>
         {timeline.travelMin > 0 && (
           <span className="muted small">{t("phoneDay.onTheRoad", { duration: formatDuration(timeline.travelMin, lang) })}</span>
         )}
@@ -153,6 +160,7 @@ export function DayView({
         {cash && <span className="small">💵 {t("phoneDay.cash", { amount: cash })}</span>}
       </div>
 
+      <WeatherAlert trip={trip} day={day} forecast={forecast} />
       {base && (
         <div className="strip stay">
           🏨 {t(leaving ? "phoneDay.checkOut" : "phoneDay.wakingUp")} <b>{base.title}</b>

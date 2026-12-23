@@ -1,5 +1,7 @@
 import { answerLocally } from "@/lib/api";
 import { climateUrl, fetchClimate } from "@/lib/climateSource";
+import type { ForecastPoint } from "@/lib/forecast";
+import { fetchForecast } from "@/lib/forecastSource";
 import { translate } from "@/lib/i18n";
 import { ratesUrl, toRates, type Rates } from "@/lib/money";
 import { prepareDay, type DayInput } from "@/lib/optimizeDay";
@@ -26,6 +28,7 @@ const routes: Record<string, (body: never) => Promise<unknown>> = {
   "/api/elevation": async ({ points }: { points: LatLng[] }) => ({ elevations: await osmElevations(points) }),
   "/api/timezone": timeZone,
   "/api/climate": async ({ points }: { points: LatLng[] }) => ({ climates: await Promise.all(points.map((p) => fetchClimate(climateUrl(p)))) }),
+  "/api/forecast": async ({ points }: { points: ForecastPoint[] }) => ({ forecasts: await Promise.all(points.map(fetchForecast)) }),
   "/api/rates": ({ base }: { base: string }) => rates(base),
   "/api/ai/optimize": async (input: DayInput) => {
     const { baselineIdx, answer } = await prepareDay(input, osmMatrix);

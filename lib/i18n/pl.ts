@@ -890,6 +890,14 @@ export const pl: Messages = {
     customs: "Cło",
     other: "Inne",
   },
+  forecast: {
+    title: "Prognoza z Open-Meteo: {rain} mm deszczu, wiatr do {wind} km/h",
+    storm: "Zapowiadane są burze. Warto mieć w zanadrzu coś pod dachem.",
+    rain: "Zapowiadany jest ulewny deszcz ({mm} mm). Warto mieć w zanadrzu coś pod dachem.",
+    sea: "Zapowiadane jest wzburzone morze ({sea}). Zapytaj operatora, czy wypływa.",
+    waves: "fale {m} m",
+    wind: "wiatr {n} km/h",
+  },
   climate: {
     title: "🌤️ Klimat w miesiącach",
     noPlaces: "Dodaj miejsca do podróży (do dni albo Pomysłów), żeby zobaczyć pogodę tam, dokąd jedziesz.",
