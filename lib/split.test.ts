@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tripBudget, tripSpending } from "./money";
-import { isTravellerUsed, travellerNamed, tripSplit } from "./split";
+import { isTravellerUsed, mainPayerOf, travellerNamed, tripSplit } from "./split";
 import { tripWith } from "./testUtils";
 import type { Expense, Trip } from "./types";
 
@@ -42,5 +42,15 @@ describe("tripSplit", () => {
     const t = trip([expense("1", "€15", { sharedBy: ["b"] })]);
     expect(["a", "b", "c"].map((id) => isTravellerUsed(t, id))).toEqual([true, true, false]);
     expect(travellerNamed(t, " ala")?.id).toBe("a");
+  });
+
+  it("counts what names nobody as paid by the main payer", () => {
+    const t = trip([expense("1", "€30"), expense("2", "€15", { paidBy: "c" })], { budget: { mainPayer: "b" } });
+    expect(split(t)!.balances.map((b) => b.paid)).toEqual([90, 30, 15]);
+    expect(split(t)!.unassigned).toBe(0);
+    expect(isTravellerUsed(t, "b")).toBe(true);
+    // Gone from the travellers: nobody again.
+    expect(mainPayerOf({ ...t, budget: { mainPayer: "x" } })).toBeUndefined();
+    expect(split({ ...t, budget: { mainPayer: "x" } })!.unassigned).toBe(30);
   });
 });

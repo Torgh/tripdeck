@@ -21,7 +21,7 @@ export interface Split {
   balances: Balance[];
   /** The payments that settle it all, as few as it takes going from the largest down. */
   transfers: Transfer[];
-  /** Paid, but nobody says by whom: not split. */
+  /** Paid, but nobody says by whom and nobody pays by default: not split. */
   unassigned: number;
 }
 
@@ -30,14 +30,19 @@ const CENT = 0.005;
 
 export const travellersOf = (trip: Pick<Trip, "travellers">): Traveller[] => Object.values(trip.travellers ?? {});
 
-/** Who owes whom, from the paid bookings and the expenses that say who paid. Nothing for one traveller. */
+/** Who paid what names nobody; undefined when that was not said. */
+export const mainPayerOf = (trip: Pick<Trip, "travellers" | "budget">): Traveller | undefined =>
+  trip.budget?.mainPayer ? trip.travellers?.[trip.budget.mainPayer] : undefined;
+
+/** Who owes whom, from the paid bookings and the expenses: paid by whom they name, else by the main payer. Nothing for one traveller. */
 export function tripSplit(trip: Trip, budget: Budget, spending: Spending): Split | undefined {
   const travellers = travellersOf(trip);
   if (travellers.length < 2) return undefined;
   const sums = new Map(travellers.map((t) => [t.id, { paid: 0, share: 0 }]));
+  const main = mainPayerOf(trip)?.id;
   let unassigned = 0;
   const pay = (amount: number, paidBy: string | undefined, sharedBy: string[] | undefined) => {
-    const payer = paidBy ? sums.get(paidBy) : undefined;
+    const payer = sums.get(paidBy ?? main ?? "");
     if (!payer) {
       unassigned += amount;
       return;
@@ -78,6 +83,7 @@ function settle(balances: Balance[]): Transfer[] {
 /** Whether anything names the traveller: such a one can't be removed without spoiling the split. */
 export function isTravellerUsed(trip: Trip, id: string): boolean {
   return (
+    trip.budget?.mainPayer === id ||
     Object.values(trip.expenses ?? {}).some((e: Expense) => e.paidBy === id || e.sharedBy?.includes(id)) ||
     Object.values(trip.items).some((i) => (i.booking as Booking | undefined)?.paidBy === id)
   );

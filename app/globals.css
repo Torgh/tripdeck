@@ -2196,6 +2196,15 @@ select.paid-by {
   max-width: 150px;
 }
 
+.main-payer {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0;
+}
+.main-payer select {
+  max-width: 260px;
+}
+
 /* A card's vouchers in its editor. */
 .voucher-list {
   list-style: none;

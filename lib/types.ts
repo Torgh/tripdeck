@@ -340,6 +340,8 @@ export interface TripBudget {
   /** ISO 4217 code, one of `RATE_CURRENCIES`. */
   currency?: string;
   limit?: number;
+  /** The traveller who paid whatever names nobody. */
+  mainPayer?: string;
 }
 
 export type EntryKind = "visa" | "passport" | "arrival_form" | "health" | "insurance" | "driving" | "customs" | "other";
