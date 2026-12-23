@@ -1,5 +1,6 @@
 package io.github.torgh.tripdeck;
 
+import android.content.Context;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
@@ -8,16 +9,25 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    // AppCompat settles light or dark here, so the saved choice has to be known before.
+    @Override
+    protected void attachBaseContext(Context base) {
+        AppThemePlugin.applySaved(base);
+        super.attachBaseContext(base);
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(GoogleAuthPlugin.class);
+        registerPlugin(AppThemePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         matchSystemBars(getResources().getConfiguration());
     }
 
-    // The activity is not recreated when the phone switches between light and dark (uiMode is in
-    // configChanges), so the clock and battery icons would keep the old theme's colour.
+    // The activity is not recreated when the phone switches between light and dark, or the app's own
+    // theme is changed (uiMode is in configChanges), so the clock and battery icons would keep the old
+    // theme's colour.
     @Override
     public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);

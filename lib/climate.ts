@@ -73,9 +73,18 @@ export function regionsOf(trip: Trip): Region[] {
     });
 }
 
-/** A region's name for people: its first places. */
-export function regionLabel(region: Region): string {
-  const names = region.items.slice(0, 2).map((i) => i.title);
+/** Cards named after a company or a dish more often than after the place they are in. */
+const NOT_A_PLACE = new Set<Item["type"]>(["rental", "stay", "food"]);
+
+/** The regions' names for people: the trip's destination when it is all one region, else each one's first places. */
+export function regionLabels(trip: Pick<Trip, "destination">, regions: Region[]): string[] {
+  const destination = trip.destination?.trim();
+  return regions.length === 1 && destination ? [destination] : regions.map(regionLabel);
+}
+
+function regionLabel(region: Region): string {
+  const places = region.items.filter((i) => !NOT_A_PLACE.has(i.type));
+  const names = (places.length ? places : region.items).slice(0, 2).map((i) => i.title);
   const more = region.items.length - names.length;
   return more > 0 ? `${names.join(", ")} +${more}` : names.join(", ");
 }

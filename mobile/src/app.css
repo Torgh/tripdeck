@@ -1,58 +1,9 @@
-/* Same palette as the desktop app (app/globals.css). */
+/* The colours come from the desktop app's palette (app/palette.css); these are the phone's own. */
 :root {
-  --bg: #f1f5f9;
-  --surface: #ffffff;
-  --surface-2: #f8fafc;
-  --border: #e2e8f0;
-  --text: #0f172a;
-  --muted: #64748b;
-  --accent: #0e7490;
-  --accent-soft: #cffafe;
-  --accent-text: #ffffff;
-  --warn: #b45309;
-  --danger: #b91c1c;
-  --warn-soft: #fef3c7;
-  --info: #1d4ed8;
-  --info-soft: #dbeafe;
-  --stay: #0d9488;
-  --rental: #d97706;
-  /* The logo's sunset: "today" and "picked", never a day's own colour. */
-  --sun: #f97316;
-  --sun-text: #c2410c;
-  --sun-soft: #fff7ed;
-  --sun-line: #fed7aa;
-  --sunset: linear-gradient(90deg, #fb923c, #f43f5e 60%, #be185d);
-  --shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 1px 3px rgb(15 23 42 / 0.08);
+  --stay: light-dark(#0d9488, #2dd4bf);
+  /* Neutral: amber is for warnings and orange for today. */
+  --rental: light-dark(#475569, #a9b4c6);
   --radius: 12px;
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  /* Dusk: the deep end of the logo's sky. */
-  :root {
-    --bg: #120d1e;
-    --surface: #1c1530;
-    --surface-2: #170f27;
-    --border: #2f2447;
-    --text: #efeaf7;
-    --muted: #ab9fc4;
-    --accent: #22d3ee;
-    --accent-soft: #083344;
-    --danger: #f87171;
-    --accent-text: #042f3a;
-    --warn: #fbbf24;
-    --warn-soft: #3a2a07;
-    --info: #93c5fd;
-    --info-soft: #172554;
-    --stay: #2dd4bf;
-    --rental: #fbbf24;
-    --sun: #fb923c;
-    --sun-text: #fdba74;
-    --sun-soft: #2c1a2a;
-    --sun-line: #4d2c3c;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
-    color-scheme: dark;
-  }
 }
 
 * {
@@ -169,7 +120,7 @@ p {
 }
 /* Something to sort out shows at once, in the warning colour. */
 .appbar-tab.todo {
-  border-color: var(--sun-line);
+  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
   background: var(--warn-soft);
   color: var(--warn);
   font-weight: 600;
@@ -193,14 +144,15 @@ p {
   top: -6px;
   right: -6px;
   min-width: 20px;
-  height: 20px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--sun-text);
+  background: var(--warn);
   color: var(--surface);
   font-size: 12px;
   font-weight: 700;
-  line-height: 20px;
+  /* No fixed height: it grows with the phone's text size. */
+  line-height: 1.65;
+  text-align: center;
 }
 .logo {
   width: 30px;
@@ -482,6 +434,7 @@ p {
   border-bottom: 1px solid var(--border);
 }
 .day-chip {
+  position: relative;
   flex: none;
   display: grid;
   justify-items: center;
@@ -512,6 +465,21 @@ p {
 /* A day's line: only in the list of days beside the plan on a tablet. */
 .chip-sum {
   display: none;
+}
+/* The day's warnings, as on the desktop's list of days. */
+.chip-warn {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--warn);
+  color: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.65;
+  text-align: center;
 }
 .day-chip.ideas {
   width: auto;
@@ -757,6 +725,7 @@ p {
   margin: 8px 8px 0 0;
   border-radius: 50%;
   background: var(--accent-soft);
+  color: var(--accent);
   font-size: 20px;
   text-decoration: none;
 }
@@ -1253,7 +1222,6 @@ p {
 .switch-row input {
   width: 22px;
   height: 22px;
-  accent-color: var(--accent);
 }
 .reminder-list {
   list-style: none;
@@ -1350,7 +1318,6 @@ p {
   width: 100%;
   max-height: 85vh;
   overflow-y: auto;
-  background: var(--bg);
   border-radius: 18px 18px 0 0;
   padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
   display: grid;
@@ -1614,6 +1581,25 @@ body:has(.fab) .toast {
   }
   .day-chip.add {
     width: 100%;
+  }
+}
+
+/* A phone on its side has no spare corner: the button sits in the bar instead of on the cards. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 500px) {
+  .screen:has(> .fab) > .appbar {
+    padding-right: calc(env(safe-area-inset-right, 0px) + 64px);
+  }
+  .screen > .fab {
+    grid-area: bar;
+    align-self: center;
+    width: 40px;
+    height: 40px;
+    margin: 0 calc(env(safe-area-inset-right, 0px) + 12px) 0 0;
+    border-radius: 10px;
+    box-shadow: none;
+  }
+  .content:has(+ .fab) {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
   }
 }
 

@@ -9,7 +9,7 @@ import { entryActions } from "@/lib/entry";
 import { useElevations, useRouteLegs, useTimeZones, useTripBudget } from "@/lib/hooks";
 import { tripCalendar } from "@/lib/ics";
 import { ideasForFreeDays } from "@/lib/ideaFit";
-import { defaultDayIndex, todayIndex, tripDayDate, tripDayTitle } from "@/lib/itinerary";
+import { defaultDayIndex, hasEnded, todayIndex, tripDayDate, tripDayTitle } from "@/lib/itinerary";
 import { buildLayers, type Marker } from "@/lib/mapLayers";
 import { formatMoney, type Budget } from "@/lib/money";
 import { rentalsOf } from "@/lib/rentals";
@@ -21,7 +21,7 @@ import { tripTodos } from "@/lib/todo";
 import { containerOfItem } from "@/lib/tripOps";
 import { IDEAS, itemIcon, type ContainerId, type Trip } from "@/lib/types";
 import { undoable } from "@/lib/undo";
-import { LOCALE } from "@/lib/i18n";
+import { LOCALE, type Lang } from "@/lib/i18n";
 import { useLang, useT } from "@/lib/useLang";
 import { ActionSheet } from "./ActionSheet";
 import { BudgetView } from "./BudgetView";
@@ -107,8 +107,11 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted }: Props)
   const rentals = useMemo(() => rentalsOf(trip, lang), [trip, lang]);
   const budget = useTripBudget(trip);
   const freeDays = useMemo(() => new Map(ideasForFreeDays(trip, timelines).map((f) => [f.dayId, f])), [trip, timelines]);
-  const todos = useMemo(() => tripTodos(trip), [trip]);
-  const warnList = useMemo(() => dayWarnings(trip, timelines, warnings), [trip, timelines, warnings]);
+  // After the trip there is nothing left to sort out.
+  const ended = hasEnded(trip, now);
+  const todos = useMemo(() => (ended ? [] : tripTodos(trip)), [trip, ended]);
+  const warnList = useMemo(() => (ended ? [] : dayWarnings(trip, timelines, warnings)), [trip, ended, timelines, warnings]);
+  const sortOut = todos.length + warnList.length;
   const [dialog, setDialog] = useState<Dialog>();
   const [sheet, setSheet] = useState<Sheet>();
 
@@ -117,6 +120,15 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted }: Props)
   useEffect(() => {
     strip.current?.querySelector<HTMLElement>("[aria-current=true]")?.scrollIntoView({ inline: "center", block: "nearest" });
   }, [selected]);
+  // "Today" is a button in the bar only while its chip is scrolled out of the strip: the title needs the room.
+  const [todayInView, setTodayInView] = useState(true);
+  useEffect(() => {
+    const chip = strip.current?.querySelector(".day-chip.today");
+    if (!chip) return;
+    const seen = new IntersectionObserver(([e]) => setTodayInView(e.isIntersecting), { root: strip.current, threshold: 0.6 });
+    seen.observe(chip);
+    return () => seen.disconnect();
+  }, [today, trip.days.length]);
 
   const content = useRef<HTMLElement>(null);
   const [highlightId, setHighlightId] = useState<string>();
@@ -163,7 +175,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted }: Props)
     selected >= 0 && selected === today && !nextId && selected < trip.days.length - 1
       ? timelines[selected + 1].entries[0]
       : undefined;
-  const entryTodo = useMemo(() => entryActions(trip).length, [trip]);
+  const entryTodo = useMemo(() => (ended ? 0 : entryActions(trip).length), [trip, ended]);
   const reminders = useMemo(() => remindersOf(trip, lang, now), [trip, lang, now]);
   const { byItem: attachments, reload: reloadAttachments } = useAttachments(trip.id);
   const [attachFor, setAttachFor] = useState<string>();
@@ -257,7 +269,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted }: Props)
             <h1>{trip.name}</h1>
             <div className="muted small">{trip.destination}</div>
           </div>
-          {today != null && selected !== today && (
+          {today != null && selected !== today && !todayInView && (
             <button className="btn small today-btn" onClick={() => select(today)}>
               {t("phone.today")}
             </button>
@@ -287,9 +299,19 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted }: Props)
                 </span>
               )}
             </button>
-            <button className="appbar-tab" aria-label={t("trip.more")} aria-haspopup="menu" onClick={() => setSheet({ kind: "trip" })}>
+            <button
+              className="appbar-tab"
+              aria-label={sortOut ? `${t("trip.more")} – ${t("trip.sortOut")}: ${sortOut}` : t("trip.more")}
+              aria-haspopup="menu"
+              onClick={() => setSheet({ kind: "trip" })}
+            >
               <Icon name="more" />
               <span className="tab-label">{t("trip.more")}</span>
+              {sortOut > 0 && (
+                <span className="appbar-count" aria-hidden>
+                  {sortOut}
+                </span>
+              )}
             </button>
           </div>
         </header>
@@ -297,6 +319,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted }: Props)
         <div className="day-strip" ref={strip} role="tablist">
           {trip.days.map((day, i) => {
             const date = tripDayDate(trip, i);
+            const warn = warnList.filter((w) => w.dayIndex === i).length;
             return (
               <button
                 key={day.id}
@@ -316,6 +339,11 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted }: Props)
                 <span className="chip-date">{date ? date.getUTCDate() : i + 1}</span>
                 {/* Only where there is room beside the plan (a tablet held sideways). */}
                 <span className="chip-sum">{daySummary(trip, i, timelines[i], lang)}</span>
+                {warn > 0 && (
+                  <span className="chip-warn" role="img" aria-label={t("board.railWarnings", { n: warn })}>
+                    {warn}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -413,8 +441,8 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted }: Props)
               onTomorrow={() => select(selected + 1)}
               highlightId={highlightId}
               onSelect={setHighlightId}
-              spent={budget?.byDay[selected] ? formatMoney(budget.byDay[selected], budget.currency) : undefined}
-              cash={cashOn(budget, selected)}
+              spent={budget?.byDay[selected] ? formatMoney(budget.byDay[selected], budget.currency, lang) : undefined}
+              cash={cashOn(budget, selected, lang)}
             />
           )}
         </main>
@@ -435,7 +463,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted }: Props)
               {
                 icon: "warn",
                 label: t("trip.sortOut"),
-                count: todos.length + warnList.length,
+                count: sortOut,
                 onSelect: () => setDialog({ kind: "todo" }),
               },
               { icon: "chat", label: t("ask.menu"), hint: t("ask.menuHint"), onSelect: () => setDialog({ kind: "ask" }) },
@@ -581,9 +609,9 @@ function MoveSheet({ trip, itemId, onClose }: { trip: Trip; itemId: string; onCl
 }
 
 /** The cash-only payments on site on day `dayIndex`, one amount per currency: "MXN 600 · THB 300". */
-function cashOn(budget: Budget | undefined, dayIndex: number): string | undefined {
+function cashOn(budget: Budget | undefined, dayIndex: number, lang: Lang): string | undefined {
   const amounts = (budget?.cash ?? []).flatMap((need) =>
-    need.byDay.filter((d) => d.dayIndex === dayIndex).map((d) => formatMoney(d.amount, need.currency)),
+    need.byDay.filter((d) => d.dayIndex === dayIndex).map((d) => formatMoney(d.amount, need.currency, lang)),
   );
   return amounts.length ? amounts.join(" · ") : undefined;
 }

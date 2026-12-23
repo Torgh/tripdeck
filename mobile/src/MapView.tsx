@@ -2,9 +2,10 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useRef, useState } from "react";
+import { onDark } from "@/lib/colors";
 import { fitPoints, pinClass, screenShifts, syncPins, type MapLayers, type Marker } from "@/lib/mapLayers";
 import type { LatLng } from "@/lib/types";
-import { chooseBasemap, offlineStyle, type Basemap } from "./basemap";
+import { chooseBasemap, isDark, offlineStyle, type Basemap } from "./basemap";
 
 // MapLibre can't find its worker from inside a bundle; ship it as an asset of the app.
 maplibregl.setWorkerUrl(workerUrl);
@@ -237,11 +238,12 @@ function addLegLayers(map: maplibregl.Map) {
 }
 
 function setLegs(map: maplibregl.Map, layers: MapLayers) {
+  const dark = isDark();
   (map.getSource("legs") as maplibregl.GeoJSONSource | undefined)?.setData({
     type: "FeatureCollection",
     features: layers.lines.map((l) => ({
       type: "Feature",
-      properties: { color: l.color, dashed: l.dashed },
+      properties: { color: dark ? onDark(l.color) : l.color, dashed: l.dashed },
       geometry: { type: "LineString", coordinates: l.path.map(toLngLat) },
     })),
   });

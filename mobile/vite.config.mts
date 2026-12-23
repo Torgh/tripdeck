@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { THEME_INIT_SCRIPT } from "../lib/theme";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -8,7 +9,11 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 export default defineConfig({
   root: here("./"),
   base: "./",
-  plugins: [react()],
+  plugins: [
+    react(),
+    // The saved light / dark choice before the first paint, as in the desktop app's layout.
+    { name: "theme-init", transformIndexHtml: () => [{ tag: "script", children: THEME_INIT_SCRIPT, injectTo: "head-prepend" as const }] },
+  ],
   // Shares the trip logic in lib/ with the desktop app, under the same "@/lib/..." imports.
   resolve: { alias: { "@": here("../") } },
   // The desktop app's browser key (.env.local) also gives the phone Google's map tiles. Only that one

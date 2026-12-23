@@ -18,7 +18,7 @@ export function BudgetView({
 }) {
   const t = useT();
   const lang = useLang();
-  const m = (n: number) => formatMoney(n, budget.currency);
+  const m = (n: number) => formatMoney(n, budget.currency, lang);
   const { limit, total } = budget;
   const byType = (Object.entries(budget.byType) as [ItemType, number][]).sort((a, b) => b[1] - a[1]);
   const toPay = budget.lines.filter((l) => !l.paid);
@@ -60,11 +60,11 @@ export function BudgetView({
             {budget.cash.map((need) => (
               <li key={need.currency}>
                 <span className="grow">
-                  💵 {formatMoney(need.amount, need.currency)}
+                  💵 {formatMoney(need.amount, need.currency, lang)}
                   <span className="muted small">
                     {need.byDay
                       // phoneBudget.day starts with its own " · ".
-                      .map((d) => `${t("phoneBudget.day", { day: d.dayIndex + 1 })}: ${formatMoney(d.amount, need.currency)}`)
+                      .map((d) => `${t("phoneBudget.day", { day: d.dayIndex + 1 })}: ${formatMoney(d.amount, need.currency, lang)}`)
                       .join("")}
                   </span>
                 </span>
@@ -164,6 +164,7 @@ export function BudgetView({
 
 function PriceRow({ line, currency, onTap }: { line: BudgetLine; currency: string; onTap: () => void }) {
   const t = useT();
+  const lang = useLang();
   const { item, price, converted } = line;
   const foreign = price.currency && price.currency !== currency;
   return (
@@ -177,9 +178,9 @@ function PriceRow({ line, currency, onTap }: { line: BudgetLine; currency: strin
           </span>
         </span>
         <span className="budget-price">
-          {price.currency ? formatMoney(price.amount, price.currency) : item.booking?.price}
+          {price.currency ? formatMoney(price.amount, price.currency, lang) : item.booking?.price}
           {foreign && (
-            <span className="muted small">{converted === undefined ? t("phoneBudget.noRate2") : `≈ ${formatMoney(converted, currency)}`}</span>
+            <span className="muted small">{converted === undefined ? t("phoneBudget.noRate2") : `≈ ${formatMoney(converted, currency, lang)}`}</span>
           )}
         </span>
       </button>

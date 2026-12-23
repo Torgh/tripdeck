@@ -1,38 +1,8 @@
+@import "./palette.css";
+@import "./controls.css";
+
 :root {
-  /* Colours as light-dark(light, dark): the colour-scheme below picks one. */
-  /* Dark is dusk: the deep end of the logo's sky. */
-  --bg: light-dark(#f1f5f9, #120d1e);
-  --surface: light-dark(#ffffff, #1c1530);
-  --surface-2: light-dark(#f8fafc, #170f27);
-  --border: light-dark(#e2e8f0, #2f2447);
-  --text: light-dark(#0f172a, #efeaf7);
-  --muted: light-dark(#64748b, #ab9fc4);
-  --accent: light-dark(#0e7490, #22d3ee);
-  --accent-soft: light-dark(#cffafe, #083344);
-  --accent-text: light-dark(#ffffff, #042f3a);
-  --warn: light-dark(#b45309, #fbbf24);
-  --warn-soft: light-dark(#fef3c7, #3a2a07);
-  --info: light-dark(#1d4ed8, #93c5fd);
-  --info-soft: light-dark(#dbeafe, #172554);
-  --danger: light-dark(#b91c1c, #f87171);
-  --ai: light-dark(#7c3aed, #c4b5fd);
-  --ai-soft: light-dark(#ede9fe, #2e1065);
-  /* The logo's sunset: "today" and "picked". Only soft fills and text, so it never reads as day 2's orange. */
-  --sun: light-dark(#f97316, #fb923c);
-  --sun-text: light-dark(#c2410c, #fdba74);
-  --sun-soft: light-dark(#fff7ed, #2c1a2a);
-  --sun-line: light-dark(#fed7aa, #4d2c3c);
-  --sunset: linear-gradient(90deg, #fb923c, #f43f5e 60%, #be185d);
-  --shadow: 0 1px 2px light-dark(rgb(15 23 42 / 0.06), rgb(0 0 0 / 0.4)), 0 1px 3px light-dark(rgb(15 23 42 / 0.08), transparent);
   --radius: 10px;
-  /* Follows the system unless Settings → Appearance chose Light or Dark (lib/theme.ts). */
-  color-scheme: light dark;
-}
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
 }
 
 * {
@@ -95,6 +65,7 @@ textarea {
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
+a:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -346,8 +317,18 @@ body:has(.home)::before {
   margin: 10px 0 0;
   text-align: center;
 }
-.home > section:first-of-type {
+.home:not(.stack) > section:first-of-type {
   margin-bottom: 24px;
+}
+
+.trip-list > .list-group {
+  grid-column: 1 / -1;
+  margin: 8px 2px 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 /* An empty trip list: a dashed slot for the first trip, then the demo as a trip tile. */
@@ -462,7 +443,7 @@ body:has(.home)::before {
   background: var(--accent-soft);
 }
 .btn.sort-out {
-  border-color: var(--sun-line);
+  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
   background: var(--warn-soft);
   color: var(--warn);
   font-weight: 600;
@@ -1027,6 +1008,9 @@ body:has(.home)::before {
   color: var(--muted);
   font-size: 12px;
 }
+.empty-ways {
+  justify-content: center;
+}
 .start-from {
   font-size: 12px;
   color: var(--muted);
@@ -1189,7 +1173,7 @@ a.badge:hover {
   text-decoration: underline;
 }
 .linklike.todo-link {
-  color: var(--sun-text);
+  color: var(--warn);
   font-weight: 600;
 }
 .todo-list {
@@ -2047,4 +2031,35 @@ legend {
 .undo-toast .icon-btn {
   color: inherit;
   opacity: 0.7;
+}
+
+/* A finger instead of a mouse (a tablet): everything to tap is about 40 px high. */
+@media (pointer: coarse) {
+  .btn,
+  .btn.small,
+  .leg select,
+  .night-strip.stay,
+  .rental-strip {
+    min-height: 40px;
+  }
+  .btn.small {
+    padding: 3px 11px;
+  }
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .leg-route,
+  .linklike,
+  .sync-status {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+  .leg select {
+    padding-left: 8px;
+  }
+  .quiet-time {
+    height: 40px;
+  }
 }

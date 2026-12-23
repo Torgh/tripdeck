@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   defaultDayIndex,
+  groupTrips,
+  hasEnded,
   localIsoDate,
   navigationUrl,
   nextTripId,
@@ -74,6 +76,24 @@ describe("sortTrips", () => {
       starting("soon", "2026-06-20"),
     ];
     expect(sortTrips(trips, june(10)).map((t) => t.id)).toEqual(["now", "soon", "later", "recent", "old"]);
+  });
+});
+
+describe("groupTrips / hasEnded", () => {
+  const now = new Date(2027, 9, 24, 12);
+  const starting = (id: string, startDate?: string) => ({ ...tripWith([[], []]), id, startDate });
+  const trips = [starting("past", "2027-10-22"), starting("last day", "2027-10-23"), starting("next", "2027-10-25"), starting("open")];
+
+  it("puts trips under way, coming up and ended in their own sections", () => {
+    const groups = groupTrips(trips, now);
+    const ids = (list: { id: string }[]) => list.map((t) => t.id);
+    expect(ids(groups.current)).toEqual(["last day"]);
+    expect(ids(groups.coming)).toEqual(["next", "open"]);
+    expect(ids(groups.earlier)).toEqual(["past"]);
+  });
+
+  it("ends a trip the day after its last one; open dates never end", () => {
+    expect(trips.map((t) => hasEnded(t, now))).toEqual([true, false, false, false]);
   });
 });
 

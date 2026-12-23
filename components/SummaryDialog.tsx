@@ -2,11 +2,12 @@
 
 import { useMemo } from "react";
 import { useRates } from "@/lib/hooks";
+import { LOCALE } from "@/lib/i18n";
 import { formatMoney, tripSpending, type Budget } from "@/lib/money";
 import { tripSummary } from "@/lib/summary";
 import type { DayTimeline } from "@/lib/timeline";
 import { EXPENSE_ICON, type ExpenseKind, type Trip } from "@/lib/types";
-import { useT } from "@/lib/useLang";
+import { useLang, useT } from "@/lib/useLang";
 import { Modal } from "./Modal";
 
 /** The trip in numbers: how long, how far, where, what was done and what it cost against the plan. */
@@ -22,10 +23,11 @@ export function SummaryDialog({
   onClose: () => void;
 }) {
   const t = useT();
+  const lang = useLang();
   const s = useMemo(() => tripSummary(trip, timelines), [trip, timelines]);
   const rates = useRates(budget?.currency ?? "EUR", !!budget && Object.keys(trip.expenses ?? {}).length > 0);
   const spending = budget && tripSpending(trip, budget, rates);
-  const km = (n: number) => `${n.toLocaleString()} km`;
+  const km = (n: number) => `${n.toLocaleString(LOCALE[lang])} km`;
   const ways = (
     [
       ["✈️", s.km.flown],
@@ -52,7 +54,7 @@ export function SummaryDialog({
       : []),
     ...(s.countries.length ? [["🌍", s.countries.join(", ")] as [string, string]] : []),
     // Only a height worth mentioning: a hill, a pass, a mountain.
-    ...(s.highest && s.highest.m >= 500 ? [["⛰️", `${s.highest.m.toLocaleString()} m`, s.highest.title] as [string, string, string]] : []),
+    ...(s.highest && s.highest.m >= 500 ? [["⛰️", `${s.highest.m.toLocaleString(LOCALE[lang])} m`, s.highest.title] as [string, string, string]] : []),
   ];
 
   return (
@@ -75,15 +77,15 @@ export function SummaryDialog({
           <h3>{t("summary.money")}</h3>
           <p>
             {t("budgetDialog.spentOf", {
-              spent: formatMoney(spending.spent, spending.currency),
-              planned: formatMoney(spending.planned, spending.currency),
+              spent: formatMoney(spending.spent, spending.currency, lang),
+              planned: formatMoney(spending.planned, spending.currency, lang),
             })}
           </p>
           {spending.expenses > 0 && (
             <p className="muted small">
               {(Object.entries(spending.byKind) as [ExpenseKind, number][])
                 .sort((a, b) => b[1] - a[1])
-                .map(([kind, n]) => `${EXPENSE_ICON[kind]} ${t(`expenseKind.${kind}`)} ${formatMoney(n, spending.currency)}`)
+                .map(([kind, n]) => `${EXPENSE_ICON[kind]} ${t(`expenseKind.${kind}`)} ${formatMoney(n, spending.currency, lang)}`)
                 .join(" · ")}
             </p>
           )}

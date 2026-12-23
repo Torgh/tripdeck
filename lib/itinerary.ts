@@ -63,6 +63,24 @@ export function tripStatus(trip: Trip, now: Date, lang: Lang = "en"): string {
   return t("status.ended");
 }
 
+/** The last day is behind us: nothing is left to sort out, and no warning can help any more. */
+export function hasEnded(trip: Trip, now: Date): boolean {
+  const i = dayOfTrip(trip, now);
+  return i !== undefined && i >= trip.days.length;
+}
+
+/** The trip list in its sections, each in the order of sortTrips: under way, coming up (open dates too), ended. */
+export function groupTrips(trips: Trip[], now: Date): { current: Trip[]; coming: Trip[]; earlier: Trip[] } {
+  const sorted = sortTrips(trips, now);
+  const ended = (trip: Trip) => hasEnded(trip, now);
+  const current = (trip: Trip) => todayIndex(trip, now) !== undefined;
+  return {
+    current: sorted.filter(current),
+    coming: sorted.filter((trip) => !current(trip) && !ended(trip)),
+    earlier: sorted.filter(ended),
+  };
+}
+
 /** The trip list's countdown tile: days to go, the day of the trip it is, or ended. */
 export interface TripCountdown {
   /** "open": an early plan without dates yet. */

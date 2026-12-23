@@ -29,10 +29,12 @@ import { memo, useMemo, useRef, useState, type CSSProperties, type ReactNode } f
 import { DivePrepBadge } from "@/components/DivePrep";
 import { daySummary } from "@/lib/dayRail";
 import { routeKey } from "@/lib/geo";
+import { themed } from "@/lib/colors";
 import { LOCALE } from "@/lib/i18n";
 import { ideasForFreeDays, type FreeDay } from "@/lib/ideaFit";
 import { navigationUrl, placeUrl, todayIndex, tripDayTitle } from "@/lib/itinerary";
 import { dayColor } from "@/lib/mapLayers";
+import { priceText } from "@/lib/money";
 import { defaultModeTo, rentalsOf, type RentalDay } from "@/lib/rentals";
 import { nightsOf, stayColorIndex, type Night } from "@/lib/stays";
 import { containersOf, useStore } from "@/lib/store";
@@ -61,10 +63,10 @@ import { useLang, useT } from "@/lib/useLang";
 import { Icon, type IconName } from "./Icon";
 import { Menu } from "./Menu";
 
-/** Hues kept apart from DAY_COLORS so a stay never looks like a day. */
-export const STAY_COLORS = ["#0d9488", "#d97706", "#db2777", "#4f46e5", "#65a30d", "#dc2626", "#0891b2", "#9333ea"];
-/** Rentals get their own, earthier hues so they do not read as a hotel. */
-export const RENTAL_COLORS = ["#b45309", "#57534e", "#0f766e", "#9f1239"];
+/** Hues kept apart from DAY_COLORS so a stay never looks like a day; no amber, which means a warning. */
+export const STAY_COLORS = ["#0d9488", "#db2777", "#4f46e5", "#65a30d", "#0891b2", "#9333ea", "#dc2626"];
+/** Rentals get their own, quieter hues so they do not read as a hotel or a warning. */
+export const RENTAL_COLORS = ["#475569", "#8a6a4f", "#0f766e", "#9f1239"];
 
 /** Drop target of a day (or Ideas) shown on the board. */
 const COL = "col:";
@@ -79,6 +81,8 @@ export interface BoardHandlers {
   onAdd: (container: ContainerId, type?: Item["type"]) => void;
   onSuggest: (container: ContainerId, anchorItemId?: string) => void;
   onOptimize: (dayId: string) => void;
+  /** Sketch the route: regions and the days in each. */
+  onOutline: () => void;
   /**
    * Open a day (or Ideas) on the board: `only` it, `toggle` it beside the open ones (Ctrl-click), or the
    * `range` of days from the last one opened to it (Shift-click).
@@ -150,7 +154,7 @@ export function Board(props: BoardProps) {
   const today = todayIndex(trip, new Date());
   const rentalColors = useMemo(() => {
     const ids = [...new Set(rentals.flat().map((r) => r.rental.id))];
-    return new Map(ids.map((id, i) => [id, RENTAL_COLORS[i % RENTAL_COLORS.length]]));
+    return new Map(ids.map((id, i) => [id, themed(RENTAL_COLORS[i % RENTAL_COLORS.length])]));
   }, [rentals]);
 
   const sensors = useSensors(
@@ -284,7 +288,7 @@ export function Board(props: BoardProps) {
                 freeDay={freeDays.get(day.id)}
                 rentalColors={rentalColors}
                 nightColor={
-                  nights[i]?.kind === "stay" ? STAY_COLORS[staySlots.get(nights[i].colorKey)! % STAY_COLORS.length] : undefined
+                  nights[i]?.kind === "stay" ? themed(STAY_COLORS[staySlots.get(nights[i].colorKey)! % STAY_COLORS.length]) : undefined
                 }
               />
             );
@@ -301,7 +305,7 @@ export function Board(props: BoardProps) {
           </div>
         ) : activeDayIndex >= 0 ? (
           <div className="rail-day overlay">
-            <span className="dot" style={{ background: dayColor(activeDayIndex) }} />
+            <span className="dot" style={{ background: themed(dayColor(activeDayIndex)) }} />
             <strong>
               {t("board.dayItems", { day: activeDayIndex + 1, n: trip.days[activeDayIndex].itemIds.length })}
             </strong>
@@ -403,7 +407,7 @@ function RailDay({
       title={`${title}${day.label ? ` · ${day.label}` : ""}\n${summary}\n${t("board.railDayHint")}`}
       onClick={(e) => onShow(day.id, showHow(e))}
     >
-      <span className="dot" style={{ background: dayColor(dayIndex) }} />
+      <span className="dot" style={{ background: themed(dayColor(dayIndex)) }} />
       <span className="rail-chip" aria-hidden>
         <small>{date ? date.toLocaleDateString(LOCALE[lang], { weekday: "short", timeZone: "UTC" }) : ""}</small>
         <strong>{date ? date.getUTCDate() : dayIndex + 1}</strong>
@@ -482,7 +486,7 @@ function IdeasColumn(props: BoardProps & { itemIds: string[]; dragging: boolean 
           </button>
         )}
       </div>
-      <ColumnBody {...props} empty={t("board.ideasEmpty")}>
+      <ColumnBody {...props} empty={days.length ? t("board.ideasEmpty") : <EmptyTrip {...props} />}>
         <SortableContext items={props.itemIds} strategy={verticalListSortingStrategy}>
           {props.itemIds.map((id) =>
             props.trip.items[id] ? <SortableItem key={id} item={props.trip.items[id]} {...props} toDays={toDays} /> : null,
@@ -527,7 +531,7 @@ function DayColumn(
   return (
     <section ref={setNodeRef} className={`column${props.isToday ? " today" : ""}`}>
       <div className="column-head">
-        <span className="day-dot" style={{ background: dayColor(dayIndex) }} />
+        <span className="day-dot" style={{ background: themed(dayColor(dayIndex)) }} />
         <div className="grow day-title">
           <h2>
             <span className="nowrap">{t("common.day", { day: dayIndex + 1 })}</span>
@@ -711,7 +715,29 @@ function RentalStrip({ rental: r, color, onReveal }: { rental: RentalDay; color?
   );
 }
 
-function ColumnBody({ itemIds, empty, children }: { itemIds: string[]; empty: string; children: ReactNode }) {
+/** A trip with no days and no ideas has nothing to drop here: the ways to start instead. */
+function EmptyTrip({ trip, onAdd, onOutline }: BoardProps) {
+  const t = useT();
+  const addDay = useStore((s) => s.addDay);
+  return (
+    <div className="stack">
+      <span>{t("board.tripEmpty")}</span>
+      <div className="row wrap empty-ways">
+        <button className="btn" onClick={() => onAdd(IDEAS)}>
+          📍 {t("board.addPlace")}
+        </button>
+        <button className="btn" onClick={onOutline}>
+          {t("trip.outlineSketch")}
+        </button>
+        <button className="btn" onClick={() => undoable(trip.id, t("undo.dayAdded", { day: 1 }), () => addDay(trip.id))}>
+          📅 {t("board.addDay")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ColumnBody({ itemIds, empty, children }: { itemIds: string[]; empty: ReactNode; children: ReactNode }) {
   return <div className="column-body">{itemIds.length ? children : <div className="empty-drop">{empty}</div>}</div>;
 }
 
@@ -821,6 +847,7 @@ const ItemCard = memo(function ItemCard({
   onSuggest,
 }: CardProps) {
   const t = useT();
+  const lang = useLang();
   const pin = placeUrl(item);
   const moveItem = useStore((s) => s.moveItem);
   const updateDay = useStore((s) => s.updateDay);
@@ -956,7 +983,7 @@ const ItemCard = memo(function ItemCard({
         {item.booking?.provider && <span className="badge">{item.booking.provider}</span>}
         {item.booking?.onSite && (
           <span className="badge" title={t(item.booking.cash ? "board.onSiteCashTitle" : "board.onSiteTitle")}>
-            {item.booking.cash ? "💵" : "🏷️"} {item.booking.onSite}
+            {item.booking.cash ? "💵" : "🏷️"} {priceText(item.booking.onSite, lang)}
           </span>
         )}
         {item.booking?.status && (

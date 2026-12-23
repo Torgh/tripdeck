@@ -3,6 +3,7 @@ import { Icon } from "@/components/Icon";
 import type { FreeDay } from "@/lib/ideaFit";
 import { navigationUrl, placeUrl } from "@/lib/itinerary";
 import type { RentalDay } from "@/lib/rentals";
+import { priceText } from "@/lib/money";
 import { defaultModeTo, rentalSummary } from "@/lib/rentals";
 import type { Night } from "@/lib/stays";
 import { useStore } from "@/lib/store";
@@ -501,8 +502,8 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
                   b.status && `${BOOKING_STATUS_ICON[b.status]} ${t(`bookingStatus.${b.status}`)}`,
                   b.provider,
                   b.reference && `#${b.reference}`,
-                  b.price && (b.paid ? t("phoneDay.paid", { price: b.price }) : b.price),
-                  b.onSite && t(b.cash ? "phoneDay.onSiteCash" : "phoneDay.onSite", { amount: b.onSite }),
+                  b.price && (b.paid ? t("phoneDay.paid", { price: priceText(b.price, lang) }) : priceText(b.price, lang)),
+                  b.onSite && t(b.cash ? "phoneDay.onSiteCash" : "phoneDay.onSite", { amount: priceText(b.onSite, lang) }),
                 ]
                   .filter(Boolean)
                   .join(" · ")}

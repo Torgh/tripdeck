@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetCurrency, budgetSummary, convert, foreignCurrencies, formatMoney, parsePrice, tripBudget, tripSpending, type Rates } from "./money";
+import { budgetCurrency, budgetSummary, convert, foreignCurrencies, formatMoney, parsePrice, priceText, tripBudget, tripSpending, type Rates } from "./money";
 import { tripWith } from "./testUtils";
 import type { Item, ItemType } from "./types";
 
@@ -64,6 +64,30 @@ describe("convert and formatMoney", () => {
     // Pesos are not US dollars.
     expect(formatMoney(600, "MXN")).toBe("MX$600");
     expect(formatMoney(600, "USD")).toBe("$600");
+  });
+
+  it("writes amounts the way the language does", () => {
+    // Intl puts non-breaking spaces between the digits and the currency.
+    const plain = (amount: number, currency: string, lang: "pl" | "es") => formatMoney(amount, currency, lang).replace(/\s/g, " ");
+    expect(plain(1307, "EUR", "pl")).toBe("1307 €");
+    expect(plain(12307, "PLN", "pl")).toBe("12 307 zł");
+    expect(plain(12.5, "EUR", "pl")).toBe("12,50 €");
+    expect(plain(12307, "EUR", "es")).toBe("12.307 €");
+    expect(plain(600, "MXN", "pl")).toBe("600 MXN");
+  });
+});
+
+describe("priceText", () => {
+  const pl = (text: string) => priceText(text, "pl").replace(/\s/g, " ");
+  it("writes a plain price like the other amounts, to the cent", () => {
+    expect(pl("€35")).toBe("35 €");
+    expect(pl("189.50 EUR")).toBe("189,50 €");
+    expect(pl("1 500 zł")).toBe("1500 zł");
+    expect(priceText("35 €", "en")).toBe("€35");
+  });
+
+  it("leaves a price that says more, or names no currency, as typed", () => {
+    for (const text of ["€35 pp", "from $20", "~€35", "€35 pp, €70 total", "1500", "Free", "ask at the desk"]) expect(pl(text)).toBe(text);
   });
 });
 

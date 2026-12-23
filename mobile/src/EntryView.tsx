@@ -1,5 +1,5 @@
 import { Icon } from "@/components/Icon";
-import { entryActions, entryState, flag, hostOf } from "@/lib/entry";
+import { entryActions, entryState, flag, hostOf, sourceLabel } from "@/lib/entry";
 import { isOverdue } from "@/lib/todo";
 import { dayDate, formatDayLabel } from "@/lib/time";
 import type { EntryCheck, EntryLevel, Trip } from "@/lib/types";
@@ -114,7 +114,7 @@ export function EntryView({ trip, entry, onEdit }: { trip: Trip; entry?: EntryCh
                 <span key={s.url}>
                   {i > 0 && " · "}
                   <a href={s.url} target="_blank" rel="noreferrer">
-                    {hostOf(s.url)}
+                    {sourceLabel(s, c.sources)}
                   </a>
                 </span>
               ))}

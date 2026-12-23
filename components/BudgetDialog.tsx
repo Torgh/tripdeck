@@ -28,7 +28,7 @@ export function BudgetDialog({
   const updateItem = useStore((s) => s.updateItem);
   // For converting the limit when the currency changes, even on a trip priced in one currency.
   const rates = useRates(budget.currency, true);
-  const m = (n: number) => formatMoney(n, budget.currency);
+  const m = (n: number) => formatMoney(n, budget.currency, lang);
   const day = (i: number) => tripDayTitle(trip, i, lang);
   const { limit, total } = budget;
   const byType = (Object.entries(budget.byType) as [ItemType, number][]).sort((a, b) => b[1] - a[1]);
@@ -158,10 +158,10 @@ export function BudgetDialog({
               {budget.cash.map((need) => (
                 <li key={need.currency}>
                   <span className="grow">
-                    💵 <strong>{formatMoney(need.amount, need.currency)}</strong>
+                    💵 <strong>{formatMoney(need.amount, need.currency, lang)}</strong>
                     <span className="muted small">
                       {" · "}
-                      {need.byDay.map((d) => `${day(d.dayIndex)}: ${formatMoney(d.amount, need.currency)}`).join(" · ")}
+                      {need.byDay.map((d) => `${day(d.dayIndex)}: ${formatMoney(d.amount, need.currency, lang)}`).join(" · ")}
                     </span>
                   </span>
                 </li>
@@ -223,7 +223,7 @@ function ExpensesSection({ trip, spending }: { trip: Trip; spending: Spending })
   const lang = useLang();
   const updateTrip = useStore((s) => s.updateTrip);
   const [draft, setDraft] = useState({ dayId: "", amount: "", kind: "food" as ExpenseKind, note: "" });
-  const m = (n: number) => formatMoney(n, spending.currency);
+  const m = (n: number) => formatMoney(n, spending.currency, lang);
   const money = parsePrice(draft.amount);
   const valid = !!money && (!!money.currency || money.amount === 0);
   const dayIndex = new Map(trip.days.map((d, i) => [d.id, i]));
@@ -284,7 +284,7 @@ function ExpensesSection({ trip, spending }: { trip: Trip; spending: Spending })
         </select>
         <input
           value={draft.amount}
-          placeholder={t("editor.example", { example: formatMoney(15, spending.currency) })}
+          placeholder={t("editor.example", { example: formatMoney(15, spending.currency, lang) })}
           aria-label={t("budgetDialog.expenseAmount")}
           onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
           onKeyDown={(e) => e.key === "Enter" && add()}
@@ -300,13 +300,13 @@ function ExpensesSection({ trip, spending }: { trip: Trip; spending: Spending })
           {t("budgetDialog.addExpense")}
         </button>
       </div>
-      {draft.amount && !valid && <p className="small" style={{ color: "var(--warn)" }}>{t("editor.addCurrency", { example: formatMoney(15, spending.currency) })}</p>}
+      {draft.amount && !valid && <p className="small" style={{ color: "var(--warn)" }}>{t("editor.addCurrency", { example: formatMoney(15, spending.currency, lang) })}</p>}
       {spending.lines.length > 0 && (
         <ul className="todo-list">
           {spending.lines.map(({ expense, money: amount, converted, dayIndex: d }) => (
             <li key={expense.id}>
               <span className="grow">
-                {EXPENSE_ICON[expense.kind]} <strong>{amount.currency ? formatMoney(amount.amount, amount.currency) : expense.amount}</strong>
+                {EXPENSE_ICON[expense.kind]} <strong>{amount.currency ? formatMoney(amount.amount, amount.currency, lang) : expense.amount}</strong>
                 {amount.currency && amount.currency !== spending.currency && converted !== undefined && (
                   <span className="muted"> ≈ {m(converted)}</span>
                 )}
@@ -341,6 +341,7 @@ function PriceRow({
   onEdit: () => void;
 }) {
   const t = useT();
+  const lang = useLang();
   const { item, price, converted } = line;
   return (
     <li>
@@ -348,14 +349,14 @@ function PriceRow({
         {itemIcon(item)} <strong>{item.title}</strong>
         <span className="muted"> · {where}</span>
         <br />
-        {price.currency ? formatMoney(price.amount, price.currency) : item.booking?.price}
+        {price.currency ? formatMoney(price.amount, price.currency, lang) : item.booking?.price}
         {line.onSite && (
           <span className="badge" style={{ marginLeft: 6 }}>
             {line.cash ? `💵 ${t("budgetDialog.onSiteCash")}` : t("budgetDialog.onSite")}
           </span>
         )}
         {price.currency && price.currency !== currency && (
-          <span className="muted"> · {converted === undefined ? t("budgetDialog.noRateYet") : `≈ ${formatMoney(converted, currency)}`}</span>
+          <span className="muted"> · {converted === undefined ? t("budgetDialog.noRateYet") : `≈ ${formatMoney(converted, currency, lang)}`}</span>
         )}
       </span>
       {onPaid && (

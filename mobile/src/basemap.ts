@@ -1,4 +1,5 @@
 import type { StyleSpecification } from "maplibre-gl";
+import { currentTheme } from "@/lib/useTheme";
 
 /**
  * Which map is drawn under the pins: Google's tiles when the build has a Google Maps key (the
@@ -11,7 +12,7 @@ export const GOOGLE_KEY = import.meta.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim(
 const TILES = "https://tile.googleapis.com";
 const SESSION_KEY = "tripdeck.googleTiles";
 
-export const isDark = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
+export const isDark = () => currentTheme() === "dark";
 
 /** Free vector tiles, no key needed – the same maps as the desktop app without a Google key. */
 export const openFreeMapStyle = () => `https://tiles.openfreemap.org/styles/${isDark() ? "dark" : "liberty"}`;

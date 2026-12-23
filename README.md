@@ -34,7 +34,7 @@
 - **Your choice of storage: this PC, OneDrive or Google Drive.** Trips start in `~/.tripdeck/trips`. Choose OneDrive and they go into a visible **TripDeck** folder in OneDrive, synced by the OneDrive app, with no sign-in needed. Choose Google and they go into *My Drive › TripDeck*; TripDeck can't see your other Drive files. Each trip is one `Name (id).tripdeck.json` file, the same format as *Export → JSON*. Switch in *Settings* at any time; your trips are copied to the new place.
 - **Optional in-app AI.** With an Anthropic API key, the ✨ buttons give AI suggestions, an AI day optimizer, visiting tips and booking import (paste an email or upload a PDF or screenshot) directly in the app.
 - **Export as PDF or JSON.** *Export → PDF* opens a printable itinerary to save as a PDF: a map zoomed on the trip's area (flights more than 1000 km from all your stops, such as the flights from home, are left out), an overview of days and nights, a table of every booking with references and prices, and a day-by-day plan. *Export → JSON* downloads a backup you can import again. *Export → Calendar (.ics)* puts every card in Google Calendar, Outlook or the phone's calendar at its planned time – each in the time zone you are in at that point of the trip (from the flights' and ferries' arrival zones), stays and rentals as all-day events across their days, flights with an online check-in alert the day before. *Export → Read-only copy* makes one web page of the whole plan, day by day, for your travel companions: it opens in any browser, also on a phone, without TripDeck or internet; choose whether it shows booking references, notes and prices.
-- **Light or dark.** *Settings → Appearance* chooses Light, Dark or System (follows your operating system). Dark is dusk, the deep end of the logo's sky. The board, dialogs and the Google map follow it; the printable itinerary always stays light.
+- **Light or dark.** *Settings → Appearance* chooses Light, Dark or System (follows your operating system). Dark is dusk, the deep end of the logo's sky. The board, dialogs and the Google map follow it; the printable itinerary always stays light. On the phone, the half-circle at the top of the trip list has the same choice.
 - **PWA.** Installable and works offline.
 
 ## Quick start
@@ -196,6 +196,7 @@ lib/
   optimize.ts                  travel-time matrix, exact (≤ 8 stops) or 2-opt day ordering
   transit.ts                   when to plan a public-transport leg, line labels
   clock.ts                     clock changes, real journey times and jet lag on flights, ferries and trains
+  colors.ts                    day, stay and rental colours on dark; both apps' palette is app/palette.css
   mapLayers.ts                 map pins, routes and zoom, shared by the desktop and the phone
   sync.ts, merge.ts            browser ⇄ server sync (polls every 15 s); edits made in both places are merged per card and leg
   server/osm.ts, google.ts     map providers

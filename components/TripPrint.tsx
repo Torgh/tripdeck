@@ -6,7 +6,7 @@ import { computeClockNotes, mergeIssues } from "@/lib/clock";
 import { computeDiveWarnings } from "@/lib/diveSafety";
 import { focusItems, mercatorAspect } from "@/lib/geo";
 import { useHydrated, useTripBudget } from "@/lib/hooks";
-import { budgetSummary } from "@/lib/money";
+import { budgetSummary, priceText } from "@/lib/money";
 import { rentalsOf, type RentalDay } from "@/lib/rentals";
 import { nightsOf, type Night } from "@/lib/stays";
 import { dayColor } from "@/lib/mapLayers";
@@ -165,11 +165,11 @@ export function TripPrint({ tripId }: { tripId: string | null }) {
                     {show.references && <td className="mono">{item.booking?.reference ?? "–"}</td>}
                     {show.prices && (
                       <td>
-                        {item.booking?.price ?? "–"}
+                        {item.booking?.price ? priceText(item.booking.price, lang) : "–"}
                         {item.booking?.paid && <div className="nowrap muted">{t("print.paid")}</div>}
                         {item.booking?.onSite && (
                           <div className="nowrap">
-                            {t(item.booking.cash ? "phoneDay.onSiteCash" : "phoneDay.onSite", { amount: item.booking.onSite })}
+                            {t(item.booking.cash ? "phoneDay.onSiteCash" : "phoneDay.onSite", { amount: priceText(item.booking.onSite, lang) })}
                           </div>
                         )}
                       </td>
@@ -305,6 +305,7 @@ function PrintOptionsBar({ options }: { options: PrintOptions }) {
 
 function ItemDetails({ item, show }: { item: Item; show: PrintOptions }) {
   const t = useT();
+  const lang = useLang();
   const bits: string[] = [];
   if (item.transport) {
     const tr = item.transport;
@@ -343,7 +344,7 @@ function ItemDetails({ item, show }: { item: Item; show: PrintOptions }) {
   const reference = show.references && b?.reference;
   const price =
     show.prices &&
-    [b?.price, b?.onSite && t(b.cash ? "phoneDay.onSiteCash" : "phoneDay.onSite", { amount: b.onSite })].filter(Boolean).join(" + ");
+    [b?.price && priceText(b.price, lang), b?.onSite && t(b.cash ? "phoneDay.onSiteCash" : "phoneDay.onSite", { amount: priceText(b.onSite, lang) })].filter(Boolean).join(" + ");
   if (b && (b.provider || reference || price)) {
     bits.push([t("print.booked"), b.provider, reference && t("print.ref", { ref: reference }), price].filter(Boolean).join(" · "));
   }

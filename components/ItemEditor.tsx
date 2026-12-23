@@ -671,6 +671,8 @@ export function ItemEditor({
                 </datalist>
               </label>
               <ReferenceField label={t("editor.bookingRef")} booking={draft.booking} onChange={(booking) => set({ booking })} />
+              <PriceField booking={draft.booking} currency={trip.budget?.currency} onChange={(booking) => set({ booking })} />
+              <BookingStatusField booking={draft.booking} onChange={(booking) => set({ booking })} />
               <label>
                 {t("editor.link")}
                 <input
@@ -679,8 +681,6 @@ export function ItemEditor({
                   onChange={(e) => set({ booking: { ...draft.booking, url: e.target.value || undefined } })}
                 />
               </label>
-              <PriceField booking={draft.booking} currency={trip.budget?.currency} onChange={(booking) => set({ booking })} />
-              <BookingStatusField booking={draft.booking} onChange={(booking) => set({ booking })} />
             </div>
           </fieldset>}
 
@@ -740,7 +740,7 @@ function ArrivalField({ draft, onDuration }: { draft: Item; onDuration: (min: nu
 function ReferenceField({ label, booking, onChange }: { label: string; booking?: Booking; onChange: (booking: Booking) => void }) {
   const t = useT();
   return (
-    <div style={{ display: "grid", gap: 4 }}>
+    <div style={{ display: "grid", alignContent: "start", gap: 4 }}>
       <label>
         {label}
         <input
@@ -776,7 +776,8 @@ function PriceField({
   onChange: (booking: Booking) => void;
 }) {
   const t = useT();
-  const example = { price: formatMoney(120, currency), onSite: formatMoney(10, currency) };
+  const lang = useLang();
+  const example = { price: formatMoney(120, currency, lang), onSite: formatMoney(10, currency, lang) };
   const price = parsePrice(booking?.price);
   const onSite = parsePrice(booking?.onSite);
   const hint = !booking?.price
@@ -784,66 +785,71 @@ function PriceField({
     : !price
       ? t("editor.noAmount")
       : price.currency
-        ? t("editor.budget", { amount: formatMoney(price.amount, price.currency) })
+        ? t("editor.budget", { amount: formatMoney(price.amount, price.currency, lang) })
         : price.amount
           ? t("editor.addCurrency", { example: example.price })
           : t("editor.free");
+  // Two cells of the editor's grid: the price, and what is still paid at the place.
   return (
-    <div style={{ display: "grid", gap: 4 }}>
-      <label>
-        {t("editor.price")}
-        <input
-          value={booking?.price ?? ""}
-          placeholder={t("editor.example", { example: example.price })}
-          onChange={(e) => onChange({ ...booking, price: e.target.value || undefined })}
-        />
-      </label>
-      <div className="row small">
-        <span className="grow muted" style={{ color: price && !price.currency && price.amount ? "var(--warn)" : undefined }}>
-          {hint}
-        </span>
-        <label className="row" style={{ gap: 4 }}>
+    <>
+      <div style={{ display: "grid", alignContent: "start", gap: 4 }}>
+        <label>
+          {t("editor.price")}
           <input
-            type="checkbox"
-            style={{ width: "auto" }}
-            checked={!!booking?.paid}
-            onChange={(e) => onChange({ ...booking, paid: e.target.checked || undefined })}
+            value={booking?.price ?? ""}
+            placeholder={t("editor.example", { example: example.price })}
+            onChange={(e) => onChange({ ...booking, price: e.target.value || undefined })}
           />
-          {t("editor.paid")}
         </label>
+        <div className="row small">
+          <span className="grow muted" style={{ color: price && !price.currency && price.amount ? "var(--warn)" : undefined }}>
+            {hint}
+          </span>
+          <label className="row" style={{ gap: 4 }}>
+            <input
+              type="checkbox"
+              style={{ width: "auto" }}
+              checked={!!booking?.paid}
+              onChange={(e) => onChange({ ...booking, paid: e.target.checked || undefined })}
+            />
+            {t("editor.paid")}
+          </label>
+        </div>
       </div>
-      <label>
-        {t("editor.onSite")}
-        <input
-          value={booking?.onSite ?? ""}
-          placeholder={t("editor.example", { example: example.onSite })}
-          onChange={(e) => onChange({ ...booking, onSite: e.target.value || undefined })}
-        />
-      </label>
-      <div className="row small">
-        <span
-          className="grow muted"
-          style={{ color: onSite && !onSite.currency && onSite.amount ? "var(--warn)" : undefined }}
-        >
-          {!booking?.onSite
-            ? t("editor.onSiteHint")
-            : onSite?.currency
-              ? t("editor.budget", { amount: formatMoney(onSite.amount, onSite.currency) })
-              : onSite?.amount
-                ? t("editor.addCurrency", { example: example.onSite })
-                : t("editor.noAmount")}
-        </span>
-        <label className="row" style={{ gap: 4 }}>
+      <div style={{ display: "grid", alignContent: "start", gap: 4 }}>
+        <label>
+          {t("editor.onSite")}
           <input
-            type="checkbox"
-            style={{ width: "auto" }}
-            checked={!!booking?.cash}
-            onChange={(e) => onChange({ ...booking, cash: e.target.checked || undefined })}
+            value={booking?.onSite ?? ""}
+            placeholder={t("editor.example", { example: example.onSite })}
+            onChange={(e) => onChange({ ...booking, onSite: e.target.value || undefined })}
           />
-          {t("editor.cashOnly")}
         </label>
+        <div className="row small">
+          <span
+            className="grow muted"
+            style={{ color: onSite && !onSite.currency && onSite.amount ? "var(--warn)" : undefined }}
+          >
+            {!booking?.onSite
+              ? t("editor.onSiteHint")
+              : onSite?.currency
+                ? t("editor.budget", { amount: formatMoney(onSite.amount, onSite.currency, lang) })
+                : onSite?.amount
+                  ? t("editor.addCurrency", { example: example.onSite })
+                  : t("editor.noAmount")}
+          </span>
+          <label className="row" style={{ gap: 4 }}>
+            <input
+              type="checkbox"
+              style={{ width: "auto" }}
+              checked={!!booking?.cash}
+              onChange={(e) => onChange({ ...booking, cash: e.target.checked || undefined })}
+            />
+            {t("editor.cashOnly")}
+          </label>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
