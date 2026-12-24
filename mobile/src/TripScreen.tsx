@@ -299,9 +299,20 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
   const spentOn = selected >= 0 && (today === undefined || selected <= today) ? selected : today;
   const addExpense = () => setDialog({ kind: "expense", day: spentOn });
   const onAdd = () => {
-    if (selected === BUDGET_TAB) addExpense();
-    else if (underway && selected >= 0) setSheet({ kind: "add" });
+    if (underway && selected >= 0) setSheet({ kind: "add" });
     else addPlace();
+  };
+
+  // The add button makes way while the plan scrolls down; scrolling up, the top and the end bring it back.
+  const [addAway, setAddAway] = useState(false);
+  const scrolledTo = useRef(0);
+  const onScroll = ({ currentTarget: el }: React.UIEvent<HTMLElement>) => {
+    const by = el.scrollTop - scrolledTo.current;
+    const atEdge = el.scrollTop < 8 || el.scrollTop + el.clientHeight > el.scrollHeight - 24;
+    // A finger resting on the screen moves it a little.
+    if (!atEdge && Math.abs(by) < 8) return;
+    scrolledTo.current = el.scrollTop;
+    setAddAway(!atEdge && by > 0);
   };
 
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -481,6 +492,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
         <main
           className="content"
           ref={content}
+          onScroll={onScroll}
           onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
           onTouchEnd={onTouchEnd}
         >
@@ -541,11 +553,11 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
             />
           )}
         </main>
-        {(selected >= IDEAS_TAB || selected === BUDGET_TAB) && (
-          <div className="add-bar">
-            <button className="btn primary" aria-label={t(selected === BUDGET_TAB ? "budgetDialog.newExpense" : "phone.addTitle")} onClick={onAdd}>
-              <Icon name="plus" size={20} />
-              <span className="add-label">{t(selected === BUDGET_TAB ? "budgetDialog.newExpense" : "phone.addTitle")}</span>
+        {/* The budget has its own button for a new expense. */}
+        {selected >= IDEAS_TAB && (
+          <div className={`add-bar${addAway ? " away" : ""}`}>
+            <button className="btn primary" aria-label={t("phone.addTitle")} onClick={onAdd}>
+              <Icon name="plus" size={26} />
             </button>
           </div>
         )}

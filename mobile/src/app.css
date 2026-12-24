@@ -1412,21 +1412,41 @@ p {
 
 /* ---------- Editing the plan ---------- */
 
-/* Adds to the day on the screen. A bar of its own below the plan, so it never lies on a card's buttons. */
+/* Adds to the day on the screen: a round button over the corner of the plan. It makes way while the plan
+   scrolls down, and the plan ends above it, so a card's buttons can always be reached. */
 .add-bar {
-  display: flex;
-  justify-content: center;
-  padding: 8px max(12px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 8px) max(12px, env(safe-area-inset-left, 0px));
-  border-top: 1px solid var(--border);
-  background: var(--surface);
+  position: relative;
+  height: 0;
 }
 .add-bar .btn {
-  flex: 1;
-  max-width: 380px;
-  min-height: 46px;
+  position: absolute;
+  right: calc(env(safe-area-inset-right, 0px) + 16px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 4px 14px rgb(2 6 23 / 0.3);
+  transition:
+    transform 0.18s,
+    opacity 0.18s;
+}
+.add-bar.away .btn:not(:focus-visible) {
+  transform: scale(0.5);
+  opacity: 0;
+  pointer-events: none;
+}
+/* The whole screen is the map's, with its own buttons in that corner. */
+.map-full > .add-bar {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .add-bar .btn {
+    transition: none;
+  }
 }
 .content:has(+ .add-bar) {
-  padding-bottom: 16px;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
 }
 /* A message goes above the button and the Undo note. */
 body:has(.add-bar) .toast {
@@ -1570,25 +1590,11 @@ body:has(.undo-toast) .toast {
   width: 36px;
   color: inherit;
 }
-/* Under the plan, beside an open map. */
+/* In the plan's corner, not the map's. */
 @media (min-width: 900px), (orientation: landscape) and (min-width: 560px) {
-  .screen:has(> .add-bar) {
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      "bar bar"
-      "days map"
-      "days plan"
-      "days add";
-  }
-  .screen.map-open:has(> .add-bar) {
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      "bar bar bar"
-      "days plan map"
-      "days add map";
-  }
   .screen > .add-bar {
-    grid-area: add;
+    grid-area: plan;
+    align-self: end;
   }
   .day-chip.add {
     width: 100%;
@@ -1604,17 +1610,23 @@ body:has(.undo-toast) .toast {
     grid-area: bar;
     align-self: end;
     justify-self: end;
+    height: auto;
     padding: 0 calc(env(safe-area-inset-right, 0px) + 12px) 9px 0;
-    border: none;
-    background: none;
   }
-  .add-bar .btn {
+  .add-bar .btn,
+  .add-bar.away .btn {
+    position: static;
     width: 40px;
+    height: 40px;
     min-height: 40px;
-    padding: 0;
+    border-radius: var(--radius);
+    box-shadow: none;
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
   }
-  .add-label {
-    display: none;
+  .content:has(+ .add-bar) {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
   }
   .undo-toast {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
