@@ -2,7 +2,7 @@ import { translator, type Lang, LOCALE } from "./i18n";
 import { tripDates, tripDayTitle } from "./itinerary";
 import { nightsOf } from "./stays";
 import { formatHm } from "./time";
-import type { DayTimeline } from "./timeline";
+import { endText, type DayTimeline } from "./timeline";
 import { meetingText, itemIcon, type Item, type Trip } from "./types";
 import { withSharedBooking } from "./sharedBooking";
 
@@ -59,7 +59,7 @@ export function tripShareHtml(trip: Trip, timelines: DayTimeline[], options: Sha
   const e = escapeHtml;
   const nights = nightsOf(trip);
 
-  const card = (item: Item, times?: { start: number; end: number; fixed: boolean }) => {
+  const card = (item: Item, times?: { start: number; end: number; openEnd?: boolean; fixed: boolean }) => {
     const b = withSharedBooking(trip, item).booking;
     const booking = [
       b?.status && t(`bookingStatus.${b.status}`),
@@ -71,7 +71,7 @@ export function tripShareHtml(trip: Trip, timelines: DayTimeline[], options: Sha
     const sub = itemSubtitle(item);
     return [
       "<li>",
-      times ? `<time><b>${times.fixed ? "" : "~"}${formatHm(times.start)}</b><br>${formatHm(times.end)}</time>` : "",
+      times ? `<time><b>${times.fixed ? "" : "~"}${formatHm(times.start)}</b><br>${endText(times)}</time>` : "",
       `<div class="t">${itemIcon(item)} ${e(item.title)}</div>`,
       sub ? `<div class="s">${e(sub)}</div>` : "",
       meetingText(item) ? `<div class="s">${e(`${t("meeting.title")}: ${meetingText(item)}`)}</div>` : "",

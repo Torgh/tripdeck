@@ -67,7 +67,10 @@ export function computeClockNotes(trip: Trip, timelines: DayTimeline[], lang: La
       if (!clock) continue;
       const issues: Issue[] = [];
       const kind = t(item.transport?.kind === "flight" ? "clock.flight" : "clock.journey");
-      if (clock.travelMin <= 0) {
+      // Without an arrival time the length is a guess: nothing to add up yet.
+      if (item.durationMin === undefined) {
+        // the card itself says it is missing
+      } else if (clock.travelMin <= 0) {
         issues.push({
           level: "warn",
           message: t("clock.beforeLeaves", { shift: formatShift(clock.shiftMin), kind }),

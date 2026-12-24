@@ -11,7 +11,7 @@ import { undoable } from "@/lib/undo";
 import { newId, useStore } from "@/lib/store";
 import { tripDayDate, tripDayLabel } from "@/lib/itinerary";
 import { formatDuration, formatHm, isoDate, parseHm } from "@/lib/time";
-import { durationOf } from "@/lib/timeline";
+import { AIRPORT_MIN, durationOf } from "@/lib/timeline";
 import {
   DEFAULT_DURATION_MIN,
   IDEAS,
@@ -32,6 +32,7 @@ import {
   type RentalDetails,
   type RentalVehicle,
   type TourStop,
+  type TransportDetails,
   type TransportKind,
   type Trip,
 } from "@/lib/types";
@@ -120,6 +121,8 @@ export function ItemEditor({
   const [initial] = useState(draft);
   /** Typed into the place search and not picked: the name of a card that has no other. */
   const [typed, setTyped] = useState("");
+  /** The same for where a journey ends. */
+  const [typedTo, setTypedTo] = useState("");
   const [needsName, setNeedsName] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
   const destination = useDestination(trip);
@@ -133,7 +136,7 @@ export function ItemEditor({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string>();
 
-  const unsaved = !!typed || files.length > 0 || JSON.stringify(draft) !== JSON.stringify(initial);
+  const unsaved = !!typed || !!typedTo || files.length > 0 || JSON.stringify(draft) !== JSON.stringify(initial);
   const set = (patch: Partial<Item>) => setDraft((d) => ({ ...d, ...patch }));
   // A viewpoint or a meal rarely has a booking: its empty section waits behind a button.
   const [bookingOpen, setBookingOpen] = useState(false);
@@ -155,7 +158,7 @@ export function ItemEditor({
         // A rental is named after the vehicle, not the shop it is picked up from.
         // … and a journey after where it goes, once saved.
         title: d.title || (type === "rental" || type === "transport" ? "" : p.name),
-        transport: type === "transport" ? { kind: "flight" as const, ...d.transport, from: d.transport?.from || p.name } : d.transport,
+        transport: type === "transport" ? { kind: "flight" as const, ...d.transport, from: d.transport?.from || shortName(p.name) } : d.transport,
         type,
         stay: type === "stay" ? (d.stay ?? { nights: 1 }) : d.stay,
         dive: type === "dive" ? (d.dive ?? { dives: 2, gas: "air" }) : d.dive,
@@ -171,6 +174,8 @@ export function ItemEditor({
       transport: type === "transport" ? (d.transport ?? { kind: "flight" }) : d.transport,
       rental: type === "rental" ? (d.rental ?? NEW_RENTAL) : d.rental,
     }));
+  const setTransport = (patch: Partial<TransportDetails>) =>
+    setDraft((d) => ({ ...d, transport: { kind: "other", ...d.transport, ...patch } }));
   const setRental = (patch: Partial<RentalDetails>) => set({ rental: { ...NEW_RENTAL, ...draft.rental, ...patch } });
   const [meetingOpen, setMeetingOpen] = useState(false);
   const setMeeting = (patch: Partial<Meeting>) => {
@@ -211,10 +216,16 @@ export function ItemEditor({
 
   const save = async () => {
     if (saving) return;
+    const journey = draft.type === "transport" && {
+      kind: "other" as const,
+      ...draft.transport,
+      from: draft.transport?.from?.trim() || typed || undefined,
+      to: draft.transport?.to?.trim() || typedTo || undefined,
+    };
     const title =
       draft.title.trim() ||
       (draft.type === "rental" && t("editor.rentalTitle", { vehicle: t(`vehicle.${draft.rental?.vehicle ?? "car"}`) })) ||
-      (draft.type === "transport" && [draft.transport?.from, draft.transport?.to].map((p) => p?.trim()).filter(Boolean).join(" → ")) ||
+      (journey && [journey.from, journey.to].filter(Boolean).join(" → ")) ||
       typed;
     if (!title) {
       setNeedsName(true);
@@ -227,6 +238,7 @@ export function ItemEditor({
     const item: Item = {
       ...draft,
       title,
+      ...(journey && { transport: journey }),
       ...(booking && {
         booking: { ...booking, price: withCurrency(booking.price, currency), onSite: withCurrency(booking.onSite, currency) },
       }),
@@ -331,10 +343,11 @@ export function ItemEditor({
 
           <fieldset>
             <legend>
-              {t(draft.type === "rental" ? "editor.pickUpPlace" : draft.type === "activity" ? "editor.placeOrPickUp" : "editor.place")}
+              {t(draft.type === "transport" ? "editor.departure" : draft.type === "rental" ? "editor.pickUpPlace" : draft.type === "activity" ? "editor.placeOrPickUp" : "editor.place")}
             </legend>
             <PlaceSearch
               bias={draft.location ?? near}
+              anywhere={draft.type === "transport"}
               onPick={pickPlace}
               onText={setTyped}
               onCoordinates={(p) => set({ location: { lat: p.lat, lng: p.lng }, place: undefined })}
@@ -356,11 +369,55 @@ export function ItemEditor({
               </div>
             ) : (
               <div className="small muted">
-                {typed && !draft.title.trim() ? t("editor.typedName", { name: typed }) : t("editor.noLocation")}
+                {typed && draft.type !== "transport" && !draft.title.trim() ? t("editor.typedName", { name: typed }) : t("editor.noLocation")}
               </div>
             )}
             {draft.type === "activity" && <div className="small muted">{t("editor.tourHint")}</div>}
+            {draft.type === "transport" && (draft.location || draft.transport?.from !== undefined) && (
+              <label>
+                {t("editor.nameOnCard")}
+                <input value={draft.transport?.from ?? ""} onChange={(e) => setTransport({ from: e.target.value })} />
+              </label>
+            )}
           </fieldset>
+
+          {draft.type === "transport" && (
+            <fieldset>
+              <legend>{t("editor.arrival")}</legend>
+              <PlaceSearch
+                bias={draft.transport?.toLocation ?? near}
+                anywhere
+                onText={setTypedTo}
+                onPick={(p) =>
+                  setTransport({
+                    to: draft.transport?.to || shortName(p.name),
+                    toLocation: { lat: p.lat, lng: p.lng, address: p.address, placeId: p.placeId },
+                  })
+                }
+                onCoordinates={(p) => setTransport({ toLocation: { lat: p.lat, lng: p.lng } })}
+              />
+              {draft.transport?.toLocation ? (
+                <div className="row small">
+                  <span className="grow">
+                    <Icon name="pin" size={13} />{" "}
+                    {draft.transport.toLocation.address ??
+                      `${draft.transport.toLocation.lat.toFixed(5)}, ${draft.transport.toLocation.lng.toFixed(5)}`}
+                  </span>
+                  <button className="btn small ghost" onClick={() => setTransport({ toLocation: undefined })}>
+                    {t("editor.clear")}
+                  </button>
+                </div>
+              ) : (
+                <div className="small muted">{t("editor.arrivalHint")}</div>
+              )}
+              {(draft.transport?.toLocation || draft.transport?.to !== undefined) && (
+                <label>
+                  {t("editor.nameOnCard")}
+                  <input value={draft.transport?.to ?? ""} onChange={(e) => setTransport({ to: e.target.value })} />
+                </label>
+              )}
+            </fieldset>
+          )}
 
           {draft.type === "activity" && (
             <fieldset>
@@ -459,20 +516,26 @@ export function ItemEditor({
                 onChange={(e) => set({ startTime: e.target.value || undefined })}
               />
             </label>
-            <label>
-              {t("editor.duration", { duration: formatDuration(DEFAULT_DURATION_MIN[draft.type], lang) })}
-              <input
-                type="number"
-                min={0}
-                step={15}
-                value={draft.durationMin ?? ""}
-                placeholder={String(durationOf(draft))}
-                onChange={(e) => set({ durationMin: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value)) })}
-              />
-            </label>
+            {draft.type === "transport" && draft.startTime ? (
+              <ArrivalField draft={draft} onDuration={(durationMin) => set({ durationMin })} />
+            ) : (
+              <label>
+                {t("editor.duration", { duration: formatDuration(DEFAULT_DURATION_MIN[draft.type], lang) })}
+                <input
+                  type="number"
+                  min={0}
+                  step={15}
+                  value={draft.durationMin ?? ""}
+                  placeholder={String(durationOf(draft))}
+                  onChange={(e) => set({ durationMin: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value)) })}
+                />
+              </label>
+            )}
           </div>}
 
           {MEETING_TYPES.has(draft.type) &&
+            // At the airport one checks in, there is no guide to meet.
+            (draft.transport?.kind !== "flight" || draft.type !== "transport" || !!draft.meeting) &&
             (draft.meeting || meetingOpen ? (
               <fieldset>
                 <legend>{t("meeting.legend")}</legend>
@@ -628,56 +691,23 @@ export function ItemEditor({
                     onChange={(e) => set({ transport: { kind: "other", ...draft.transport, number: e.target.value } })}
                   />
                 </label>
-                <label>
-                  {t("editor.from")}
-                  <input
-                    value={draft.transport?.from ?? ""}
-                    onChange={(e) => set({ transport: { kind: "other", ...draft.transport, from: e.target.value } })}
-                  />
-                </label>
-                <label>
-                  {t("editor.to")}
-                  <input
-                    value={draft.transport?.to ?? ""}
-                    onChange={(e) => set({ transport: { kind: "other", ...draft.transport, to: e.target.value } })}
-                  />
-                </label>
-                <ArrivalField draft={draft} onDuration={(durationMin) => set({ durationMin })} />
+                {(draft.transport?.kind ?? "flight") === "flight" && (
+                  <label>
+                    {t("editor.airportMin")}
+                    <input
+                      type="number"
+                      min={0}
+                      max={600}
+                      step={15}
+                      value={draft.transport?.airportMin ?? ""}
+                      placeholder={String(AIRPORT_MIN)}
+                      onChange={(e) =>
+                        setTransport({ airportMin: e.target.value === "" ? undefined : Math.min(600, Math.max(0, Number(e.target.value))) })
+                      }
+                    />
+                  </label>
+                )}
               </div>
-              <div className="small">{t("editor.arrivesAt")}</div>
-              <PlaceSearch
-                bias={draft.transport?.toLocation ?? draft.location ?? near}
-                onPick={(p) =>
-                  set({
-                    transport: {
-                      kind: "other",
-                      ...draft.transport,
-                      to: draft.transport?.to || p.name,
-                      toLocation: { lat: p.lat, lng: p.lng, address: p.address, placeId: p.placeId },
-                    },
-                  })
-                }
-                onCoordinates={(p) =>
-                  set({ transport: { kind: "other", ...draft.transport, toLocation: { lat: p.lat, lng: p.lng } } })
-                }
-              />
-              {draft.transport?.toLocation ? (
-                <div className="row small">
-                  <span className="grow">
-                    <Icon name="pin" size={13} />{" "}
-                    {draft.transport.toLocation.address ??
-                      `${draft.transport.toLocation.lat.toFixed(5)}, ${draft.transport.toLocation.lng.toFixed(5)}`}
-                  </span>
-                  <button
-                    className="btn small ghost"
-                    onClick={() => set({ transport: { kind: "other", ...draft.transport, toLocation: undefined } })}
-                  >
-                    {t("editor.clear")}
-                  </button>
-                </div>
-              ) : (
-                <div className="small muted">{t("editor.arrivalHint")}</div>
-              )}
             </fieldset>
           )}
 
@@ -859,28 +889,30 @@ export function ItemEditor({
   );
 }
 
+/** "Lotnisko Chopina (WAW)" is WAW on a card, as on the ticket. */
+const shortName = (name: string) => name.match(/\(([A-Z]{3})\)$/)?.[1] ?? name;
+
 /**
  * The local arrival time as printed on the ticket. It sets the card's length (local clock, departure to
  * arrival); with both time zones known the board works out the clock change and the real journey time.
  */
-function ArrivalField({ draft, onDuration }: { draft: Item; onDuration: (min: number) => void }) {
+function ArrivalField({ draft, onDuration }: { draft: Item; onDuration: (min: number | undefined) => void }) {
   const t = useT();
   const leaves = parseHm(draft.startTime);
-  if (leaves === undefined) {
-    return <div className="small muted">{t("editor.setDeparture")}</div>;
-  }
+  if (leaves === undefined) return null;
+  const known = draft.durationMin !== undefined;
   const arrives = leaves + durationOf(draft);
-  const nextDay = arrives >= 1440;
+  const nextDay = known && arrives >= 1440;
   return (
     <div className="grid2">
       <label>
         {t("editor.arrives")}
         <input
           type="time"
-          value={formatHm(arrives % 1440)}
+          value={known ? formatHm(arrives % 1440) : ""}
           onChange={(e) => {
             const at = parseHm(e.target.value);
-            if (at === undefined) return;
+            if (at === undefined) return onDuration(undefined);
             // Earlier than departure on the clock means it lands the next day.
             onDuration(at - leaves + (nextDay || at < leaves ? 1440 : 0));
           }}
@@ -890,6 +922,7 @@ function ArrivalField({ draft, onDuration }: { draft: Item; onDuration: (min: nu
         <input
           type="checkbox"
           checked={nextDay}
+          disabled={!known}
           onChange={(e) => onDuration(Math.max(0, arrives % 1440 - leaves + (e.target.checked ? 1440 : 0)))}
         />
         {t("editor.nextDay")}

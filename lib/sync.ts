@@ -96,7 +96,10 @@ async function syncOnce() {
   try {
     const listed = await remote.list();
     await startOverIfStorageChanged(`${listed.storage}:${listed.email ?? ""}`, listed.trips);
+    useStore.getState().finishRemovals();
     const s = useStore.getState();
+    /** Deleted here, the server just does not know yet. */
+    const gone = (id: string) => s.deleted.includes(id) || !!useStore.getState().removed[id];
 
     for (const id of s.deleted) {
       await remote.delete(id);
@@ -105,7 +108,7 @@ async function syncOnce() {
 
     const remoteById = new Map(listed.trips.map((t) => [t.id, t.updatedAt]));
     for (const r of listed.trips) {
-      if (s.deleted.includes(r.id)) continue;
+      if (gone(r.id)) continue;
       const local = useStore.getState().trips[r.id];
       const synced = useStore.getState().synced[r.id];
       const edited = !!local && local.updatedAt !== synced;
@@ -115,6 +118,7 @@ async function syncOnce() {
       } else if (!local || r.updatedAt !== synced) {
         const trip = await remote.get(r.id);
         // Skip if the user edited it locally while we were downloading; the next sync merges.
+        if (gone(r.id)) continue;
         const now = useStore.getState().trips[r.id];
         if (!now || now.updatedAt === local?.updatedAt) useStore.getState().receiveTrip(trip);
       }
@@ -147,10 +151,10 @@ async function startOverIfStorageChanged(target: string, there: Summary[]) {
   } catch {
     return;
   }
-  if (!join) return useStore.setState({ synced: {}, bases: {}, deleted: [] });
+  if (!join) return useStore.setState({ synced: {}, bases: {}, deleted: [], removed: {} });
 
   // The bases stay: they are what a trip here has in common with the one there.
-  useStore.setState({ synced: {}, deleted: [] });
+  useStore.setState({ synced: {}, deleted: [], removed: {} });
   for (const { id } of there) {
     if (!useStore.getState().trips[id]) continue;
     const trip = await remote.get(id);
@@ -171,7 +175,7 @@ async function startOverIfStorageChanged(target: string, there: Summary[]) {
 /** Forgets the storage synced with so far (the account was disconnected); the trips stay here. */
 export function forgetStorage() {
   localStorage.removeItem(STORAGE_KEY);
-  useStore.setState({ synced: {}, deleted: [] });
+  useStore.setState({ synced: {}, deleted: [], removed: {} });
   useSyncState.getState().set({ status: "idle" });
 }
 

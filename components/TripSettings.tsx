@@ -14,16 +14,21 @@ const MAX_DAYS = 60;
 export function TripSettings({
   trip,
   onDeleted,
+  undoableDelete,
   onClose,
 }: {
   trip: Trip;
   /** The trip is gone: leave its page. */
   onDeleted: () => void;
+  /** The page it leads to offers to undo the deletion; without it, the phone asks first. */
+  undoableDelete?: boolean;
   onClose: () => void;
 }) {
   const t = useT();
   const updateTrip = useStore((s) => s.updateTrip);
   const deleteTrip = useStore((s) => s.deleteTrip);
+  const removeTrip = useStore((s) => s.removeTrip);
+  const [asking, setAsking] = useState(false);
   const [form, setForm] = useState({
     name: trip.name,
     destination: trip.destination,
@@ -54,12 +59,29 @@ export function TripSettings({
     <Modal
       title={t("tripSettings.title")}
       onClose={onClose}
-      footer={
+      footer={asking ? (
+        <>
+          <strong className="discard-ask">{t("tripSettings.deleteAsk", { name: trip.name })}</strong>
+          <button
+            className="btn danger"
+            onClick={() => {
+              removeTrip(trip.id);
+              onDeleted();
+            }}
+          >
+            {t("tripSettings.deleteTrip")}
+          </button>
+          <button className="btn primary" autoFocus onClick={() => setAsking(false)}>
+            {t("tripSettings.keep")}
+          </button>
+        </>
+      ) : (
         <>
           <button
             className="btn danger"
             style={{ marginRight: "auto" }}
             onClick={() => {
+              if (undoableDelete) return setAsking(true);
               if (confirm(t("tripSettings.deleteConfirm", { name: trip.name }))) {
                 deleteTrip(trip.id);
                 onDeleted();
@@ -89,7 +111,7 @@ export function TripSettings({
             {t("common.save")}
           </button>
         </>
-      }
+      )}
     >
       <div className="grid2">
         <label>

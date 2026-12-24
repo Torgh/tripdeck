@@ -61,4 +61,15 @@ describe("ideasForFreeDays", () => {
     expect(ideasForFreeDays(trip, [tl])).toHaveLength(1);
     expect(ideasForFreeDays(withIdeas([[hotel]], [{ ...market, location: undefined }]), computeTripTimeline(trip))).toEqual([]);
   });
+
+  it("suggests nothing for the day of an early flight home, and something before a late one", () => {
+    const home = (startTime: string) => at("home", "transport", 21.0365, -86.877, { startTime, durationMin: 180, transport: { kind: "flight" } });
+    const days = (startTime: string) => {
+      const trip = withIdeas([[{ ...hotel, stay: { nights: 1 } }], [home(startTime)]], [market]);
+      return ideasForFreeDays(trip, computeTripTimeline(trip)).map((f) => f.dayIndex);
+    };
+    expect(days("06:00")).toEqual([0]);
+    expect(days("12:00")).toEqual([0]);
+    expect(days("20:00")).toEqual([0, 1]);
+  });
 });

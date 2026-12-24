@@ -5,7 +5,7 @@ import { tripDates, tripDayTitle } from "./itinerary";
 import { itemSubtitle } from "./shareHtml";
 import { nightsOf } from "./stays";
 import { formatDuration, formatHm } from "./time";
-import { getLeg, type DayTimeline } from "./timeline";
+import { endText, getLeg, type DayTimeline } from "./timeline";
 import { itemIcon, meetingText, type Item, type Trip } from "./types";
 import { withSharedBooking } from "./sharedBooking";
 
@@ -55,7 +55,7 @@ export function tripPlanText(trip: Trip, timelines: DayTimeline[], options: Plan
         const { mode } = getLeg(trip, e.fromId, e.itemId);
         lines.push(`   ↓ ${t(`mode.${mode}`)} ${e.legEstimated ? "~" : ""}${formatDuration(e.legMin, lang)}`);
       }
-      lines.push(`- ${e.fixed ? "" : "~"}${formatHm(e.start)}–${formatHm(e.end)} ${itemIcon(item)} ${item.title}`, ...details(item));
+      lines.push(`- ${e.fixed ? "" : "~"}${formatHm(e.start)}–${endText(e)} ${itemIcon(item)} ${item.title}`, ...details(item));
       for (const issue of [...e.issues, ...(warnings.get(item.id) ?? [])]) {
         lines.push(`   ${issue.level === "warn" ? "⚠️" : "ℹ️"} ${issue.message}`);
       }

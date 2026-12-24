@@ -60,6 +60,8 @@ export interface SearchOptions {
   maxResults?: number;
   /** The language of names and addresses. */
   lang?: string;
+  /** Suggestions from all over the world: a journey starts or ends far from the trip. */
+  anywhere?: boolean;
 }
 
 /** The body of a `places:searchText` request. */

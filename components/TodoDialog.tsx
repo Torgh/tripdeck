@@ -100,7 +100,11 @@ export function TodoDialog({
             ) : todo.kind === "night" ? (
               <li key={`night-${todo.dayIndex}`}>
                 <span className="grow">
-                  🌙 <strong>{t("todoDialog.nightAfter", { day: day(todo.dayIndex) })}</strong>
+                  🌙 <strong>
+                    {todo.nights > 1
+                      ? t("todoDialog.nightsAfter", { from: todo.dayIndex + 1, to: todo.dayIndex + todo.nights })
+                      : t("todoDialog.nightAfter", { day: day(todo.dayIndex) })}
+                  </strong>
                   <span className="muted">{t("todoDialog.nowhere")}</span>
                 </span>
                 <button className="btn small" onClick={() => onAddStay(trip.days[todo.dayIndex].id)}>

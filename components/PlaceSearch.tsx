@@ -21,6 +21,7 @@ export function PlaceSearch({
   onPick,
   onCoordinates,
   onText,
+  anywhere,
   placeholder,
   initialQuery = "",
 }: {
@@ -29,6 +30,8 @@ export function PlaceSearch({
   onCoordinates: (point: LatLng) => void;
   /** What is typed and not picked; empty for links and coordinates. */
   onText?: (text: string) => void;
+  /** Suggest places far from the trip too: a journey starts at home. */
+  anywhere?: boolean;
   placeholder?: string;
   /** Filled in to start with; the user presses Search. */
   initialQuery?: string;
@@ -68,11 +71,11 @@ export function PlaceSearch({
       const ask = new AbortController();
       waiting.current.ask = ask;
       try {
-        const { places } = await postJSON<{ places: PlaceResult[] }>("/api/places/suggest", { query: text.slice(0, 200), bias, lang }, ask.signal);
+        const { places } = await postJSON<{ places: PlaceResult[] }>("/api/places/suggest", { query: text.trim().slice(0, 200), bias, lang, anywhere }, ask.signal);
         if (ask.signal.aborted) return;
         setSuggested(true);
         setResults(places);
-        setNoneNear(!places.length);
+        setNoneNear(!anywhere && !places.length);
       } catch {
         // Only a convenience: Search says what is wrong.
       }

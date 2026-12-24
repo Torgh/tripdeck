@@ -2,7 +2,7 @@ import { estimateMinutes, routeKey } from "./geo";
 import { translator, type Lang } from "./i18n";
 import { defaultModeTo } from "./rentals";
 import { tripDayDate } from "./itinerary";
-import { formatDayLabel, formatHm, parseHm } from "./time";
+import { formatDayLabel, formatDuration, formatHm, parseHm } from "./time";
 import {
   DEFAULT_DURATION_MIN,
   isRoutable,
@@ -42,11 +42,13 @@ export interface TimelineEntry {
    * the day's first appointment sets the departure, so the leg is planned backwards from it.
    */
   legAt?: { min: number; arriveBy: boolean };
-  /** When to set off at the latest to make this card's fixed time, minutes after midnight. */
+  /** When to set off at the latest to make this card's fixed time, minutes after midnight; negative is the evening before. */
   leaveBy?: number;
   /** Minutes after midnight of the day. */
   start: number;
   end: number;
+  /** A departure without its arrival time: `end` is only the usual length, not to be shown as a fact. */
+  openEnd?: boolean;
   fixed: boolean;
   issues: Issue[];
 }
@@ -83,6 +85,30 @@ export function beThereBy(item: Item): number | undefined {
   const start = parseHm(item.startTime);
   const meet = parseHm(item.meeting?.time);
   return meet !== undefined && (start === undefined || meet < start) ? meet : start;
+}
+
+/** At the airport this long before a flight, unless its card says otherwise: bag drop, security, the gate. */
+export const AIRPORT_MIN = 120;
+
+/**
+ * When you have to be there to make it, minutes after midnight (negative: the evening before): the
+ * meeting time, else for a flight its departure less the time at the airport. Changing planes (`from`
+ * is a flight too) takes only the time the card itself asks for.
+ */
+export function dueAt(item: Item, from?: Item): number | undefined {
+  const by = beThereBy(item);
+  const start = parseHm(item.startTime);
+  if (by === undefined || start === undefined || by < start || item.transport?.kind !== "flight") return by;
+  return start - (item.transport.airportMin ?? (from?.transport?.kind === "flight" ? 0 : AIRPORT_MIN));
+}
+
+/** The end of an entry for people: "?" for a flight whose arrival time is not known yet. */
+export const endText = (entry: { end: number; openEnd?: boolean }): string => (entry.openEnd ? "?" : formatHm(entry.end));
+
+/** "leave by 22:45 (the evening before)". */
+export function leaveByText(leaveBy: number, lang: Lang): string {
+  const t = translator(lang);
+  return t("board.leaveBy", { time: formatHm(leaveBy) }) + (leaveBy < 0 ? ` (${t("board.eveningBefore")})` : "");
 }
 
 export function durationOf(item: Item): number {
@@ -254,7 +280,7 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
       }
     }
 
-    const due = beThereBy(item);
+    const due = dueAt(item, prev);
     // With only a meeting time, that is when it starts.
     const fixedStart = parseHm(item.startTime) ?? due;
     let start = cursor;
@@ -277,9 +303,16 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
           !entries.some((e) => e.fixed) && dayStart >= 0
             ? { label: t("issue.fixStart", { time: formatHm(dayStart) }), dayStart: { dayId: day.id, time: formatHm(dayStart) } }
             : undefined;
+        const airport = due < fixedStart && beThereBy(item) === fixedStart;
+        const left = Math.round(fixedStart - cursor);
         issues.push({
           level: "warn",
-          message: t(due < fixedStart ? "issue.lateMeeting" : "issue.late", { at: formatHm(cursor), min: lateMin, start: formatHm(due) }),
+          message:
+            airport && left >= 0
+              ? t("issue.lateAirport", { at: formatHm(cursor), left: formatDuration(left, lang), planned: formatDuration(fixedStart - due, lang) })
+              : airport
+                ? t("issue.late", { at: formatHm(cursor), min: -left, start: formatHm(fixedStart) })
+                : t(due < fixedStart ? "issue.lateMeeting" : "issue.late", { at: formatHm(cursor), min: lateMin, start: formatHm(due) }),
           fix,
         });
       }
@@ -288,6 +321,13 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
     if (item.type === "stay") issues.push(...stayIssues(trip, dayIndex, item, lang));
     if ((item.durationMin ?? 0) < 0) issues.push({ level: "warn", message: t("issue.endsBefore") });
     const end = start + durationOf(item);
+    const openEnd = (item.type === "transport" && !!item.startTime && item.durationMin === undefined) || undefined;
+    if (openEnd) {
+      issues.push({
+        level: item.transport?.kind === "flight" ? "warn" : "info",
+        message: t("issue.noArrival", { duration: formatDuration(durationOf(item), lang) }),
+      });
+    }
 
     const periods = item.place?.openingPeriods;
     if (weekday === undefined) {
@@ -307,9 +347,10 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
     const arriveBy = fixedStart != null && entries.length === 0;
     const legAt = fromId ? { min: arriveBy ? (due ?? fixedStart) : leaveAt, arriveBy } : undefined;
     // Rounded down: a few minutes early is fine, a few late is not.
-    const setOff = due != null && item.type !== "stay" && legMin != null && legMin >= 1 ? Math.floor((due - legMin) / 5) * 5 : -1;
-    const leaveBy = setOff >= 0 ? setOff : undefined;
-    entries.push({ itemId: id, fromId, legMin, legEstimated, legAt, leaveBy, start, end, fixed: fixedStart != null, issues });
+    const setOff = due != null && item.type !== "stay" && legMin != null && legMin >= 1 ? Math.floor((due - legMin) / 5) * 5 : undefined;
+    // Only a flight in the small hours is worth leaving for the evening before.
+    const leaveBy = setOff !== undefined && (setOff >= 0 || item.transport?.kind === "flight") ? setOff : undefined;
+    entries.push({ itemId: id, fromId, legMin, legEstimated, legAt, leaveBy, start, end, openEnd, fixed: fixedStart != null, issues });
     cursor = end;
     prev = item;
   }

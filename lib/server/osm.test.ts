@@ -53,6 +53,23 @@ describe("osmSuggest away from the trip", () => {
   });
 });
 
+describe("airports", () => {
+  const row = { a: { value: "http://www.wikidata.org/entity/Q465071" }, aLabel: { value: "Lotnisko Chopina" }, c: { value: "Point(20.967 52.166)" }, cc: { value: "PL" } };
+
+  it("are found by the code on the ticket, wherever the trip goes", async () => {
+    answer((url) => (url.host.includes("wikidata") ? { results: { bindings: [row, row] } } : { features: [feature("Wawu", "place")] }));
+    const vietnam = { lat: 16, lng: 107, box };
+    const places = await osmSuggest("WAW", { bias: vietnam, lang: "pl", anywhere: true });
+    expect(places).toMatchObject([{ name: "Lotnisko Chopina (WAW)", address: "Polska", lat: 52.166, lng: 20.967 }]);
+    expect((await osmSearch("WAW", { bias: vietnam })).map((p) => p.name)).toEqual(["Lotnisko Chopina (WAW)"]);
+  });
+
+  it("fall back to names when the code is unknown", async () => {
+    answer((url) => (url.host.includes("wikidata") ? { results: { bindings: [] } } : { features: [feature("Zoo", "tourism")] }));
+    expect((await osmSuggest("ZOO", { bias: { lat: -40, lng: 170 }, anywhere: true })).map((p) => p.name)).toEqual(["Zoo"]);
+  });
+});
+
 describe("osmSearch", () => {
   it("adds a sight Wikipedia knows by that name, unless it is far from the trip", async () => {
     answer((url) =>

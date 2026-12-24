@@ -73,4 +73,12 @@ describe("tripTodos", () => {
   it("has nothing to do for a booked-up trip", () => {
     expect(tripTodos(tripWith([[stay("hotel", 1), card("dives", "confirmed")], [card("museum")]]))).toEqual([]);
   });
+
+  it("puts nights in a row without a bed in one entry", () => {
+    const trip = tripWith([[], [], [stay("hotel", 1)], [], []]);
+    expect(tripTodos(trip).map((x) => todoLabel(x))).toEqual([
+      "Nights after days 1–2: nowhere to sleep yet",
+      "Night after day 4: nowhere to sleep yet",
+    ]);
+  });
 });
