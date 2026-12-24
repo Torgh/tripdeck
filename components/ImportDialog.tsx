@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/Icon";
 import Link from "next/link";
 import { useState } from "react";
 import type { ImportedBooking } from "@/app/api/ai/import/route";
@@ -133,7 +134,7 @@ export function ImportDialog({ trip, ai, onClose }: { trip: Trip; ai: boolean; o
           <div className="row">
             <span className="grow" />
             <button className="btn ai" onClick={run} disabled={loading || (!text.trim() && !file)}>
-              {loading ? <Spinner /> : "✨"} {t("importDialog.extract")}
+              {loading ? <Spinner /> : <Icon name="spark" />} {t("importDialog.extract")}
             </button>
           </div>
         </>
@@ -180,7 +181,7 @@ export function ImportDialog({ trip, ai, onClose }: { trip: Trip; ai: boolean; o
                   .join(" · ")}
               </div>
               <div className="small">
-                {c.item.location ? `📍 ${c.item.location.address ?? t("importDialog.located")}` : t("importDialog.notFound")}
+                {c.item.location ? (c.item.location.address ?? t("importDialog.located")) : t("importDialog.notFound")}
               </div>
               {c.booking.date && c.container === IDEAS && (
                 <div className="issue info">{t("importDialog.outside", { date: c.booking.date })}</div>

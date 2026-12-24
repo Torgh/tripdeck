@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/Icon";
 import { useRef, useState } from "react";
 import { addVoucher, deleteVoucher, useVouchers, voucherUrl } from "@/lib/useVouchers";
 import { useT } from "@/lib/useLang";
@@ -35,7 +36,7 @@ export function Vouchers({ tripId, itemId }: { tripId: string; itemId: string })
           {vouchers.map((v) => (
             <li key={v.id}>
               <a className="grow" href={voucherUrl(v)} target="_blank" rel="noreferrer">
-                {v.type === "application/pdf" ? "📄" : "🖼️"} {v.name}
+                <Icon name={v.type === "application/pdf" ? "file" : "image"} size={14} /> {v.name}
               </a>
               <button
                 type="button"
@@ -86,7 +87,7 @@ export function NewVouchers({ files, onChange }: { files: File[]; onChange: (fil
           {files.map((f, i) => (
             <li key={`${i}-${f.name}`}>
               <span className="grow">
-                {f.type === "application/pdf" ? "📄" : "🖼️"} {f.name}
+                <Icon name={f.type === "application/pdf" ? "file" : "image"} size={14} /> {f.name}
               </span>
               <button
                 type="button"

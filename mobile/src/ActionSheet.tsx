@@ -11,7 +11,9 @@ export interface Action {
   danger?: boolean;
   /** One of several choices: whether it is the current one. */
   checked?: boolean;
-  onSelect: () => void;
+  /** A page or another app to open instead. */
+  href?: string;
+  onSelect?: () => void;
 }
 
 /** A menu as a sheet from the bottom of the screen; Android's back button or a tap outside closes it. */
@@ -39,7 +41,12 @@ export function ActionSheet({
     return () => window.removeEventListener("app-back", back);
   }, [onClose]);
   const shown = (list: (Action | false | undefined)[]) => list.filter((a): a is Action => !!a);
-  const button = (a: Action, ref?: React.Ref<HTMLButtonElement>) => (
+  const button = (a: Action, ref?: React.Ref<HTMLButtonElement>) => a.href ? (
+    <a key={a.label} role="menuitem" className="sheet-item link" href={a.href} target="_blank" rel="noreferrer" onClick={onClose}>
+      <Icon name={a.icon} size={20} />
+      <span className="grow">{a.label}</span>
+    </a>
+  ) : (
     <button
       key={a.label}
       ref={ref}
@@ -49,7 +56,7 @@ export function ActionSheet({
       disabled={a.disabled}
       onClick={() => {
         onClose();
-        a.onSelect();
+        a.onSelect?.();
       }}
     >
       <Icon name={a.icon} size={20} />

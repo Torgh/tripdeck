@@ -4,6 +4,8 @@ input:is([type="checkbox"], [type="radio"])[type] {
   display: inline-grid;
   place-content: center;
   flex: none;
+  /* Not the full width of the other fields. */
+  width: 16px;
   min-width: 16px;
   min-height: 16px;
   margin: 0;
@@ -41,4 +43,50 @@ input:is([type="checkbox"], [type="radio"])[type]:disabled {
   input:is([type="checkbox"], [type="radio"])[type] {
     appearance: auto;
   }
+}
+/* A booking's status (StatusChip). */
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.status-chip.confirmed {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.status-chip.pending {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.status-chip.todo {
+  background: var(--info-soft);
+  color: var(--info);
+}
+/* An entry rule's level (EntryIcon). */
+.entry-icon {
+  color: var(--muted);
+}
+.entry-icon.ok {
+  color: var(--ok);
+}
+.entry-icon.action {
+  color: var(--info);
+}
+.entry-icon.warn {
+  color: var(--warn);
+}
+/* A trip's name on its tile: two lines before it is cut. */
+.trip-tile .trip-text strong,
+.trip-card .trip-name,
+.first-slot :is(strong, .trip-name) {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
 }

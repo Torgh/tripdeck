@@ -5,7 +5,8 @@ import { postJSON } from "@/lib/api";
 import { parseCoordinates } from "@/lib/geo";
 import type { LatLng } from "@/lib/types";
 import type { PlaceResult } from "@/lib/server/google";
-import { useT } from "@/lib/useLang";
+import { formatDecimal } from "@/lib/time";
+import { useLang, useT } from "@/lib/useLang";
 import { Spinner } from "./Modal";
 
 /** Google Places text search, plus pasting a Google Maps link or "lat, lng". */
@@ -24,6 +25,7 @@ export function PlaceSearch({
   initialQuery?: string;
 }) {
   const t = useT();
+  const lang = useLang();
   const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<PlaceResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -90,7 +92,7 @@ export function PlaceSearch({
               }}
             >
               <strong>{p.name}</strong>
-              {p.rating ? ` · ★ ${p.rating.toFixed(1)} (${p.userRatingCount ?? 0})` : ""}
+              {p.rating ? ` · ★ ${formatDecimal(p.rating, lang)} (${p.userRatingCount ?? 0})` : ""}
               <div className="small muted">{p.address}</div>
             </button>
           ))}

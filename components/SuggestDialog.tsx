@@ -1,11 +1,12 @@
 "use client";
 
+import { Icon } from "@/components/Icon";
 import { useMemo, useState } from "react";
 import { postJSON } from "@/lib/api";
 import { guessType, itemFieldsFromPlace } from "@/lib/places";
 import { newId, useStore } from "@/lib/store";
 import { tripDayDate } from "@/lib/itinerary";
-import { formatDuration, isoDate } from "@/lib/time";
+import { formatDecimal, formatDuration, isoDate } from "@/lib/time";
 import { findBase } from "@/lib/timeline";
 import { IDEAS, type ContainerId, type Item, type LatLng, type Trip } from "@/lib/types";
 import type { PlaceResult } from "@/lib/server/google";
@@ -140,8 +141,7 @@ export function SuggestDialog({
     setAdded((prev) => new Set(prev).add(s.place.placeId));
   };
 
-  const icon = ai ? "✨" : "🔍";
-  const title = `${icon} ${
+  const title = `${
     anchorItemId
       ? t("suggest.nearTitle", { place: trip.items[anchorItemId]?.title ?? "" })
       : day
@@ -196,7 +196,7 @@ export function SuggestDialog({
             onPick={(p) => setAnchor({ name: p.name, lat: p.lat, lng: p.lng })}
             onCoordinates={(p) => setAnchor({ name: t("suggest.pinned"), ...p })}
           />
-          {anchor && <span className="small">📍 {anchor.name}</span>}
+          {anchor && <span className="small"><Icon name="pin" size={13} /> {anchor.name}</span>}
         </div>
       )}
       {ai ? (
@@ -231,7 +231,7 @@ export function SuggestDialog({
           {t(ai ? "suggest.aiHint" : "suggest.osmHint")}
         </span>
         <button className="btn ai" onClick={run} disabled={loading || !anchor || (!ai && !categories.length)}>
-          {loading ? <Spinner /> : icon} {t(result ? "suggest.searchAgain" : "suggest.find")}
+          {loading ? <Spinner /> : <Icon name={ai ? "spark" : "search"} />} {t(result ? "suggest.searchAgain" : "suggest.find")}
         </button>
       </div>
 
@@ -265,15 +265,15 @@ export function SuggestDialog({
                   <span className="badge">{s.category}</span>
                   {s.place.rating && (
                     <span className="small muted">
-                      ★ {s.place.rating.toFixed(1)} ({s.place.userRatingCount ?? 0})
+                      ★ {formatDecimal(s.place.rating, lang)} ({s.place.userRatingCount ?? 0})
                     </span>
                   )}
                 </div>
                 {s.reason && <div>{s.reason}</div>}
                 <div className="small muted">
                   {[
-                    ai && `⏱ ${formatDuration(s.suggestedDurationMin, lang)}`,
-                    s.bestTime && `🕐 ${s.bestTime}`,
+                    ai && formatDuration(s.suggestedDurationMin, lang),
+                    s.bestTime && s.bestTime,
                     s.place.address,
                     s.place.weekdayHours?.length === 1 && t("suggest.hours", { hours: s.place.weekdayHours[0] }),
                   ]

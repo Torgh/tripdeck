@@ -29,8 +29,14 @@ export function formatDuration(minutes: number, lang: Lang = "en"): string {
   return m ? translate(lang, "time.hm", { h, m }) : translate(lang, "time.h", { h });
 }
 
-export function formatDistance(meters: number): string {
-  return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(meters < 10000 ? 1 : 0)} km`;
+/** One decimal place, written the way `lang` does: "8.7", in Polish and Spanish "8,7". */
+export function formatDecimal(n: number, lang: Lang = "en"): string {
+  return n.toLocaleString(LOCALE[lang], { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+export function formatDistance(meters: number, lang: Lang = "en"): string {
+  if (meters < 1000) return `${Math.round(meters)} m`;
+  return `${meters < 10000 ? formatDecimal(meters / 1000, lang) : Math.round(meters / 1000)} km`;
 }
 
 /** Date of day `index` of a trip starting on `startDate` ("YYYY-MM-DD"), as a UTC-midnight Date. */

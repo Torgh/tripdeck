@@ -164,7 +164,7 @@ export function BudgetDialog({
               {budget.cash.map((need) => (
                 <li key={need.currency}>
                   <span className="grow">
-                    💵 <strong>{formatMoney(need.amount, need.currency, lang)}</strong>
+                    <strong>{formatMoney(need.amount, need.currency, lang)}</strong>
                     <span className="muted small">
                       {" · "}
                       {need.byDay.map((d) => `${day(d.dayIndex)}: ${formatMoney(d.amount, need.currency, lang)}`).join(" · ")}
@@ -319,7 +319,7 @@ function PriceRow({
         {price.currency ? formatMoney(price.amount, price.currency, lang) : item.booking?.price}
         {line.onSite && (
           <span className="badge" style={{ marginLeft: 6 }}>
-            {line.cash ? `💵 ${t("budgetDialog.onSiteCash")}` : t("budgetDialog.onSite")}
+            {line.cash ? `${t("budgetDialog.onSiteCash")}` : t("budgetDialog.onSite")}
           </span>
         )}
         {price.currency && price.currency !== currency && (

@@ -1,13 +1,14 @@
-import { DIVE_PREP_ICON, divePrepUrl, type DivePrep } from "@/lib/types";
+import { Icon } from "./Icon";
+import { divePrepUrl, type DivePrep } from "@/lib/types";
 import { useT } from "@/lib/useLang";
 
-/** "✅ Prepared" / "⚠️ Check prep" on a dive card, opening the preparation in DiveDeck. */
+/** "Prepared" / "Check prep" on a dive card, opening the preparation in DiveDeck. */
 export function DivePrepBadge({ prep }: { prep: DivePrep }) {
   const t = useT();
   const url = divePrepUrl(prep);
   const label = (
     <>
-      {DIVE_PREP_ICON[prep.status]} {t(`divePrep.${prep.status}`)}
+      <Icon name={prep.status === "ready" ? "check" : "warn"} size={12} /> {t(`divePrep.${prep.status}`)}
     </>
   );
   const className = `badge prep-${prep.status}`;

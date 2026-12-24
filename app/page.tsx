@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { NewTripForm } from "@/components/NewTripForm";
+import { TripThumb } from "@/components/TripThumb";
 import { SyncBadge } from "@/components/SyncAgent";
 import { SOURCE_URL } from "@/lib/about";
 import { demoTrip } from "@/lib/demo";
@@ -66,8 +67,7 @@ export default function Home() {
     return (
       <div key={trip.id} className="trip-deck">
         <Link href={`/trip?id=${trip.id}`} className="card trip-tile">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/trip-thumb.svg" alt="" className="trip-thumb" />
+          <TripThumb trip={trip} />
           <span className="trip-text">
             <strong>{trip.name}</strong>
             <span className="muted small">
@@ -99,6 +99,7 @@ export default function Home() {
         </div>
         <SyncBadge />
         <Link href="/settings" className="btn" title={t("home.settingsTitle")}>
+          <Icon name="gear" />
           {t("home.settings")}
         </Link>
       </header>
@@ -162,10 +163,12 @@ export default function Home() {
         {hydrated && (
           <div className="home-actions">
             <button className="btn big" onClick={() => fileRef.current?.click()}>
+              <Icon name="import" />
               {t("home.importFile")}
             </button>
             {list.length > 0 && (
               <button className="btn big" onClick={loadDemo}>
+                <Icon name="map" />
                 {t("home.loadDemo")}
               </button>
             )}

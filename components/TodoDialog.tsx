@@ -5,9 +5,10 @@ import { flag } from "@/lib/entry";
 import { tripDayTitle } from "@/lib/itinerary";
 import { dayDate, formatDayLabel } from "@/lib/time";
 import { isOverdue, type Todo } from "@/lib/todo";
-import { BOOKING_STATUS_ICON, itemIcon, type Trip } from "@/lib/types";
+import { itemIcon, type Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import { Icon } from "./Icon";
+import { StatusChip } from "./StatusChip";
 import { Modal } from "./Modal";
 
 /**
@@ -89,7 +90,7 @@ export function TodoDialog({
                   {itemIcon(todo.item)} <strong>{todo.item.title}</strong>
                   <span className="muted"> · {day(todo.dayIndex)}</span>
                   <br />
-                  <span className="badge">🔢 {t("todoDialog.noReference")}</span>
+                  <span className="badge">{t("todoDialog.noReference")}</span>
                   {todo.item.booking?.provider && <span className="muted"> · {todo.item.booking.provider}</span>}
                 </span>
                 <button className="btn small" onClick={() => onEdit(todo.item.id)}>
@@ -112,9 +113,7 @@ export function TodoDialog({
                   {itemIcon(todo.item)} <strong>{todo.item.title}</strong>
                   <span className="muted"> · {todo.dayIndex === undefined ? t("common.ideas") : day(todo.dayIndex)}</span>
                   <br />
-                  <span className={`badge status-${todo.status}`}>
-                    {BOOKING_STATUS_ICON[todo.status]} {t(`bookingStatus.${todo.status}`)}
-                  </span>
+                  <StatusChip status={todo.status} />
                   {todo.item.booking?.bookBy && (
                     <span style={{ marginLeft: 4 }}>
                       <DueBadge dueBy={todo.item.booking.bookBy} />

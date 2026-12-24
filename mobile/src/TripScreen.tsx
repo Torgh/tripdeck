@@ -9,7 +9,7 @@ import { entryActions } from "@/lib/entry";
 import { useElevations, useRouteLegs, useTimeZones, useTripBudget } from "@/lib/hooks";
 import { tripCalendar } from "@/lib/ics";
 import { ideasForFreeDays } from "@/lib/ideaFit";
-import { defaultDayIndex, hasEnded, todayIndex, tripDayDate, tripDayTitle } from "@/lib/itinerary";
+import { defaultDayIndex, hasEnded, placeUrl, todayIndex, tripDayDate, tripDayTitle } from "@/lib/itinerary";
 import { buildLayers, type Marker } from "@/lib/mapLayers";
 import { formatMoney, type Budget } from "@/lib/money";
 import { packingProgress } from "@/lib/packing";
@@ -146,6 +146,16 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
   }, [today, trip.days.length]);
 
   const content = useRef<HTMLElement>(null);
+  // The + steps aside while one reads down the plan, so it never covers a card's buttons or an amount.
+  const [fabAway, setFabAway] = useState(false);
+  const scrolledTo = useRef(0);
+  const onScroll = (e: React.UIEvent<HTMLElement>) => {
+    const top = e.currentTarget.scrollTop;
+    // A finger resting on the screen moves it by a pixel or two.
+    if (Math.abs(top - scrolledTo.current) < 6 && top > 0) return;
+    setFabAway(top > 0 && top > scrolledTo.current);
+    scrolledTo.current = top;
+  };
   const [highlightId, setHighlightId] = useState<string>();
   const select = (i: number) => {
     setSelected(i);
@@ -450,6 +460,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
         <main
           className="content"
           ref={content}
+          onScroll={onScroll}
           onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
           onTouchEnd={onTouchEnd}
         >
@@ -506,7 +517,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
           )}
         </main>
         {(selected >= IDEAS_TAB || selected === BUDGET_TAB) && (
-          <button className="fab" aria-label={t("phone.addTitle")} onClick={onAdd}>
+          <button className={`fab${fabAway ? " away" : ""}`} aria-label={t("phone.addTitle")} onClick={onAdd}>
             <Icon name="plus" size={26} />
           </button>
         )}
@@ -594,7 +605,14 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
           />
         )}
         {sheet?.kind === "card" && trip.items[sheet.itemId] && (
-          <CardSheet trip={trip} itemId={sheet.itemId} open={setSheet} openDialog={setDialog} />
+          <CardSheet
+            trip={trip}
+            itemId={sheet.itemId}
+            vouchers={attach.count(sheet.itemId)}
+            onVoucher={() => attach.open(sheet.itemId)}
+            open={setSheet}
+            openDialog={setDialog}
+          />
         )}
         {sheet?.kind === "move" && trip.items[sheet.itemId] && (
           <MoveSheet trip={trip} itemId={sheet.itemId} onClose={() => setSheet(undefined)} />
@@ -633,11 +651,16 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
 function CardSheet({
   trip,
   itemId,
+  vouchers,
+  onVoucher,
   open,
   openDialog,
 }: {
   trip: Trip;
   itemId: string;
+  /** How many vouchers the card has. */
+  vouchers: number;
+  onVoucher: () => void;
   open: (sheet?: Sheet) => void;
   openDialog: (dialog: Dialog) => void;
 }) {
@@ -647,6 +670,7 @@ function CardSheet({
   const container = containerOfItem(trip, itemId) ?? IDEAS;
   const list = container === IDEAS ? trip.ideas : (trip.days.find((d) => d.id === container)?.itemIds ?? []);
   const at = list.indexOf(itemId);
+  const pin = placeUrl(item);
   const moveTo = (index: number) =>
     undoable(trip.id, t("undo.moved", { title: item.title }), () => moveItem(trip.id, itemId, container, index));
   return (
@@ -655,6 +679,12 @@ function CardSheet({
       onClose={() => open()}
       actions={[
         { icon: "edit", label: t("common.edit"), onSelect: () => openDialog({ kind: "editor", target: { kind: "edit", itemId } }) },
+        {
+          icon: "ticket",
+          label: `${t("phoneDay.voucher")}${vouchers ? ` · ${vouchers}` : ""}`,
+          onSelect: onVoucher,
+        },
+        !!pin && { icon: "pin", label: t("phoneDay.showOnMapShort"), href: pin },
         { icon: "open", label: t("board.toDay"), onSelect: () => open({ kind: "move", itemId }) },
         at > 0 && { icon: "up", label: t("phone.moveUp"), onSelect: () => moveTo(at - 1) },
         at < list.length - 1 && { icon: "chevron", label: t("phone.moveDown"), onSelect: () => moveTo(at + 1) },
