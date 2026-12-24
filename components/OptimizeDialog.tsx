@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/Icon";
 import { useState } from "react";
 import { postJSON } from "@/lib/api";
 import type { OptMetrics } from "@/lib/optimize";
@@ -131,7 +132,7 @@ export function OptimizeDialog({
           {ai ? "" : t("optimize.tip")}
         </span>
         <button className="btn ai" onClick={run} disabled={loading}>
-          {loading ? <Spinner /> : "⚡"} {t(result ? "optimize.runAgain" : ai ? "optimize.withAi" : "optimize.fastest")}
+          {loading ? <Spinner /> : <Icon name="bolt" />} {t(result ? "optimize.runAgain" : ai ? "optimize.withAi" : "optimize.fastest")}
         </button>
       </div>
       {error && <div className="error">{error}</div>}

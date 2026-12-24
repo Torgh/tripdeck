@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { download, fileBase } from "@/lib/download";
 import { journalHtml, withJournalNote } from "@/lib/journal";
@@ -67,7 +68,7 @@ export function JournalDialog({ trip, day, photos, onClose }: { trip: Trip; day?
 
   return (
     <Modal
-      title={`📔 ${t("journal.title")}`}
+      title={t("journal.title")}
       onClose={onClose}
       footer={
         <button className="btn primary" disabled={!written || !!busy} onClick={() => void page()}>
@@ -106,7 +107,7 @@ export function JournalDialog({ trip, day, photos, onClose }: { trip: Trip; day?
             </div>
           )}
           <button className="btn" style={{ justifySelf: "start" }} disabled={!!busy} onClick={() => input.current?.click()}>
-            {busy === "photos" ? <Spinner /> : "📷"} {t("journal.addPhotos")}
+            {busy === "photos" ? <Spinner /> : <Icon name="image" />} {t("journal.addPhotos")}
           </button>
           {error && <div className="error">{error}</div>}
           <p className="muted small">{t("journal.hint")}</p>

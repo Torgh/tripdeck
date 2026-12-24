@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/Icon";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
@@ -153,7 +154,7 @@ function Settings() {
   );
 }
 
-const THEME_ICON = { system: "🖥️", light: "☀️", dark: "🌙" } as const;
+const THEME_ICON = { system: "screen", light: "sun", dark: "moon" } as const;
 
 function ThemePicker() {
   const t = useT();
@@ -169,7 +170,7 @@ function ThemePicker() {
             className={`btn${choice === c ? " primary" : ""}`}
             onClick={() => setThemeChoice(c)}
           >
-            {THEME_ICON[c]} {t(`theme.${c}`)}
+            <Icon name={THEME_ICON[c]} /> {t(`theme.${c}`)}
           </button>
         ))}
       </div>
@@ -259,7 +260,7 @@ function StoragePicker({ config }: { config: ConfigStatus }) {
           />
           <span>
             <strong>
-              {o.kind === "local" ? "💾" : "☁"} {storageLabel(o.kind, t)}
+              <Icon name={o.kind === "local" ? "screen" : "cloud"} size={14} /> {storageLabel(o.kind, t)}
             </strong>{" "}
             <span className="small muted">{state.busy === o.kind ? t("settings.copying") : o.where}</span>
           </span>

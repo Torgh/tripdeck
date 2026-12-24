@@ -1,5 +1,6 @@
 "use client";
 
+import { EntryIcon } from "@/components/EntryIcon";
 import { useEffect, useState } from "react";
 import {
   COUNTRY_CODES,
@@ -14,11 +15,10 @@ import { LOCALE } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { isOverdue } from "@/lib/todo";
 import { dayDate, formatDayLabel } from "@/lib/time";
-import type { EntryLevel, Trip } from "@/lib/types";
+import type { Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import { Modal } from "./Modal";
 
-const LEVEL_ICON: Record<EntryLevel, string> = { ok: "✅", action: "📝", warn: "⚠️", info: "ℹ️" };
 
 const REMEMBERED = "tripdeck.passports";
 
@@ -142,7 +142,7 @@ export function EntryDialog({ trip, onClose }: { trip: Trip; onClose: () => void
             <ul className="entry-list">
               {c.requirements.map((r, i) => (
                 <li key={i} className={r.done ? "done" : undefined}>
-                  <span aria-hidden>{r.done ? "☑️" : LEVEL_ICON[r.level]}</span>
+                  <EntryIcon level={r.level} done={r.done} />
                   <span className="grow">
                     <span>
                       <strong>{r.title}</strong>

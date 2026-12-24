@@ -3,6 +3,7 @@ import {
   dayDate,
   daysBetween,
   formatDayLabel,
+  formatDecimal,
   formatDistance,
   formatDuration,
   formatHm,
@@ -36,6 +37,7 @@ describe("formatting", () => {
   it("shows durations and distances the way the board does", () => {
     expect([formatDuration(45), formatDuration(60), formatDuration(135)]).toEqual(["45 min", "1h", "2h 15m"]);
     expect([formatDistance(368), formatDistance(6800), formatDistance(23_400)]).toEqual(["368 m", "6.8 km", "23 km"]);
+    expect([formatDistance(6800, "pl"), formatDistance(6000, "es"), formatDecimal(4.25, "pl")]).toEqual(["6,8 km", "6,0 km", "4,3"]);
   });
 });
 

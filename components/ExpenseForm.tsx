@@ -179,7 +179,7 @@ export function PaidBySelect({
 export function ExpenseDialog({ trip, currency, day, onClose }: { trip: Trip; currency: string; day?: number; onClose: () => void }) {
   const t = useT();
   return (
-    <Modal title={`🧾 ${t("budgetDialog.newExpense")}`} onClose={onClose}>
+    <Modal title={t("budgetDialog.newExpense")} onClose={onClose}>
       <ExpenseForm trip={trip} currency={currency} day={day} autoFocus onAdded={onClose} />
     </Modal>
   );

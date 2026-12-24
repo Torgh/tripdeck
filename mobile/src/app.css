@@ -389,9 +389,6 @@ p {
 .trip-name {
   font-size: 16px;
   font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 /* Days to go; the trip under way or next to start is in the logo's orange. */
 .countdown {
@@ -623,7 +620,7 @@ p {
   font-weight: 600;
 }
 .booking {
-  color: var(--accent);
+  color: var(--muted);
 }
 .chevron {
   color: var(--muted);
@@ -1255,17 +1252,21 @@ p {
   margin-top: -4px;
   padding: 0 14px 12px;
 }
-/* Edit and the card's menu, at the right edge of every card. */
-.tools-end {
-  display: flex;
-  gap: 4px;
-  margin-left: auto;
+/* Navigate and the card's menu, at the right edge of every card. */
+.card-side {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  padding: 0 8px 4px 0;
+}
+.card-side .nav-btn {
+  margin-right: 0;
 }
 .tool-icon {
   display: inline-grid;
   place-items: center;
-  width: 40px;
-  height: 34px;
+  width: 44px;
+  height: 36px;
   border: none;
   border-radius: 999px;
   background: none;
@@ -1296,6 +1297,9 @@ p {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
+}
+.sheet-item.link {
+  text-decoration: none;
 }
 /* The next card's pin beside its big buttons: quieter than Navigate. */
 .pin-btn {
@@ -1425,6 +1429,20 @@ p {
 }
 .fab:active {
   opacity: 0.8;
+}
+.fab {
+  transition: transform 0.18s, opacity 0.18s, visibility 0.18s;
+}
+/* Reading down the plan; scrolling up a little brings it back. */
+.fab.away {
+  transform: translateY(24px);
+  opacity: 0;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fab {
+    transition: none;
+  }
 }
 /* The last card scrolls clear of the button. */
 .content:has(+ .fab) {
@@ -1597,6 +1615,12 @@ body:has(.fab) .toast {
     margin: 0 calc(env(safe-area-inset-right, 0px) + 12px) 0 0;
     border-radius: 10px;
     box-shadow: none;
+  }
+  /* In the bar it covers nothing. */
+  .screen > .fab.away {
+    transform: none;
+    opacity: 1;
+    visibility: visible;
   }
   .content:has(+ .fab) {
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);

@@ -1,3 +1,4 @@
+import { StatusChip } from "@/components/StatusChip";
 import { useState } from "react";
 import { DayWeather, WeatherAlert } from "@/components/DayWeather";
 import { Icon } from "@/components/Icon";
@@ -15,8 +16,6 @@ import { beThereBy, freshRoute, getLeg, type DayTimeline, type Issue, type Issue
 import { vehicleIcon } from "@/lib/transit";
 import {
   meetingText,
-  BOOKING_STATUS_ICON,
-  DIVE_PREP_ICON,
   diveGas,
   divePrepUrl,
   IDEAS,
@@ -165,8 +164,8 @@ export function DayView({
         {timeline.travelMin > 0 && (
           <span className="muted small">{t("phoneDay.onTheRoad", { duration: formatDuration(timeline.travelMin, lang) })}</span>
         )}
-        {spent && <span className="muted small">💰 {spent}</span>}
-        {cash && <span className="small">💵 {t("phoneDay.cash", { amount: cash })}</span>}
+        {spent && <span className="muted small"><Icon name="wallet" size={13} /> {spent}</span>}
+        {cash && <span className="small"><Icon name="wallet" size={13} /> {t("phoneDay.cash", { amount: cash })}</span>}
       </div>
 
       {isToday && hasWidget() && <Hint id="widget" text={t("hint.widget")} />}
@@ -238,7 +237,7 @@ export function DayView({
 
       {free && (
         <div className="strip free">
-          <div className="small">💡 {t("board.ideasNearby", { n: free.ideas.length })}</div>
+          <div className="small"><Icon name="bulb" size={13} /> {t("board.ideasNearby", { n: free.ideas.length })}</div>
           {free.ideas.map(({ item, km }) => (
             <div key={item.id} className="free-idea">
               <span className="grow">
@@ -257,7 +256,9 @@ export function DayView({
       )}
 
       <div className="strip night">
-        <span className="grow">{nightLabel(night, t)}</span>
+        <span className="grow">
+          <Icon name={night.kind === "end" ? "check" : "moon"} size={14} /> {nightLabel(night, t)}
+        </span>
         {night.kind === "none" && (
           <button className="btn small" onClick={actions.onAddStay}>
             {t("board.addStay")}
@@ -317,7 +318,7 @@ export function IdeasView({
 function nightLabel(night: Night, t: T): string {
   switch (night.kind) {
     case "stay":
-      return `🌙 ${night.stay.title}${night.nights > 1 ? t("phoneDay.nightOf", { n: night.night, nights: night.nights }) : ""}`;
+      return `${night.stay.title}${night.nights > 1 ? t("phoneDay.nightOf", { n: night.night, nights: night.nights }) : ""}`;
     case "transport":
       return t("phoneDay.overnight", { title: night.item.title });
     case "none":
@@ -421,7 +422,7 @@ function subtitle(trip: Trip, item: Item, dayIndex: number, t: T, lang: Lang): s
         d.maxDepthM != null && t("phoneDay.maxDepth", { m: d.maxDepthM }),
         diveGas(d) !== "air" && diveGas(d),
         d.center,
-        d.prep && `${DIVE_PREP_ICON[d.prep.status]} ${t(`divePrep.${d.prep.status}`)}`,
+        d.prep && t(`divePrep.${d.prep.status}`),
       ]
         .filter(Boolean)
         .join(" · ");
@@ -449,12 +450,10 @@ interface CardProps extends PlanActions {
   lang: Lang;
 }
 
-function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, next, onSelect, onEdit, onMenu, lang }: CardProps) {
+function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, next, onSelect, onMenu, lang }: CardProps) {
   const t = useT();
   const attach = useAttach();
   const attached = attach?.count(item.id) ?? 0;
-  // An idea is not booked yet: no voucher to keep, unless one was already added.
-  const voucher = attach && (dayIndex >= 0 || attached > 0) ? attach : undefined;
   const [open, setOpen] = useState(false);
   const sub = subtitle(trip, item, dayIndex, t, lang);
   // Head for the card the way the plan travels there.
@@ -463,6 +462,8 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
   const pin = placeUrl(item);
   const holder = bookingHolder(trip, item);
   const b = withSharedBooking(trip, item).booking;
+  // Only a booking has a voucher to show; the card's menu adds one to any other card.
+  const voucher = attach && ((dayIndex >= 0 && b) || attached > 0) ? attach : undefined;
   const links = [
     b?.url && { href: b.url, label: t("phoneDay.booking") },
     item.place?.websiteUri && { href: item.place.websiteUri, label: t("phoneDay.website") },
@@ -510,7 +511,7 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
             </div>
             {meetingText(item) && (
               <div className="meet small">
-                🤝 {t("meeting.title")} {meetingText(item)}
+                <Icon name="people" size={13} /> {t("meeting.title")} {meetingText(item)}
               </div>
             )}
             {sub && <div className="muted small">{sub}</div>}
@@ -518,13 +519,13 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
               <div className="muted small">{t("phoneDay.returnAt", { place: item.rental.returnPlace })}</div>
             )}
             {item.tour?.stops.length ? (
-              <div className="small">🗺️ {item.tour.stops.map((s) => s.name).join(" → ")}</div>
+              <div className="small"><Icon name="map" size={13} /> {item.tour.stops.map((s) => s.name).join(" → ")}</div>
             ) : null}
-            {holder && <div className="muted small">🔗 {t("sharedBooking.partOf", { title: holder.title })}</div>}
+            {holder && <div className="muted small"><Icon name="link" size={13} /> {t("sharedBooking.partOf", { title: holder.title })}</div>}
             {b && (b.provider || b.reference || b.price || b.status || b.onSite) && (
               <div className="booking small">
+                {b.status && <StatusChip status={b.status} />}{" "}
                 {[
-                  b.status && `${BOOKING_STATUS_ICON[b.status]} ${t(`bookingStatus.${b.status}`)}`,
                   b.provider,
                   b.reference && `#${b.reference}`,
                   b.price && (b.paid ? t("phoneDay.paid", { price: priceText(b.price, lang) }) : priceText(b.price, lang)),
@@ -537,20 +538,26 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
           </div>
           {details && <span className="chevron" aria-hidden>{open ? "▴" : "▾"}</span>}
         </button>
-        {/* The next card keeps its big buttons below; the pin stays beside them as an icon. */}
-        {pin && next && (
-          <a className="nav-btn pin-btn" href={pin} target="_blank" rel="noreferrer" aria-label={t("phoneDay.showOnMap", { title: item.title })}>
-            <Icon name="pin" size={20} />
-          </a>
-        )}
-        {nav && !next && (
-          <a className="nav-btn" href={nav} target="_blank" rel="noreferrer" aria-label={t("phoneDay.navigate", { title: item.title })}>
-            <Icon name="navigate" size={20} />
-          </a>
-        )}
+        {/* Navigate and the menu under each other, so the title keeps the card's width. */}
+        <div className="card-side">
+          {/* The next card keeps its big buttons below; the pin stays beside them as an icon. */}
+          {pin && next && (
+            <a className="nav-btn pin-btn" href={pin} target="_blank" rel="noreferrer" aria-label={t("phoneDay.showOnMap", { title: item.title })}>
+              <Icon name="pin" size={20} />
+            </a>
+          )}
+          {nav && !next && (
+            <a className="nav-btn" href={nav} target="_blank" rel="noreferrer" aria-label={t("phoneDay.navigate", { title: item.title })}>
+              <Icon name="navigate" size={20} />
+            </a>
+          )}
+          <button className="tool-icon" aria-label={t("phone.cardMenu", { title: item.title })} onClick={() => onMenu(item.id)}>
+            <Icon name="more" size={18} />
+          </button>
+        </div>
       </div>
 
-      {next && (nav || attach) && (
+      {next && (nav || voucher) && (
         <div className="next-actions">
           {nav && (
             <a className="btn primary" href={nav} target="_blank" rel="noreferrer" aria-label={t("phoneDay.navigate", { title: item.title })}>
@@ -558,8 +565,8 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
               {t("phoneDay.navigateShort")}
             </a>
           )}
-          {attach && (
-            <button className="btn" onClick={() => attach.open(item.id)} aria-label={t("attachments.button", { title: item.title, n: attached })}>
+          {voucher && (
+            <button className="btn" onClick={() => voucher.open(item.id)} aria-label={t("attachments.button", { title: item.title, n: attached })}>
               <Icon name="ticket" size={18} />
               {t("phoneDay.voucher")}
               {attached > 0 && ` · ${attached}`}
@@ -568,15 +575,9 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
         </div>
       )}
 
-      {/* Only Navigate sits beside the title, so the title keeps the card's width; the rest is a quiet row. */}
-      <div className="card-tools">
-        {!next && pin && (
-          <a className="tool-chip" href={pin} target="_blank" rel="noreferrer" aria-label={t("phoneDay.showOnMap", { title: item.title })}>
-            <Icon name="pin" size={15} />
-            {t("phoneDay.showOnMapShort")}
-          </a>
-        )}
-        {!next && voucher && (
+      {/* Everything else about the card is in its menu. */}
+      {!next && voucher && (
+        <div className="card-tools">
           <button
             className={`tool-chip${attached ? " has" : ""}`}
             aria-label={t("attachments.button", { title: item.title, n: attached })}
@@ -586,16 +587,8 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
             {t("phoneDay.voucher")}
             {attached > 0 && ` · ${attached}`}
           </button>
-        )}
-        <span className="tools-end">
-          <button className="tool-icon" aria-label={`${t("common.edit")}: ${item.title}`} onClick={() => onEdit(item.id)}>
-            <Icon name="edit" size={18} />
-          </button>
-          <button className="tool-icon" aria-label={t("phone.cardMenu", { title: item.title })} onClick={() => onMenu(item.id)}>
-            <Icon name="more" size={18} />
-          </button>
-        </span>
-      </div>
+        </div>
+      )}
 
       {issues.map((issue, i) => (
         <div key={i} className={`issue ${issue.level}`}>
@@ -616,11 +609,11 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
 
       {open && (
         <div className="card-details">
-          {item.aiReason && <p className="muted">💡 {item.aiReason}</p>}
+          {item.aiReason && <p className="muted"><Icon name="bulb" size={13} /> {item.aiReason}</p>}
           {prep && (
             <div className={`prep prep-${prep.status}`}>
               <p>
-                {DIVE_PREP_ICON[prep.status]} <b>{t(`divePrep.${prep.status}`)}:</b> {prep.summary}
+                <Icon name={prep.status === "ready" ? "check" : "warn"} size={14} /> <b>{t(`divePrep.${prep.status}`)}:</b> {prep.summary}
               </p>
               {prep.details && <p className="notes small">{prep.details}</p>}
             </div>

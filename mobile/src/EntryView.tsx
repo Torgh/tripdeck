@@ -1,11 +1,11 @@
+import { EntryIcon } from "@/components/EntryIcon";
 import { Icon } from "@/components/Icon";
 import { entryActions, entryState, flag, hostOf, sourceLabel } from "@/lib/entry";
 import { isOverdue } from "@/lib/todo";
 import { dayDate, formatDayLabel } from "@/lib/time";
-import type { EntryCheck, EntryLevel, Trip } from "@/lib/types";
+import type { EntryCheck, Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 
-const LEVEL_ICON: Record<EntryLevel, string> = { ok: "✅", action: "📝", warn: "⚠️", info: "ℹ️" };
 
 /** Visas, passport rules and arrival forms as checked on the desktop (Claude via MCP). */
 export function EntryView({ trip, entry, onEdit }: { trip: Trip; entry?: EntryCheck; onEdit: () => void }) {
@@ -44,7 +44,7 @@ export function EntryView({ trip, entry, onEdit }: { trip: Trip; entry?: EntryCh
       {edit}
 
       {state.kind === "stale" && (
-        <div className="issue warn">{t("phoneEntry.stale", { reasons: state.reasons.join(t("entry.and")) })}</div>
+        <div className="issue warn"><Icon name="warn" size={14} /> {t("phoneEntry.stale", { reasons: state.reasons.join(t("entry.and")) })}</div>
       )}
 
       {todo.length > 0 && (
@@ -85,7 +85,7 @@ export function EntryView({ trip, entry, onEdit }: { trip: Trip; entry?: EntryCh
             {c.requirements.map((r, i) => (
               <li key={i} className={r.done ? "done" : undefined}>
                 <div>
-                  <span aria-hidden>{r.done ? "☑️" : LEVEL_ICON[r.level]}</span>
+                  <EntryIcon level={r.level} done={r.done} />
                   <span className="grow">
                     <span>
                       <strong>{r.title}</strong>

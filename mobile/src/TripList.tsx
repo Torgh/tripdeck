@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Modal } from "@/components/Modal";
 import { NewTripForm } from "@/components/NewTripForm";
+import { TripThumb } from "@/components/TripThumb";
 import { demoTrip } from "@/lib/demo";
 import { groupTrips, nextTripId, tripCountdown, tripDates } from "@/lib/itinerary";
 import { rich } from "@/lib/i18n/rich";
@@ -57,7 +58,7 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
       <div key={trip.id} className="trip-row">
         <div className="trip-deck">
           <HoldButton className="trip-card" onTap={() => onOpen(trip.id)} onHold={() => setMenuFor(trip)}>
-            <img src="./trip-thumb.svg" alt="" className="trip-thumb" />
+            <TripThumb trip={trip} />
             <span className="trip-text">
               <span className="trip-name">{trip.name}</span>
               <span className="muted small">

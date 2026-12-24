@@ -268,11 +268,6 @@ body:has(.home)::before {
   display: grid;
   gap: 2px;
 }
-.trip-text strong {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 /* Days to go; the trip under way or next to start is in the logo's orange. */
 .countdown {
   flex: none;
@@ -472,7 +467,7 @@ body:has(.home)::before {
   text-overflow: ellipsis;
 }
 .sync-status.ok .icon {
-  color: #15803d;
+  color: var(--ok);
 }
 .sync-status.error {
   color: var(--warn);
@@ -545,7 +540,7 @@ body:has(.home)::before {
 }
 .rail {
   flex: none;
-  width: 64px;
+  width: 76px;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -734,7 +729,7 @@ body:has(.home)::before {
 }
 .rail .rail-day:not(.rail-ideas) .dot {
   position: absolute;
-  top: 7px;
+  bottom: 13px;
   left: 6px;
   width: 7px;
   height: 7px;
@@ -742,8 +737,8 @@ body:has(.home)::before {
 }
 .rail .rail-warn {
   position: absolute;
-  top: 3px;
-  right: 3px;
+  bottom: 8px;
+  right: 2px;
   min-width: 16px;
   padding: 0 4px;
   background: var(--warn);
@@ -754,8 +749,9 @@ body:has(.home)::before {
   flex-direction: column;
   gap: 0;
 }
+/* The dot and the count sit beside the short number, clear of the weekday above it. */
 .rail .rail-day {
-  padding: 12px 2px 6px;
+  padding: 6px 2px;
 }
 @container board (min-width: 640px) {
   .rail {
@@ -1144,10 +1140,6 @@ body:has(.home)::before {
   background: color-mix(in srgb, var(--danger) 14%, transparent);
   color: var(--danger);
   font-weight: 600;
-}
-.badge.status-todo {
-  background: var(--info-soft);
-  color: var(--info);
 }
 .badge.prep-check {
   background: var(--warn-soft);
@@ -1966,6 +1958,8 @@ legend {
 }
 .expense-form > .btn {
   grid-column: 4;
+  /* As tall as the fields beside it. */
+  align-self: stretch;
 }
 @media (max-width: 640px) {
   .expense-form {

@@ -141,9 +141,9 @@ export function OutlineDialog({ trip, onClose }: { trip: Trip; onClose: () => vo
                 ) : lookup[stop.id] === "notFound" ? (
                   <span style={{ color: "var(--warn)" }}>{t("outline.notFound")}</span>
                 ) : stop.location ? (
-                  `📍 ${t("outline.located")}`
+                  t("outline.located")
                 ) : null}
-                {near > 0 && ` · 💡 ${t("outline.ideas", { n: near })}`}
+                {near > 0 && ` · ${t("outline.ideas", { n: near })}`}
               </div>
             </li>
           );

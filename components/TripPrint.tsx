@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusChip } from "./StatusChip";
 import Link from "next/link";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { computeClockNotes, mergeIssues } from "@/lib/clock";
@@ -16,7 +17,7 @@ import { tripDates, tripDayLabel, tripDayTitle } from "@/lib/itinerary";
 import { formatDuration, formatHm } from "@/lib/time";
 import { computeTripTimeline, getLeg, type Issue } from "@/lib/timeline";
 import type { T } from "@/lib/i18n";
-import { meetingText, BOOKING_STATUS_ICON, DIVE_PREP_ICON, diveGas, itemIcon, type Item } from "@/lib/types";
+import { meetingText, DIVE_PREP_ICON, diveGas, itemIcon, type Item } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import { setPrintOptions, usePrintOptions } from "@/lib/usePrintOptions";
 import { TripMap } from "./TripMap";
@@ -158,7 +159,7 @@ export function TripPrint({ tripId }: { tripId: string | null }) {
                       {itemIcon(item)} {item.title}
                       {item.booking?.status && item.booking.status !== "confirmed" && (
                         <div className="nowrap">
-                          {BOOKING_STATUS_ICON[item.booking.status]} {t(`bookingStatus.${item.booking.status}`)}
+                          <StatusChip status={item.booking.status} />
                         </div>
                       )}
                     </td>

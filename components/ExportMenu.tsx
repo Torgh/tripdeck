@@ -59,7 +59,7 @@ export function ExportMenu({
               onJson();
             }}
           >
-            <span>🧾</span>
+            <Icon name="list" />
             <span>
               <strong>JSON</strong>
               <small>{t("exportMenu.json")}</small>
@@ -74,7 +74,7 @@ export function ExportMenu({
               onCalendar();
             }}
           >
-            <span>📅</span>
+            <Icon name="calendar" />
             <span>
               <strong>{t("exportMenu.ics")}</strong>
               <small>{t(dated ? "exportMenu.icsHint" : "exportMenu.icsNoDates")}</small>
@@ -87,14 +87,14 @@ export function ExportMenu({
               onShare();
             }}
           >
-            <span>🔗</span>
+            <Icon name="link" />
             <span>
               <strong>{t("exportMenu.share")}</strong>
               <small>{t("exportMenu.shareHint")}</small>
             </span>
           </button>
           <Link role="menuitem" href={`/trip/print?id=${encodeURIComponent(tripId)}`} onClick={() => setOpen(false)}>
-            <span>📄</span>
+            <Icon name="file" />
             <span>
               <strong>PDF</strong>
               <small>{t("exportMenu.pdf")}</small>

@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusChip } from "./StatusChip";
 import {
   closestCenter,
   closestCorners,
@@ -41,11 +42,10 @@ import { defaultModeTo, rentalsOf, type RentalDay } from "@/lib/rentals";
 import { nightsOf, stayColorIndex, type Night } from "@/lib/stays";
 import { containersOf, useStore } from "@/lib/store";
 import { undoable } from "@/lib/undo";
-import { formatDayLabel, formatDistance, formatDuration, formatHm } from "@/lib/time";
+import { formatDayLabel, formatDecimal, formatDistance, formatDuration, formatHm } from "@/lib/time";
 import { freshRoute, getLeg, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
 import { transitStepLine, vehicleIcon } from "@/lib/transit";
 import {
-  BOOKING_STATUS_ICON,
   diveGas,
   IDEAS,
   isRoutable,
@@ -493,6 +493,7 @@ function IdeasColumn(props: BoardProps & { itemIds: string[]; dragging: boolean 
         <Icon name="bulb" />
         <h2 className="grow">{t("board.ideasTitle")}</h2>
         <button className="btn small ai" onClick={() => props.onSuggest(IDEAS)}>
+          <Icon name={props.ai ? "spark" : "search"} size={13} />
           {t(props.ai ? "board.suggest" : "board.nearby")}
         </button>
         <button className="icon-btn accent" aria-label={t("board.addCard")} title={t("board.addCard")} onClick={() => props.onAdd(IDEAS)}>
@@ -654,7 +655,7 @@ function IdeasNearby({ trip, free, dayId }: { trip: Trip; free: FreeDay; dayId: 
   const moveItem = useStore((s) => s.moveItem);
   return (
     <div className="ideas-nearby">
-      <div className="small">💡 {t("board.ideasNearby", { n: free.ideas.length })}</div>
+      <div className="small"><Icon name="bulb" size={13} /> {t("board.ideasNearby", { n: free.ideas.length })}</div>
       {free.ideas.map(({ item, km }) => (
         <div key={item.id} className="row small">
           <span className="grow">
@@ -759,13 +760,16 @@ function EmptyTrip({ trip, onAdd, onOutline }: BoardProps) {
       <span>{t("board.tripEmpty")}</span>
       <div className="row wrap empty-ways">
         <button className="btn" onClick={() => onAdd(IDEAS)}>
-          📍 {t("board.addPlace")}
+          <Icon name="pin" />
+          {t("board.addPlace")}
         </button>
         <button className="btn" onClick={onOutline}>
+          <Icon name="map" />
           {t("trip.outlineSketch")}
         </button>
         <button className="btn" onClick={() => undoable(trip.id, t("undo.dayAdded", { day: 1 }), () => addDay(trip.id))}>
-          📅 {t("board.addDay")}
+          <Icon name="plus" />
+          {t("board.addDay")}
         </button>
       </div>
     </div>
@@ -1019,7 +1023,7 @@ const ItemCard = memo(function ItemCard({
         )}
         {item.tour?.stops.length ? (
           <span title={t("board.pickUpAt", { place: item.location?.address ?? item.title })}>
-            🗺️ {item.tour.stops.map((s) => s.name).join(" → ")}
+            <Icon name="map" size={13} /> {item.tour.stops.map((s) => s.name).join(" → ")}
           </span>
         ) : null}
         {item.transport && (item.transport.from || item.transport.to) && (
@@ -1029,23 +1033,18 @@ const ItemCard = memo(function ItemCard({
         )}
         {item.place?.rating && (
           <span>
-            ★ {item.place.rating.toFixed(1)}
+            ★ {formatDecimal(item.place.rating, lang)}
             {item.place.userRatingCount ? ` (${item.place.userRatingCount})` : ""}
           </span>
         )}
-        {holder && <span title={t("sharedBooking.partOf", { title: holder.title })}>🔗 {holder.title}</span>}
+        {holder && <span title={t("sharedBooking.partOf", { title: holder.title })}><Icon name="link" size={13} /> {holder.title}</span>}
         {shared?.provider && <span className="badge">{shared.provider}</span>}
         {item.booking?.onSite && (
           <span className="badge" title={t(item.booking.cash ? "board.onSiteCashTitle" : "board.onSiteTitle")}>
-            {item.booking.cash ? "💵" : "🏷️"} {priceText(item.booking.onSite, lang)}
+            <Icon name="wallet" size={12} /> {priceText(item.booking.onSite, lang)}
           </span>
         )}
-        {shared?.status && (
-          <span className={`badge status-${shared.status}`} title={t(`bookingStatus.${shared.status}`)}>
-            {BOOKING_STATUS_ICON[shared.status]}
-            {shared.status !== "confirmed" && ` ${t(`bookingStatus.${shared.status}`)}`}
-          </span>
-        )}
+        {shared?.status && <StatusChip status={shared.status} />}
         {vouchers && (
           <a
             className="badge"
@@ -1059,12 +1058,12 @@ const ItemCard = memo(function ItemCard({
             }}
             onPointerDown={(e) => e.stopPropagation()}
           >
-            📎 {vouchers.length}
+            <Icon name="ticket" size={12} /> {vouchers.length}
           </a>
         )}
-        {!item.location && <span title={t("board.noLocation")}>📍?</span>}
+        {!item.location && <span title={t("board.noLocation")}><Icon name="pin" size={13} />?</span>}
       </div>
-      {item.aiReason && <div className="small muted">✨ {item.aiReason}</div>}
+      {item.aiReason && <div className="small muted"><Icon name="spark" size={13} /> {item.aiReason}</div>}
       {issues.map((i, n) => (
         <div key={n} className={`issue ${i.level}`}>
           <Icon name={i.level === "warn" ? "warn" : "info"} size={13} />
@@ -1179,7 +1178,7 @@ const LegRow = memo(function LegRow({
         </>
       ) : fresh ? (
         <span>
-          {formatDuration(fresh.durationSec / 60, lang)} · {formatDistance(fresh.distanceM)}
+          {formatDuration(fresh.durationSec / 60, lang)} · {formatDistance(fresh.distanceM, lang)}
         </span>
       ) : failed ? (
         <span title={error}>

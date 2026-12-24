@@ -1,3 +1,4 @@
+import { Icon } from "@/components/Icon";
 import { useMemo, useState } from "react";
 import { tripCenter } from "@/components/ItemEditor";
 import { Modal } from "@/components/Modal";
@@ -160,7 +161,7 @@ function ShareInForm({
       <div className="share-in-what">
         {files.map((f, i) => (
           <div key={i}>
-            {f.type.startsWith("image/") ? "🖼️" : "📄"} {f.name || t("shareIn.file")}
+            <Icon name={f.type.startsWith("image/") ? "image" : "file"} size={14} /> {f.name || t("shareIn.file")}
           </div>
         ))}
         {shared.text.trim() && <div className="share-in-text">{shared.text.trim()}</div>}

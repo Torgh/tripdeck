@@ -17,9 +17,7 @@ import {
   IDEAS,
   ITEM_TYPE_ICON,
   itemIcon,
-  BOOKING_STATUS_ICON,
   BOOKING_STATUSES,
-  DIVE_PREP_ICON,
   divePrepUrl,
   type AiTips,
   type Booking,
@@ -311,7 +309,7 @@ export function ItemEditor({
             {draft.location ? (
               <div className="row small">
                 <span className="grow">
-                  📍 {draft.location.address ?? `${draft.location.lat.toFixed(5)}, ${draft.location.lng.toFixed(5)}`}
+                  <Icon name="pin" size={13} /> {draft.location.address ?? `${draft.location.lat.toFixed(5)}, ${draft.location.lng.toFixed(5)}`}
                   {draft.location.elevationM != null && t("editor.asl", { m: Math.round(draft.location.elevationM) })}
                 </span>
                 {draft.place?.googleMapsUri && (
@@ -389,7 +387,7 @@ export function ItemEditor({
               {draft.rental?.returnLocation || draft.rental?.returnPlace ? (
                 <div className="row small">
                   <span className="grow">
-                    📍 {[draft.rental.returnPlace, draft.rental.returnLocation?.address].filter(Boolean).join(", ") ||
+                    <Icon name="pin" size={13} /> {[draft.rental.returnPlace, draft.rental.returnLocation?.address].filter(Boolean).join(", ") ||
                       `${draft.rental.returnLocation!.lat.toFixed(5)}, ${draft.rental.returnLocation!.lng.toFixed(5)}`}
                   </span>
                   <button
@@ -464,7 +462,7 @@ export function ItemEditor({
                 {draft.meeting?.location && (
                   <div className="row small">
                     <span className="grow">
-                      📍{" "}
+                      <Icon name="pin" size={13} />{" "}
                       {draft.meeting.location.address ??
                         `${draft.meeting.location.lat.toFixed(5)}, ${draft.meeting.location.lng.toFixed(5)}`}
                     </span>
@@ -543,7 +541,7 @@ export function ItemEditor({
               </div>
               {draft.dive?.prep && (
                 <div className={`small prep prep-${draft.dive.prep.status}`}>
-                  {DIVE_PREP_ICON[draft.dive.prep.status]} <strong>{t(`divePrep.${draft.dive.prep.status}`)}:</strong> {draft.dive.prep.summary}{" "}
+                  <Icon name={draft.dive.prep.status === "ready" ? "check" : "warn"} size={14} /> <strong>{t(`divePrep.${draft.dive.prep.status}`)}:</strong> {draft.dive.prep.summary}{" "}
                   {divePrepUrl(draft.dive.prep) && (
                     <a href={divePrepUrl(draft.dive.prep)} target="_blank" rel="noopener noreferrer">
                       {t("editor.openDiveDeck")}
@@ -624,7 +622,7 @@ export function ItemEditor({
               {draft.transport?.toLocation ? (
                 <div className="row small">
                   <span className="grow">
-                    📍{" "}
+                    <Icon name="pin" size={13} />{" "}
                     {draft.transport.toLocation.address ??
                       `${draft.transport.toLocation.lat.toFixed(5)}, ${draft.transport.toLocation.lng.toFixed(5)}`}
                   </span>
@@ -773,7 +771,7 @@ export function ItemEditor({
                 {t("sharedBooking.hint")}
               </div>
             )}
-            {parts.length > 0 && <div className="small muted">🔗 {t("sharedBooking.parts", { titles: parts.map((i) => i.title).join(", ") })}</div>}
+            {parts.length > 0 && <div className="small muted"><Icon name="link" size={13} /> {t("sharedBooking.parts", { titles: parts.map((i) => i.title).join(", ") })}</div>}
             {!holder && <div className="grid2">
               <label>
                 {t("editor.provider")}
@@ -992,7 +990,7 @@ function BookingStatusField({ booking, onChange }: { booking?: Booking; onChange
           <option value="">{t("editor.notSet")}</option>
           {BOOKING_STATUSES.map((s) => (
             <option key={s} value={s}>
-              {BOOKING_STATUS_ICON[s]} {t(`bookingStatus.${s}`)}
+              {t(`bookingStatus.${s}`)}
             </option>
           ))}
         </select>
@@ -1030,7 +1028,7 @@ function TipsPanel({
       <div className="row">
         <span className="grow muted small">{t("editor.tipsIntro")}</span>
         <button className="btn ai" onClick={onFetch} disabled={state.loading || !item.title.trim()}>
-          {state.loading ? <Spinner /> : "✨"} {t(tips ? "editor.refreshTips" : "editor.getTips")}
+          {state.loading ? <Spinner /> : <Icon name="spark" />} {t(tips ? "editor.refreshTips" : "editor.getTips")}
         </button>
       </div>
       {state.error && <div className="error">{state.error}</div>}

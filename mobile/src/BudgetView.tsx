@@ -71,7 +71,7 @@ export function BudgetView({
               <li key={`${x.from.id}-${x.to.id}`}>
                 <button onClick={onEdit}>
                   <span className="grow">
-                    💸 {x.from.name} → {x.to.name}
+                    {x.from.name} → {x.to.name}
                   </span>
                   <span>{m(x.amount)}</span>
                 </button>
@@ -89,7 +89,7 @@ export function BudgetView({
             {budget.cash.map((need) => (
               <li key={need.currency}>
                 <span className="grow">
-                  💵 {formatMoney(need.amount, need.currency, lang)}
+                  {formatMoney(need.amount, need.currency, lang)}
                   <span className="muted small">
                     {need.byDay
                       // phoneBudget.day starts with its own " · ".
@@ -104,10 +104,11 @@ export function BudgetView({
       )}
 
       {budget.unconverted.length > 0 && (
-        <div className="issue warn">{t("phoneBudget.noRate", { currencies: budget.unconverted.join(", ") })}</div>
+        <div className="issue warn"><Icon name="warn" size={14} /> {t("phoneBudget.noRate", { currencies: budget.unconverted.join(", ") })}</div>
       )}
       {budget.noCurrency.length > 0 && (
         <div className="issue warn">
+          <Icon name="warn" size={14} />{" "}
           {t("phoneBudget.noCurrency", {
             items: budget.noCurrency.map(({ item, text }) => `${item.title} (${text})`).join(", "),
           })}
@@ -203,7 +204,7 @@ function PriceRow({ line, currency, onTap }: { line: BudgetLine; currency: strin
           {itemIcon(item)} {item.title}
           <span className="muted small">
             {t("phoneBudget.day", { day: line.dayIndex! + 1 })}
-            {line.onSite && ` · ${line.cash ? `💵 ${t("budgetDialog.onSiteCash")}` : t("budgetDialog.onSite")}`}
+            {line.onSite && ` · ${line.cash ? `${t("budgetDialog.onSiteCash")}` : t("budgetDialog.onSite")}`}
           </span>
         </span>
         <span className="budget-price">

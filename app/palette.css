@@ -16,6 +16,8 @@
   --info: light-dark(#1d4ed8, #93c5fd);
   --info-soft: light-dark(#dbeafe, #172554);
   --danger: light-dark(#b91c1c, #f87171);
+  --ok: light-dark(#166534, #6ee7a0);
+  --ok-soft: light-dark(#dcfce7, #12372a);
   --ai: light-dark(#7c3aed, #c4b5fd);
   --ai-soft: light-dark(#ede9fe, #382c63);
   /* The logo's sunset: "today", the next trip and "picked". Warnings use --warn, never these. Only soft

@@ -1,3 +1,4 @@
+import { Icon } from "@/components/Icon";
 import { useState } from "react";
 import { useT } from "@/lib/useLang";
 
@@ -27,7 +28,7 @@ export function Hint({ id, text, action }: { id: "share" | "voucherSync" | "widg
   };
   return (
     <div className="hint" role="note">
-      <span className="small">💡 {text}</span>
+      <span className="small"><Icon name="bulb" size={14} /> {text}</span>
       <div className="hint-actions">
         <button className="btn small ghost" onClick={done}>
           {t("hint.gotIt")}
