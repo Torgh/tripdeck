@@ -27,6 +27,13 @@ function base(): Trip {
 const clone = (t: Trip): Trip => structuredClone(t);
 
 describe("mergeTrips", () => {
+  it("takes the picture Claude drew while the phone changed something else, and keeps it the other way round", () => {
+    const cover: Trip["cover"] = { sky: ["#fff", "#fff", "#fff"], back: "", front: "" };
+    const [b, plain] = [base(), { ...base(), name: "Mexico 2027" }];
+    expect(mergeTrips(b, plain, { ...base(), cover })).toMatchObject({ name: "Mexico 2027", cover });
+    expect(mergeTrips(b, { ...base(), cover }, plain)).toMatchObject({ name: "Mexico 2027", cover });
+  });
+
   it("keeps a budget set on the board while Claude changed something else", () => {
     const b = base();
     const local = clone(b);

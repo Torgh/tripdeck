@@ -1,60 +1,68 @@
-import type { LatLng, Trip } from "./types";
+import type { TripCover } from "./types";
 
-/** The skies a trip's tile can have: dark enough at every point for the white route on top. */
-export const COVER_SKIES: [string, string][] = [
-  ["#ea580c", "#be185d"],
-  ["#0891b2", "#1e40af"],
-  ["#059669", "#115e59"],
-  ["#7c3aed", "#3730a3"],
-  ["#db2777", "#6b21a8"],
-  ["#b45309", "#7f1d1d"],
-];
+/**
+ * A trip's picture on the trip list: the logo – its deck of cards, pin and sea – in a scene of the trip's
+ * region. Claude draws the scene through MCP (set_cover); the logo's parts are always these.
+ */
 
-export interface TripCover {
-  sky: [string, string];
-  /** The trip's places in order, inside the 48 × 48 tile; fewer than two when it has no shape yet. */
-  route: [number, number][];
+const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const TAGS = new Set(["g", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon"]);
+const COLOURS = new Set(["fill", "stroke"]);
+const ATTRIBUTES = new Set(
+  "d x y x1 y1 x2 y2 cx cy r rx ry width height points transform opacity fill-opacity stroke-opacity fill-rule stroke-width stroke-linecap stroke-linejoin".split(" "),
+);
+/** Enough for a dozen or two of shapes; the picture is stored in the trip and shown at 48 pixels. */
+export const MAX_DRAWING = 5000;
+
+/** Why a drawing cannot be used, for Claude to correct it; undefined when it is fine. */
+export function drawingProblem(svg: string): string | undefined {
+  if (svg.length > MAX_DRAWING) return `it is longer than ${MAX_DRAWING} characters`;
+  const open: string[] = [];
+  const tag = /\s*<(\/?)([a-z]+)((?:\s+[a-z][a-z\d-]*="[^"<>&]*")*)\s*(\/?)>\s*/gy;
+  let at = 0;
+  while (at < svg.length) {
+    tag.lastIndex = at;
+    const m = tag.exec(svg);
+    if (!m) return `it is not plain SVG shapes at "${svg.slice(at, at + 40)}"`;
+    at = tag.lastIndex;
+    const [, closing, name, attributes, selfClosing] = m;
+    if (!TAGS.has(name)) return `<${name}> is not allowed`;
+    if (closing) {
+      if (attributes || selfClosing || open.pop() !== name) return `</${name}> closes nothing`;
+      continue;
+    }
+    const seen = new Set<string>();
+    for (const [, key, value] of attributes.matchAll(/([a-z][a-z\d-]*)="([^"]*)"/g)) {
+      if (seen.has(key)) return `${key} is there twice on one <${name}>`;
+      seen.add(key);
+      if (COLOURS.has(key) ? value !== "none" && !HEX.test(value) : !ATTRIBUTES.has(key) || !/^[\w\s.,()+-]*$/.test(value)) {
+        return `${key}="${value}" is not allowed`;
+      }
+    }
+    if (!selfClosing) open.push(name);
+  }
+  return open.length ? `<${open.at(-1)}> is not closed` : undefined;
 }
 
-const SIZE = 48;
-/** Kept free around the route. */
-const EDGE = 10;
-
-function hash(text: string): number {
-  let h = 0;
-  for (const c of text) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return h;
+/** The same for the whole cover, which may also come from a file. */
+export function coverProblem(cover: TripCover): string | undefined {
+  if (!Array.isArray(cover.sky) || cover.sky.length !== 3 || !cover.sky.every((c) => typeof c === "string" && HEX.test(c))) {
+    return "sky: three colours such as #fb923c are needed";
+  }
+  for (const layer of ["back", "front"] as const) {
+    const problem = typeof cover[layer] === "string" ? drawingProblem(cover[layer]) : "it is missing";
+    if (problem) return `${layer}: ${problem}`;
+  }
+  return undefined;
 }
 
-/** The places of the trip in the order they are visited. Without the flights: home would squash the rest into a dot. */
-function stops(trip: Trip): LatLng[] {
-  return trip.days
-    .flatMap((d) => d.itemIds.map((id) => trip.items[id]))
-    .flatMap((i) => (i?.location && i.type !== "transport" && i.type !== "rental" ? [i.location] : []));
+/** The picture as an SVG document. Later layers cover earlier ones. */
+export function coverSvg({ sky, back, front }: TripCover): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".6" stop-color="${sky[1]}"/><stop offset="1" stop-color="${sky[2]}"/></linearGradient><clipPath id="tile"><rect width="48" height="48" rx="12"/></clipPath></defs><g clip-path="url(#tile)"><rect width="48" height="48" fill="url(#sky)"/><g>${back}</g><path d="M0 36c6-2 11-2 17 0s11 2 17 0 10-2 14-1V48H0z" fill="#0e7490"/><g transform="translate(10 3) scale(.8)"><rect x="14" y="9" width="20" height="26" rx="4" fill="#fff" opacity=".6" transform="rotate(-8 24 22)"/><g transform="rotate(6 26 21)"><rect x="16" y="8" width="20" height="26" rx="4" fill="#fff"/><path d="M30 22c0 0-4-4-4-7a4 4 0 0 1 8 0c0 3-4 7-4 7z" fill="#f97316"/><circle cx="30" cy="15" r="1.500" fill="#fff"/></g></g><path d="M0 41c6-2 11-2 17 0s11 2 17 0 10-2 14-1V48H0z" fill="#155e75"/><g>${front}</g></g></svg>`;
 }
 
-/** What a trip's tile on the trip list shows: a sky of its own and the outline of its route. */
-export function tripCover(trip: Trip): TripCover {
-  const sky = COVER_SKIES[hash(trip.id) % COVER_SKIES.length];
-  const places = stops(trip);
-  if (places.length < 2) return { sky, route: [] };
-  const shrink = Math.cos((places[0].lat * Math.PI) / 180);
-  const xs = places.map((p) => p.lng * shrink);
-  const ys = places.map((p) => -p.lat);
-  const [left, top] = [Math.min(...xs), Math.min(...ys)];
-  const [width, height] = [Math.max(...xs) - left, Math.max(...ys) - top];
-  const span = Math.max(width, height);
-  // All in one spot: nothing to draw.
-  if (span < 1e-4) return { sky, route: [] };
-  const scale = (SIZE - 2 * EDGE) / span;
-  const round = (n: number) => Math.round(n * 10) / 10;
-  const route: [number, number][] = [];
-  places.forEach((_, i) => {
-    const x = round((SIZE - width * scale) / 2 + (xs[i] - left) * scale);
-    const y = round((SIZE - height * scale) / 2 + (ys[i] - top) * scale);
-    const last = route.at(-1);
-    // Places next to each other are one point at this size.
-    if (!last || Math.hypot(x - last[0], y - last[1]) >= 5) route.push([x, y]);
-  });
-  return { sky, route };
+/** The picture for an <img>, where nothing in it can run or load; the logo for a trip without a usable one. */
+export function coverSrc(cover?: TripCover): string {
+  if (!cover || coverProblem(cover)) return "./trip-thumb.svg";
+  return `data:image/svg+xml,${encodeURIComponent(coverSvg(cover))}`;
 }
