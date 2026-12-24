@@ -80,8 +80,15 @@ export function ClimateDialog({ trip, onClose }: { trip: Trip; onClose: () => vo
           </table>
         </div>
       )}
+      {current?.climates && (
+        <p className="climate-key small">
+          <span><i className="damp" /> {t("climate.damp")}</span>
+          <span><i className="wet" /> {t("climate.wet")}</span>
+          {months.size > 0 && <span><i className="trip-month" /> {t("climate.tripMonths")}</span>}
+        </p>
+      )}
       <p className="muted small">
-        {months.size ? t("climate.tripMonths") : trip.timing ? t("climate.timing", { timing: trip.timing }) : ""}{" "}
+        {!months.size && trip.timing ? t("climate.timing", { timing: trip.timing }) : ""}{" "}
         {t("climate.source")}
       </p>
     </Modal>

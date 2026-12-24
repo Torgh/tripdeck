@@ -1410,9 +1410,10 @@ p {
 /* ---------- Editing the plan ---------- */
 
 /* Add a card to the day on the screen. */
+/* In the middle: at the edge it would lie on a card's Navigate and menu buttons. */
 .fab {
   position: fixed;
-  right: calc(env(safe-area-inset-right, 0px) + 16px);
+  left: calc(50% - 28px);
   bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
   z-index: 30;
   display: grid;
@@ -1449,6 +1450,9 @@ p {
 /* A message goes above the button and the Undo note. */
 body:has(.fab) .toast {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+}
+body:has(.undo-toast) .toast {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 144px);
 }
 .day-chip.add {
   place-items: center;
@@ -1553,12 +1557,12 @@ body:has(.fab) .toast {
   font-weight: 700;
   text-align: center;
 }
-/* What was just changed, with Undo; beside the add button. */
+/* What was just changed, with Undo; above the add button. */
 .undo-toast {
   position: fixed;
   left: 16px;
-  right: 84px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  right: 16px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
   z-index: 40;
   display: flex;
   align-items: center;
@@ -1592,8 +1596,8 @@ body:has(.fab) .toast {
     inset: auto;
     grid-area: plan;
     align-self: end;
-    justify-self: end;
-    margin: 0 16px calc(env(safe-area-inset-bottom, 0px) + 16px) 0;
+    justify-self: center;
+    margin: 0 0 calc(env(safe-area-inset-bottom, 0px) + 16px);
   }
   .day-chip.add {
     width: 100%;
@@ -1608,11 +1612,15 @@ body:has(.fab) .toast {
   .screen > .fab {
     grid-area: bar;
     align-self: center;
+    justify-self: end;
     width: 40px;
     height: 40px;
     margin: 0 calc(env(safe-area-inset-right, 0px) + 12px) 0 0;
     border-radius: 10px;
     box-shadow: none;
+  }
+  .undo-toast {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
   }
   /* In the bar it covers nothing. */
   .screen > .fab.away {

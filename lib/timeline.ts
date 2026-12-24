@@ -42,6 +42,8 @@ export interface TimelineEntry {
    * the day's first appointment sets the departure, so the leg is planned backwards from it.
    */
   legAt?: { min: number; arriveBy: boolean };
+  /** When to set off at the latest to make this card's fixed time, minutes after midnight. */
+  leaveBy?: number;
   /** Minutes after midnight of the day. */
   start: number;
   end: number;
@@ -84,7 +86,7 @@ export function beThereBy(item: Item): number | undefined {
 }
 
 export function durationOf(item: Item): number {
-  return item.durationMin ?? DEFAULT_DURATION_MIN[item.type];
+  return Math.max(0, item.durationMin ?? DEFAULT_DURATION_MIN[item.type]);
 }
 
 export function getLeg(trip: Trip, fromId: string, toId: string): Leg {
@@ -189,6 +191,37 @@ function nearestOpenDay(trip: Trip, dayIndex: number, periods: OpeningPeriod[] |
   return undefined;
 }
 
+/** A stay that outlasts the trip, or whose nights are already spent at another one. */
+function stayIssues(trip: Trip, dayIndex: number, stay: Item, lang: Lang): Issue[] {
+  const t = translator(lang);
+  const nights = (item: Item) => Math.max(1, item.stay?.nights ?? 1);
+  const out: Issue[] = [];
+  const last = trip.days.length - 1;
+  const possible = Math.max(1, last - dayIndex);
+  // An early plan has no end yet.
+  if (trip.startDate && nights(stay) > possible) {
+    out.push({ level: "warn", message: t("issue.stayTooLong", { nights: nights(stay), possible }) });
+  }
+  const until = dayIndex + nights(stay);
+  for (let i = 0; i <= dayIndex; i++) {
+    for (const id of trip.days[i].itemIds) {
+      if (id === stay.id) return out;
+      const other = trip.items[id];
+      if (other?.type !== "stay" || i + nights(other) <= dayIndex) continue;
+      // A night on a boat in the middle of a week at a hotel is a plan; ending together or later is a slip.
+      const within = i < dayIndex && until < i + nights(other);
+      out.push({ level: within ? "info" : "warn", message: t("issue.twoStays", { title: other.title }) });
+    }
+  }
+  return out;
+}
+
+/** The day's start when its first card has a fixed time: that decides, not the usual start time. */
+export function fixedDayStart(timeline: DayTimeline | undefined): { start: number; leaveBy?: number } | undefined {
+  const first = timeline?.entries[0];
+  return first?.fixed ? { start: first.start, leaveBy: first.leaveBy } : undefined;
+}
+
 export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "en"): DayTimeline {
   const t = translator(lang);
   const day = trip.days[dayIndex];
@@ -252,6 +285,8 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
       }
       start = fixedStart;
     }
+    if (item.type === "stay") issues.push(...stayIssues(trip, dayIndex, item, lang));
+    if ((item.durationMin ?? 0) < 0) issues.push({ level: "warn", message: t("issue.endsBefore") });
     const end = start + durationOf(item);
 
     const periods = item.place?.openingPeriods;
@@ -271,7 +306,10 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
     // The first appointment of the day is planned backwards: be there by its start.
     const arriveBy = fixedStart != null && entries.length === 0;
     const legAt = fromId ? { min: arriveBy ? (due ?? fixedStart) : leaveAt, arriveBy } : undefined;
-    entries.push({ itemId: id, fromId, legMin, legEstimated, legAt, start, end, fixed: fixedStart != null, issues });
+    // Rounded down: a few minutes early is fine, a few late is not.
+    const setOff = due != null && item.type !== "stay" && legMin != null && legMin >= 1 ? Math.floor((due - legMin) / 5) * 5 : -1;
+    const leaveBy = setOff >= 0 ? setOff : undefined;
+    entries.push({ itemId: id, fromId, legMin, legEstimated, legAt, leaveBy, start, end, fixed: fixedStart != null, issues });
     cursor = end;
     prev = item;
   }

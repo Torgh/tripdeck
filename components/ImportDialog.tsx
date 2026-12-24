@@ -11,6 +11,7 @@ import { daysBetween } from "@/lib/time";
 import { rich } from "@/lib/i18n/rich";
 import { IDEAS, itemIcon, type ContainerId, type Item, type TransportKind, type Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
+import { CopyButton } from "./CopyButton";
 import { Modal, Spinner } from "./Modal";
 
 const ACCEPT = "application/pdf,image/png,image/jpeg,image/webp";
@@ -197,10 +198,14 @@ export function ImportDialog({ trip, ai, onClose }: { trip: Trip; ai: boolean; o
 /** Without an API key, bookings are imported by Claude / ChatGPT through the MCP server. */
 function ImportWithClaude({ trip, onClose }: { trip: Trip; onClose: () => void }) {
   const t = useT();
+  const prompt = t("importDialog.claudePrompt", { name: trip.name });
   return (
     <Modal title={t("importDialog.claudeTitle")} onClose={onClose}>
       <p style={{ margin: 0 }}>{t("importDialog.claudeIntro")}</p>
-      <div className="tips">{t("importDialog.claudePrompt", { name: trip.name })}</div>
+      <div className="entry-ask">
+        <span className="grow small">{prompt}</span>
+        <CopyButton text={prompt} />
+      </div>
       <p className="small muted" style={{ margin: 0 }}>
         {rich(t("importDialog.claudeNote"), { a: (s) => <Link href="/settings">{s}</Link> })}
       </p>

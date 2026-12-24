@@ -381,11 +381,32 @@
     text-align: left;
     white-space: nowrap;
   }
-  .climate td.damp {
+  .climate-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin: 0;
+  }
+  .climate-key i {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    vertical-align: -2px;
+  }
+  .climate .damp,
+  .climate-key .damp {
     background: var(--info-soft);
   }
-  .climate td.wet {
+  .climate .wet,
+  .climate-key .wet {
     background: color-mix(in srgb, var(--info) 30%, var(--info-soft));
+  }
+  /* The trip's months are framed: a fill would read as more or less rain. */
+  .climate tr.trip-month,
+  .climate-key .trip-month {
+    outline: 2px solid var(--sun-text);
+    outline-offset: -2px;
   }
   .climate tr.trip-month th {
     color: var(--sun-text);

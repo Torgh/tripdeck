@@ -202,6 +202,8 @@ export interface Budget {
   ratesDate?: string;
   total: number;
   paid: number;
+  /** Spent on the way beyond the cards' prices; it uses up the limit too. */
+  expenses: number;
   /**
    * Per day: a stay's price spread over its nights and a rental's over its days; tickets for the
    * whole trip (`tripWide`) left out.
@@ -279,6 +281,7 @@ export function tripBudget(trip: Trip, rates?: Rates): Budget {
     unconverted: [],
     total: 0,
     paid: 0,
+    expenses: 0,
     byDay: trip.days.map(() => 0),
     tripWide: 0,
     byType: {},
@@ -348,8 +351,13 @@ export function tripBudget(trip: Trip, rates?: Rates): Budget {
   trip.ideas.forEach((id) => add(id));
   budget.unconverted = [...unconverted];
   budget.cash = [...cash.values()].sort((a, b) => b.amount - a.amount);
+  budget.expenses = tripSpending(trip, budget, rates).expenses;
   return budget;
 }
+
+/** What counts against the limit: the plan's prices and what was spent besides them. */
+export const limitUsed = (b: Budget): number => b.total + b.expenses;
+export const isOverLimit = (b: Budget): boolean => !!b.limit && limitUsed(b) > b.limit;
 
 /** One line for the trip header and get_trip: "€1,235 · €420 paid · €815 to pay · €765 left of €2,000". */
 export function budgetSummary(b: Budget, lang: Lang = "en"): string {
@@ -357,9 +365,11 @@ export function budgetSummary(b: Budget, lang: Lang = "en"): string {
   const m = (n: number) => formatMoney(n, b.currency, lang);
   const bits = [m(b.total)];
   if (b.paid > 0) bits.push(t("budget.paid", { amount: m(b.paid) }), t("budget.toPay", { amount: m(b.total - b.paid) }));
+  if (b.expenses > 0) bits.push(t("budget.expenses", { amount: m(b.expenses) }));
   if (b.limit) {
     const limit = m(b.limit);
-    bits.push(b.total <= b.limit ? t("budget.left", { amount: m(b.limit - b.total), limit }) : t("budget.over", { amount: m(b.total - b.limit), limit }));
+    const left = b.limit - limitUsed(b);
+    bits.push(left >= 0 ? t("budget.left", { amount: m(left), limit }) : t("budget.over", { amount: m(-left), limit }));
   }
   return bits.join(" · ");
 }
