@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@/lib/errorText";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useMemo, useRef, useState } from "react";
@@ -41,7 +42,7 @@ export default function Home() {
       saveTrip(trip);
       open(trip.id);
     } catch (err) {
-      setError((err as Error).message);
+      setError(errorText(err instanceof SyntaxError ? { code: "notATrip" } : (err as Error)));
     }
   };
 

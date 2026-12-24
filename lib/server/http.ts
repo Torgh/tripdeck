@@ -42,14 +42,14 @@ export function assertLocal(req: Request) {
   if (origin && !LOCAL_HOSTS.has(new URL(origin).hostname)) throw new HttpError(403, "Cross-site request blocked.");
 }
 
-/** Wraps a route handler so thrown errors become `{ error }` JSON responses. */
+/** Wraps a route handler so thrown errors become `{ error, code }` JSON responses. */
 export function handle<C>(fn: (req: Request, ctx: C) => Promise<unknown>) {
   return async (req: Request, ctx: C) => {
     try {
       const result = await fn(req, ctx);
       return result instanceof Response ? result : NextResponse.json(result);
     } catch (err) {
-      return NextResponse.json({ error: errorMessage(err) }, { status: errorStatus(err) });
+      return NextResponse.json({ error: errorMessage(err), code: err instanceof HttpError ? err.code : undefined }, { status: errorStatus(err) });
     }
   };
 }

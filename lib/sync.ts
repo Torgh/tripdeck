@@ -1,5 +1,7 @@
 "use client";
 
+import { errorText } from "./errorText";
+import type { ErrorCode } from "./server/errors";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { ApiError } from "./api";
@@ -31,8 +33,8 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   } catch {
     throw new ApiError("Offline – changes are kept in this browser.", 0);
   }
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new ApiError(data.error ?? `Sync failed (${res.status}).`, res.status);
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string; code?: ErrorCode };
+  if (!res.ok) throw new ApiError(errorText({ message: data.error, code: data.code }), res.status);
   return data;
 }
 
@@ -62,8 +64,8 @@ const server: TripRemote = {
       throw new ApiError("Offline – changes are kept in this browser.", 0);
     });
     if (res.ok) return {};
-    const data = (await res.json().catch(() => ({}))) as { error?: string; trip?: Trip };
-    if (res.status !== 409 || !data.trip) throw new ApiError(data.error ?? `Sync failed (${res.status}).`, res.status);
+    const data = (await res.json().catch(() => ({}))) as { error?: string; code?: ErrorCode; trip?: Trip };
+    if (res.status !== 409 || !data.trip) throw new ApiError(errorText({ message: data.error, code: data.code }), res.status);
     return { current: data.trip };
   },
   delete: (id) => api(`/api/trips/${id}`, { method: "DELETE" }),
@@ -127,7 +129,7 @@ async function syncOnce() {
 
     ui.set({ status: "ok", storage: listed.storage, email: listed.email, at: Date.now() });
   } catch (err) {
-    ui.set({ status: "error", message: (err as Error).message });
+    ui.set({ status: "error", message: errorText(err as Error) });
   }
 }
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { errorText } from "./errorText";
+import type { ErrorCode } from "./server/errors";
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 import { ApiError } from "./api";
@@ -16,10 +18,10 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(url, init);
   } catch {
-    throw new ApiError("You appear to be offline.", 0);
+    throw new ApiError(errorText({ code: "offline" }), 0);
   }
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new ApiError(data.error ?? `Request failed (${res.status}).`, res.status);
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string; code?: ErrorCode };
+  if (!res.ok) throw new ApiError(errorText({ message: data.error, code: data.code }), res.status);
   return data;
 }
 

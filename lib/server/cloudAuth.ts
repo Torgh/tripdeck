@@ -110,7 +110,7 @@ async function tokenRequest(provider: CloudProvider, params: Record<string, stri
       body: new URLSearchParams({ ...params, client_id: client.id, client_secret: client.secret }),
     });
   } catch {
-    throw new HttpError(503, `${STORAGE_LABEL[provider]} sign-in is unreachable – are you online?`);
+    throw new HttpError(503, `${STORAGE_LABEL[provider]} sign-in is unreachable – are you online?`, "cloudOffline");
   }
   const data = (await res.json().catch(() => ({}))) as TokenResponse;
   if (!res.ok || data.error) {
@@ -169,7 +169,7 @@ export async function accessToken(provider: CloudProvider): Promise<string | und
     return data.access_token;
   } catch (err) {
     if (err instanceof HttpError && err.status === 401) {
-      throw new HttpError(401, `${STORAGE_LABEL[provider]} access expired or was revoked – reconnect it in Settings.`);
+      throw new HttpError(401, `${STORAGE_LABEL[provider]} access expired or was revoked – reconnect it in Settings.`, "cloudExpired");
     }
     throw err;
   }

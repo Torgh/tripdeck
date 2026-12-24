@@ -62,7 +62,7 @@ export async function driveFetch(url: string, init: RequestInit = {}, retry = tr
   try {
     res = await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${bearer}` }, cache: "no-store" });
   } catch {
-    throw new HttpError(503, "Google Drive is unreachable – are you online?");
+    throw new HttpError(503, "Google Drive is unreachable – are you online?", "offline");
   }
   if (res.status === 401 && retry) {
     token = undefined;

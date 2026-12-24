@@ -1,5 +1,9 @@
 "use client";
 
+import { errorText } from "./errorText";
+import type { ErrorCode } from "./server/errors";
+
+/** Its message is in the app's language. */
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -28,9 +32,9 @@ export async function postJSON<T>(url: string, body: unknown, signal?: AbortSign
     try {
       return (await localApi(url, body, signal)) as T;
     } catch (err) {
-      const { name, message, status } = err as Error & { status?: number };
+      const { name, message, status, code } = err as Error & { status?: number; code?: ErrorCode };
       if (name === "AbortError") throw err;
-      throw new ApiError(message, status ?? 500);
+      throw new ApiError(errorText({ message, code }), status ?? 500);
     }
   }
   let res: Response;
@@ -43,10 +47,10 @@ export async function postJSON<T>(url: string, body: unknown, signal?: AbortSign
     });
   } catch (err) {
     if ((err as Error).name === "AbortError") throw err;
-    throw new ApiError("You appear to be offline.", 0);
+    throw new ApiError(errorText({ code: "offline" }), 0);
   }
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new ApiError(data.error ?? `Request failed (${res.status}).`, res.status);
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string; code?: ErrorCode };
+  if (!res.ok) throw new ApiError(errorText({ message: data.error, code: data.code }), res.status);
   return data;
 }
 

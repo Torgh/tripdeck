@@ -30,11 +30,11 @@ async function daily<T>(address: string): Promise<T> {
   try {
     res = await fetch(address, { signal: AbortSignal.timeout(20_000) });
   } catch {
-    throw new HttpError(503, "The forecast is unavailable (offline?).");
+    throw new HttpError(503, "The forecast is unavailable (offline?).", "offline");
   }
-  if (!res.ok) throw new HttpError(502, `The forecast is unavailable (${res.status}).`);
+  if (!res.ok) throw new HttpError(502, `The forecast is unavailable (${res.status}).`, "failed");
   const data = (await res.json()) as { daily?: T };
-  if (!data.daily) throw new HttpError(502, "The forecast came back empty.");
+  if (!data.daily) throw new HttpError(502, "The forecast came back empty.", "failed");
   return data.daily;
 }
 

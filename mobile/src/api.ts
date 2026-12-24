@@ -31,7 +31,7 @@ const routes: Record<string, (body: never) => Promise<unknown>> = {
   }),
   "/api/route": async ({ origin, destination, mode }: { origin: LatLng; destination: LatLng; mode: RoutableMode }) => {
     // Not "no such route" (404): that would wipe the timetable route the PC saved with the trip.
-    if (mode === "TRANSIT") throw new HttpError(502, "Public-transport routes come from the PC.");
+    if (mode === "TRANSIT") throw new HttpError(502, "Public-transport routes come from the PC.", "transitPc");
     return { route: await inTurn(() => osmRoute(origin, destination, mode)) };
   },
   "/api/elevation": async ({ points }: { points: LatLng[] }) => ({ elevations: await osmElevations(points) }),
@@ -92,9 +92,9 @@ async function get<T>(url: string): Promise<T> {
   try {
     res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
   } catch {
-    throw new HttpError(503, "You appear to be offline.");
+    throw new HttpError(503, "You appear to be offline.", "offline");
   }
-  if (!res.ok) throw new HttpError(502, `Request failed (${res.status}).`);
+  if (!res.ok) throw new HttpError(502, `Request failed (${res.status}).`, "failed");
   return (await res.json()) as T;
 }
 
@@ -102,7 +102,7 @@ async function timeZone({ lat, lng }: LatLng) {
   const data = await get<{ timezone?: string }>(
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&timezone=auto&forecast_days=1`,
   );
-  if (!data.timezone) throw new HttpError(502, "Time zone unavailable.");
+  if (!data.timezone) throw new HttpError(502, "Time zone unavailable.", "failed");
   return { timeZone: data.timezone };
 }
 

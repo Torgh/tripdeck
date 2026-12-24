@@ -1,3 +1,4 @@
+import { errorText } from "@/lib/errorText";
 import { App as NativeApp } from "@capacitor/app";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { demoTrip } from "@/lib/demo";
@@ -11,6 +12,7 @@ import { DriveDialog } from "./DriveDialog";
 import { loadDrive, useDriveSync } from "./drive";
 import { onReminderTap, syncReminders, useRemindersEnabled } from "./notify";
 import { sendTrip, shareDownloads } from "./share";
+import { tidyMaps } from "./offlineMap";
 import { forgetTrip, importFromPc, loadTrips } from "./storage";
 import { TripList } from "./TripList";
 import { IDEAS_TAB, TripScreen } from "./TripScreen";
@@ -55,6 +57,12 @@ export function App() {
       }),
     [],
   );
+
+  // … and its map.
+  const tripIds = Object.keys(trips).join("|");
+  useEffect(() => {
+    if (loaded) void tidyMaps(tripIds.split("|")).catch(() => undefined);
+  }, [loaded, tripIds]);
 
   // The phone's notifications and the home screen widget follow the trips: a change to the plan moves them, a removed trip takes
   // its own. A moment later, not on every key typed into the plan.
@@ -129,7 +137,7 @@ export function App() {
       setNotice(t(here ? "phone.updated" : "phone.imported", { name: fromPc.name }));
       setOpenId(fromPc.id);
     } catch (e) {
-      setNotice(e instanceof SyntaxError ? t("phone.notJson") : (e as Error).message);
+      setNotice(e instanceof SyntaxError ? t("phone.notJson") : errorText(e as Error));
     }
   };
 

@@ -15,9 +15,9 @@ export function exchangeRates(base: string): Promise<Rates> {
     try {
       res = await fetch(ratesUrl(base), { signal: AbortSignal.timeout(15_000) });
     } catch {
-      throw new HttpError(503, "Exchange rates are unavailable (offline?).");
+      throw new HttpError(503, "Exchange rates are unavailable (offline?).", "offline");
     }
-    if (!res.ok) throw new HttpError(502, `Exchange rates are unavailable (${res.status}).`);
+    if (!res.ok) throw new HttpError(502, `Exchange rates are unavailable (${res.status}).`, "failed");
     return toRates((await res.json()) as Rates);
   });
 }
