@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { hasServer, postJSON } from "@/lib/api";
 import { centroid } from "@/lib/geo";
-import { formatMoney, parsePrice } from "@/lib/money";
+import { budgetCurrency, formatMoney, parsePrice, withCurrency } from "@/lib/money";
 import { rentalSummary } from "@/lib/rentals";
 import { guessType, itemFieldsFromPlace } from "@/lib/places";
 import { undoable } from "@/lib/undo";
@@ -35,6 +35,7 @@ import {
   type TransportKind,
   type Trip,
 } from "@/lib/types";
+import { useDestination } from "@/lib/useDestination";
 import { useLang, useT } from "@/lib/useLang";
 import type { Lang } from "@/lib/i18n";
 import type { PlaceResult } from "@/lib/server/google";
@@ -84,11 +85,14 @@ export function ItemEditor({
   target,
   ai,
   onClose,
+  onAddFile = addVoucher,
 }: {
   trip: Trip;
   target: EditorTarget;
   ai: boolean;
   onClose: () => void;
+  /** Keeps a voucher for a card; the phone app keeps them itself. */
+  onAddFile?: (tripId: string, itemId: string, file: File) => Promise<unknown>;
 }) {
   const t = useT();
   const lang = useLang();
@@ -113,6 +117,13 @@ export function ItemEditor({
     }
     return existing;
   });
+  const [initial] = useState(draft);
+  /** Typed into the place search and not picked: the name of a card that has no other. */
+  const [typed, setTyped] = useState("");
+  const [needsName, setNeedsName] = useState(false);
+  const nameField = useRef<HTMLInputElement>(null);
+  const destination = useDestination(trip);
+  const near = tripCenter(trip) ?? destination;
   const [container, setContainer] = useState<ContainerId>(target.kind === "new" ? target.container : IDEAS);
   const [tab, setTab] = useState<"details" | "tips">(target.kind === "edit" && ai ? (target.tab ?? "details") : "details");
   const [tipsState, setTipsState] = useState<{ loading: boolean; error?: string }>({ loading: false });
@@ -122,6 +133,7 @@ export function ItemEditor({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string>();
 
+  const unsaved = !!typed || files.length > 0 || JSON.stringify(draft) !== JSON.stringify(initial);
   const set = (patch: Partial<Item>) => setDraft((d) => ({ ...d, ...patch }));
   // A viewpoint or a meal rarely has a booking: its empty section waits behind a button.
   const [bookingOpen, setBookingOpen] = useState(false);
@@ -141,7 +153,9 @@ export function ItemEditor({
         ...d,
         ...itemFieldsFromPlace(p),
         // A rental is named after the vehicle, not the shop it is picked up from.
-        title: d.title || (type === "rental" ? "" : p.name),
+        // … and a journey after where it goes, once saved.
+        title: d.title || (type === "rental" || type === "transport" ? "" : p.name),
+        transport: type === "transport" ? { kind: "flight" as const, ...d.transport, from: d.transport?.from || p.name } : d.transport,
         type,
         stay: type === "stay" ? (d.stay ?? { nights: 1 }) : d.stay,
         dive: type === "dive" ? (d.dive ?? { dives: 2, gas: "air" }) : d.dive,
@@ -197,9 +211,26 @@ export function ItemEditor({
 
   const save = async () => {
     if (saving) return;
-    const fallback =
-      draft.type === "rental" ? t("editor.rentalTitle", { vehicle: t(`vehicle.${draft.rental?.vehicle ?? "car"}`) }) : t("editor.untitled");
-    const item: Item = { ...draft, title: draft.title.trim() || fallback };
+    const title =
+      draft.title.trim() ||
+      (draft.type === "rental" && t("editor.rentalTitle", { vehicle: t(`vehicle.${draft.rental?.vehicle ?? "car"}`) })) ||
+      (draft.type === "transport" && [draft.transport?.from, draft.transport?.to].map((p) => p?.trim()).filter(Boolean).join(" → ")) ||
+      typed;
+    if (!title) {
+      setNeedsName(true);
+      nameField.current?.focus();
+      return;
+    }
+    // "120" alone would never be counted: it is in the budget's currency, as the form says.
+    const { booking } = draft;
+    const currency = budgetCurrency(trip);
+    const item: Item = {
+      ...draft,
+      title,
+      ...(booking && {
+        booking: { ...booking, price: withCurrency(booking.price, currency), onSite: withCurrency(booking.onSite, currency) },
+      }),
+    };
     // Already there after a try whose files did not all get through.
     if (existing || trip.items[item.id]) updateItem(trip.id, item.id, item);
     else addItem(trip.id, item, container);
@@ -209,7 +240,7 @@ export function ItemEditor({
       let left = files;
       try {
         for (const file of files) {
-          await addVoucher(trip.id, item.id, file);
+          await onAddFile(trip.id, item.id, file);
           left = left.filter((f) => f !== file);
         }
       } catch (err) {
@@ -226,6 +257,7 @@ export function ItemEditor({
     <Modal
       title={existing ? `${itemIcon(draft)} ${existing.title}` : t("editor.addTitle")}
       onClose={onClose}
+      unsaved={unsaved && !saving}
       footer={
         <>
           {existing && (
@@ -302,8 +334,9 @@ export function ItemEditor({
               {t(draft.type === "rental" ? "editor.pickUpPlace" : draft.type === "activity" ? "editor.placeOrPickUp" : "editor.place")}
             </legend>
             <PlaceSearch
-              bias={draft.location ?? tripCenter(trip)}
+              bias={draft.location ?? near}
               onPick={pickPlace}
+              onText={setTyped}
               onCoordinates={(p) => set({ location: { lat: p.lat, lng: p.lng }, place: undefined })}
             />
             {draft.location ? (
@@ -322,7 +355,9 @@ export function ItemEditor({
                 </button>
               </div>
             ) : (
-              <div className="small muted">{t("editor.noLocation")}</div>
+              <div className="small muted">
+                {typed && !draft.title.trim() ? t("editor.typedName", { name: typed }) : t("editor.noLocation")}
+              </div>
             )}
             {draft.type === "activity" && <div className="small muted">{t("editor.tourHint")}</div>}
           </fieldset>
@@ -331,7 +366,7 @@ export function ItemEditor({
             <fieldset>
               <legend>{t("editor.tourStops")}</legend>
               <PlaceSearch
-                bias={stops.at(-1)?.location ?? draft.location ?? tripCenter(trip)}
+                bias={stops.at(-1)?.location ?? draft.location ?? near}
                 placeholder={t("editor.addStop")}
                 onPick={(p) =>
                   setStops([...stops, { name: p.name, location: { lat: p.lat, lng: p.lng, address: p.address, placeId: p.placeId } }])
@@ -375,7 +410,7 @@ export function ItemEditor({
             <fieldset>
               <legend>{t("editor.returnPlace")}</legend>
               <PlaceSearch
-                bias={draft.rental?.returnLocation ?? draft.location ?? tripCenter(trip)}
+                bias={draft.rental?.returnLocation ?? draft.location ?? near}
                 onPick={(p) =>
                   setRental({
                     returnPlace: p.name,
@@ -405,7 +440,14 @@ export function ItemEditor({
 
           <label>
             {t("editor.title")}
-            <input value={draft.title} onChange={(e) => set({ title: e.target.value })} placeholder={t("editor.titlePlaceholder")} />
+            <input
+              ref={nameField}
+              value={draft.title}
+              onChange={(e) => set({ title: e.target.value })}
+              placeholder={t("editor.titlePlaceholder")}
+              aria-invalid={needsName && !draft.title.trim() && !typed}
+            />
+            {needsName && !draft.title.trim() && !typed && <span className="error small">{t("editor.needsName")}</span>}
           </label>
 
           {draft.type !== "stay" && <div className="grid2">
@@ -425,7 +467,7 @@ export function ItemEditor({
                 step={15}
                 value={draft.durationMin ?? ""}
                 placeholder={String(durationOf(draft))}
-                onChange={(e) => set({ durationMin: e.target.value === "" ? undefined : Number(e.target.value) })}
+                onChange={(e) => set({ durationMin: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value)) })}
               />
             </label>
           </div>}
@@ -450,7 +492,7 @@ export function ItemEditor({
                   </label>
                 </div>
                 <PlaceSearch
-                  bias={draft.meeting?.location ?? draft.location ?? tripCenter(trip)}
+                  bias={draft.meeting?.location ?? draft.location ?? near}
                   onPick={(p) =>
                     setMeeting({
                       place: draft.meeting?.place || p.name,
@@ -604,7 +646,7 @@ export function ItemEditor({
               </div>
               <div className="small">{t("editor.arrivesAt")}</div>
               <PlaceSearch
-                bias={draft.transport?.toLocation ?? draft.location ?? tripCenter(trip)}
+                bias={draft.transport?.toLocation ?? draft.location ?? near}
                 onPick={(p) =>
                   set({
                     transport: {
@@ -685,7 +727,7 @@ export function ItemEditor({
                   </datalist>
                 </label>
                 <ReferenceField label={t("editor.reference")} booking={draft.booking} onChange={(booking) => set({ booking })} />
-                <PriceField booking={draft.booking} currency={trip.budget?.currency} onChange={(booking) => set({ booking })} />
+                <PriceField booking={draft.booking} currency={budgetCurrency(trip)} onChange={(booking) => set({ booking })} />
                 <BookingStatusField booking={draft.booking} onChange={(booking) => set({ booking })} />
               </div>
               <div className="small muted">
@@ -787,7 +829,7 @@ export function ItemEditor({
                 </datalist>
               </label>
               <ReferenceField label={t("editor.bookingRef")} booking={draft.booking} onChange={(booking) => set({ booking })} />
-              <PriceField booking={draft.booking} currency={trip.budget?.currency} onChange={(booking) => set({ booking })} />
+              <PriceField booking={draft.booking} currency={budgetCurrency(trip)} onChange={(booking) => set({ booking })} />
               <BookingStatusField booking={draft.booking} onChange={(booking) => set({ booking })} />
               <label>
                 {t("editor.link")}
@@ -800,8 +842,12 @@ export function ItemEditor({
             </div>}
           </fieldset>}
 
-          {hasServer() &&
-            (existing ? <Vouchers tripId={trip.id} itemId={existing.id} /> : <NewVouchers files={files} onChange={setFiles} />)}
+          {/* The phone app keeps a saved card's vouchers behind its own button. */}
+          {!existing ? (
+            <NewVouchers files={files} onChange={setFiles} />
+          ) : (
+            hasServer() && <Vouchers tripId={trip.id} itemId={existing.id} />
+          )}
 
           <label>
             {t("editor.notes")}
@@ -886,12 +932,12 @@ function ReferenceField({ label, booking, onChange }: { label: string; booking?:
 /** The price as written, how the budget reads it, and whether it is paid. */
 function PriceField({
   booking,
-  currency = "EUR",
+  currency,
   onChange,
 }: {
   booking?: Booking;
   /** The trip's budget currency: the examples are written in it. */
-  currency?: string;
+  currency: string;
   onChange: (booking: Booking) => void;
 }) {
   const t = useT();
@@ -906,7 +952,7 @@ function PriceField({
       : price.currency
         ? t("editor.budget", { amount: formatMoney(price.amount, price.currency, lang) })
         : price.amount
-          ? t("editor.addCurrency", { example: example.price })
+          ? t("editor.addCurrency", { amount: formatMoney(price.amount, currency, lang) })
           : t("editor.free");
   // Two cells of the editor's grid: the price, and what is still paid at the place.
   return (
@@ -921,7 +967,7 @@ function PriceField({
           />
         </label>
         <div className="row small">
-          <span className="grow muted" style={{ color: price && !price.currency && price.amount ? "var(--warn)" : undefined }}>
+          <span className="grow muted">
             {hint}
           </span>
           <label className="row" style={{ gap: 4 }}>
@@ -945,16 +991,13 @@ function PriceField({
           />
         </label>
         <div className="row small">
-          <span
-            className="grow muted"
-            style={{ color: onSite && !onSite.currency && onSite.amount ? "var(--warn)" : undefined }}
-          >
+          <span className="grow muted">
             {!booking?.onSite
               ? t("editor.onSiteHint")
               : onSite?.currency
                 ? t("editor.budget", { amount: formatMoney(onSite.amount, onSite.currency, lang) })
                 : onSite?.amount
-                  ? t("editor.addCurrency", { example: example.onSite })
+                  ? t("editor.addCurrency", { amount: formatMoney(onSite.amount, currency, lang) })
                   : t("editor.noAmount")}
           </span>
           <label className="row" style={{ gap: 4 }}>

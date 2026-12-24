@@ -72,5 +72,8 @@ function errorMessage(err: unknown): string {
 
 export const latLngSchema = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
 
+/** Where to look first: a point, or a region's box (south, west, north, east) around it. */
+export const biasSchema = latLngSchema.extend({ box: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional() });
+
 /** The app's language, for in-app AI answers; older clients send none. */
 export const langSchema = z.enum(LANGS as [Lang, ...Lang[]]).default("en");

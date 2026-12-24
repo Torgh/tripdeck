@@ -41,6 +41,7 @@ export function TripDialogs({
   open,
   onReveal,
   onDeleted,
+  onAddFile,
 }: {
   dialog: Dialog;
   trip: Trip;
@@ -52,12 +53,14 @@ export function TripDialogs({
   open: (dialog?: Dialog) => void;
   onReveal: (itemId: string) => void;
   onDeleted: () => void;
+  /** Keeps a voucher picked for a new card. */
+  onAddFile: (tripId: string, itemId: string, file: File) => Promise<unknown>;
 }) {
   const close = () => open();
   const edit = (itemId: string) => open({ kind: "editor", target: { kind: "edit", itemId } });
   switch (dialog.kind) {
     case "editor":
-      return <ItemEditor trip={trip} target={dialog.target} ai={false} onClose={close} />;
+      return <ItemEditor trip={trip} target={dialog.target} ai={false} onClose={close} onAddFile={onAddFile} />;
     case "suggest":
       return <SuggestDialog trip={trip} container={dialog.container} anchorItemId={dialog.anchorItemId} ai={false} onClose={close} />;
     case "optimize":

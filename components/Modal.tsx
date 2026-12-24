@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useT } from "@/lib/useLang";
 
 export function Modal({
@@ -9,20 +9,28 @@ export function Modal({
   children,
   footer,
   wide,
+  unsaved = false,
 }: {
   title: ReactNode;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  /** Something was typed that closing would lose: ask first. Cancel in the footer still closes at once. */
+  unsaved?: boolean;
 }) {
   const t = useT();
+  const [asking, setAsking] = useState(false);
+  const leave = useCallback(() => {
+    if (unsaved) setAsking((a) => !a);
+    else onClose();
+  }, [unsaved, onClose]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && leave();
     // Android's back button in the phone app (mobile/src/App.tsx) closes the dialog, not the trip.
     const onBack = (e: Event) => {
       e.preventDefault();
-      onClose();
+      leave();
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("app-back", onBack);
@@ -30,19 +38,31 @@ export function Modal({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("app-back", onBack);
     };
-  }, [onClose]);
+  }, [leave]);
 
   return (
-    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && leave()}>
       <div className={`modal${wide ? " wide" : ""}`} role="dialog" aria-modal="true">
         <div className="modal-head">
           <h2>{title}</h2>
-          <button className="btn ghost" onClick={onClose} aria-label={t("common.close")}>
+          <button className="btn ghost" onClick={leave} aria-label={t("common.close")}>
             ✕
           </button>
         </div>
         <div className="modal-body">{children}</div>
-        {footer && <div className="modal-foot">{footer}</div>}
+        {asking && unsaved ? (
+          <div className="modal-foot" role="alertdialog" aria-label={t("common.discardAsk")}>
+            <strong className="discard-ask">{t("common.discardAsk")}</strong>
+            <button className="btn danger" onClick={onClose}>
+              {t("common.discard")}
+            </button>
+            <button className="btn primary" autoFocus onClick={() => setAsking(false)}>
+              {t("common.keepEditing")}
+            </button>
+          </div>
+        ) : (
+          footer && <div className="modal-foot">{footer}</div>
+        )}
       </div>
     </div>
   );

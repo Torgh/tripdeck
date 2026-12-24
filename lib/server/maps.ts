@@ -1,3 +1,5 @@
+import type { SearchOptions } from "../googlePlaces";
+import { searchOrOpenLink } from "../placeSearch";
 import type { LatLng, RoutableMode, RouteTime } from "../types";
 import { readConfig } from "./config";
 import { HttpError } from "./errors";
@@ -30,11 +32,20 @@ async function withFallback<T>(viaGoogle: () => Promise<T>, viaOsm: () => Promis
   }
 }
 
-export function searchPlaces(query: string, opts: { bias?: LatLng; radiusM?: number; maxResults?: number } = {}) {
-  return withFallback(
-    () => google.searchText(query, opts),
-    () => osm.osmSearch(query, opts),
-  );
+/** Where a redirect leads, without going there. */
+async function nextUrl(url: string): Promise<string | undefined> {
+  const res = await fetch(url, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(10_000) });
+  return res.headers.get("location") ?? undefined;
+}
+
+/** Places by name, or the one a link from Google Maps' Share button leads to. */
+export function searchPlaces(query: string, opts: SearchOptions = {}) {
+  const search = (text: string, o: SearchOptions) =>
+    withFallback(
+      () => google.searchText(text, o),
+      () => osm.osmSearch(text, o),
+    );
+  return searchOrOpenLink(query, opts, search, nextUrl);
 }
 
 /** Google place types for the same categories the OSM provider understands. */

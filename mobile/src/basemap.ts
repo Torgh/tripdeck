@@ -1,13 +1,12 @@
 import type { StyleSpecification } from "maplibre-gl";
 import { currentTheme } from "@/lib/useTheme";
+import { GOOGLE_KEY } from "./googleKey";
 
 /**
  * Which map is drawn under the pins: Google's tiles when the build has a Google Maps key (the
  * desktop app's browser key, with Map Tiles API enabled), otherwise OpenFreeMap, and a plain
  * background when neither can be reached – pins and routes come from the trip file either way.
  */
-
-export const GOOGLE_KEY = import.meta.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() || undefined;
 
 const TILES = "https://tile.googleapis.com";
 const SESSION_KEY = "tripdeck.googleTiles";

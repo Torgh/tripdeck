@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { useConfig } from "@/lib/config";
 import { buildLayers } from "@/lib/mapLayers";
 import type { Trip } from "@/lib/types";
+import { useDestination } from "@/lib/useDestination";
 import { useT } from "@/lib/useLang";
 import { useTheme } from "@/lib/useTheme";
 
@@ -42,6 +43,8 @@ export function TripMap({
   const theme = useTheme();
   const layers = useMemo(() => buildLayers(trip, days, onlyItemIds), [trip, days, onlyItemIds]);
   const fitKey = `${typeof days === "string" ? days : days?.join(",")}|${layers.markers.length}`;
+  // Before the first card has a place: the region the trip goes to, not the whole world.
+  const area = useDestination(trip);
   const highlight = highlightId ? trip.items[highlightId]?.location : undefined;
 
   if (!config) return loading();
@@ -51,6 +54,7 @@ export function TripMap({
     return (
       <OsmMap
         layers={layers}
+        area={area}
         fitKey={fitKey}
         staticView={staticView}
         highlight={highlight}
@@ -66,6 +70,7 @@ export function TripMap({
       mapId={config.googleMapId}
       dark={theme === "dark"}
       layers={layers}
+      area={area}
       fitKey={fitKey}
       staticView={staticView}
       highlight={highlight}

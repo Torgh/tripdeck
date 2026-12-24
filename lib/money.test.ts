@@ -1,3 +1,4 @@
+import { withCurrency } from "./money";
 import { describe, expect, it } from "vitest";
 import { budgetCurrency, budgetSummary, convert, foreignCurrencies, formatMoney, parsePrice, priceText, tripBudget, tripSpending, type Rates } from "./money";
 import { tripWith } from "./testUtils";
@@ -211,5 +212,14 @@ describe("tripSpending", () => {
     expect(s.byKind).toEqual({ transport: 10, food: 10, other: 5 });
     expect(s.noCurrency.map((e) => e.id)).toEqual(["x"]);
     expect(foreignCurrencies({ ...trip, items: {} }, "EUR")).toEqual(["THB"]);
+  });
+});
+
+describe("withCurrency", () => {
+  it("adds the trip's currency to a bare number only", () => {
+    expect(withCurrency("400", "EUR")).toBe("400 EUR");
+    expect(withCurrency("1 500 THB", "EUR")).toBe("1 500 THB");
+    expect(withCurrency("Free", "EUR")).toBe("Free");
+    expect(withCurrency(undefined, "EUR")).toBeUndefined();
   });
 });

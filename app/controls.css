@@ -90,3 +90,14 @@ input:is([type="checkbox"], [type="radio"])[type]:disabled {
   overflow: hidden;
   white-space: normal;
 }
+
+/* A field that has to be filled in before saving. */
+input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+/* "Discard what you entered?" in place of a dialog's buttons. */
+.discard-ask {
+  margin-right: auto;
+  align-self: center;
+}

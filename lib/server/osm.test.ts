@@ -1,0 +1,53 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { osmArea, osmSearch, osmSuggest } from "./osm";
+
+const feature = (name: string, key: string, lat = 39.2) => ({
+  geometry: { coordinates: [9.1, lat] },
+  properties: { osm_type: "N", osm_id: 1, osm_key: key, osm_value: "x", name, city: "Cagliari", country: "Italy", countrycode: "IT" },
+});
+const answer = (reply: (url: URL) => unknown) => {
+  const fetch = vi.fn(async (url: string) => Response.json(reply(new URL(url))));
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+};
+const box: [number, number, number, number] = [38.8, 8.1, 41.3, 9.8];
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("osmSuggest", () => {
+  it("names the country in the app's language, puts streets last and drops repeats", async () => {
+    answer(() => ({ features: [feature("Via Duomo", "highway"), feature("Duomo", "building"), feature("Duomo", "building", 39.3)] }));
+    const places = await osmSuggest("Duomo", { lang: "pl" });
+    expect(places.map((p) => p.name)).toEqual(["Duomo", "Via Duomo"]);
+    expect(places[0].address).toBe("Cagliari, Włochy");
+  });
+
+  it("looks in the trip's region first and everywhere when nothing is there", async () => {
+    const fetch = answer((url) => ({ features: url.searchParams.has("bbox") ? [] : [feature("Duomo di Milano", "building")] }));
+    expect(await osmSuggest("Duomo di Milano", { bias: { lat: 40, lng: 9, box } })).toHaveLength(1);
+    expect(new URL(fetch.mock.calls[0][0]).searchParams.get("bbox")).toBe("8.1,38.8,9.8,41.3");
+  });
+});
+
+describe("osmSearch", () => {
+  it("adds a sight Wikipedia knows by that name, unless it is far from the trip", async () => {
+    answer((url) =>
+      url.host.includes("wikipedia")
+        ? { query: { pages: { 1: { pageid: 7, index: 1, title: "Su Nuraxi (Barumini)", coordinates: [{ lat: 39.706, lon: 8.99 }] } } } }
+        : { features: [feature("Strada del Nuraghe", "highway")] },
+    );
+    expect((await osmSearch("Nuraghe Barumini", { bias: { lat: 40, lng: 9 } })).map((p) => p.name)).toEqual(["Su Nuraxi (Barumini)", "Strada del Nuraghe"]);
+    expect((await osmSearch("Nuraghe Barumini", { bias: { lat: 10, lng: 100 } })).map((p) => p.name)).toEqual(["Strada del Nuraghe"]);
+  });
+});
+
+describe("osmArea", () => {
+  it("reads the region's box as south, west, north, east", async () => {
+    answer(() => [{ lat: "40.09", lon: "9.03", boundingbox: ["38.8", "41.3", "8.1", "9.8"] }]);
+    expect(await osmArea("Sardinia")).toEqual({ lat: 40.09, lng: 9.03, box });
+  });
+  it("is undefined for a destination no map knows", async () => {
+    answer(() => []);
+    expect(await osmArea("Somewhere warm")).toBeUndefined();
+  });
+});

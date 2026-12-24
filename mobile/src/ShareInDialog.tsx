@@ -101,9 +101,14 @@ function ShareInForm({
   const [error, setError] = useState<string>();
 
   const save = async () => {
-    setBusy(true);
     setError(undefined);
     const itemId = target === NEW ? newId() : target;
+    const title = draft.title?.trim() || files[0]?.name.replace(/\.\w+$/, "").trim();
+    if (target === NEW && !title) {
+      setError(t("editor.needsName"));
+      return;
+    }
+    setBusy(true);
     const added: string[] = [];
     try {
       // The files first: when one can't be kept, nothing has changed yet.
@@ -116,10 +121,9 @@ function ShareInForm({
     }
     const { addItem, updateItem, trips } = useStore.getState();
     if (target === NEW) {
-      const title = draft.title?.trim() || t("editor.untitled");
       // A place not looked up keeps its link: without it, nothing would say where it is.
       const notes = said.notes || (draft.location ? "" : shared.text.trim());
-      addItem(trip.id, { type: "place", ...draft, id: itemId, title, ...(notes ? { notes } : {}) }, container);
+      addItem(trip.id, { type: "place", ...draft, id: itemId, title: title!, ...(notes ? { notes } : {}) }, container);
     } else if (shared.text.trim()) {
       const before = trips[trip.id]?.items[itemId]?.notes;
       updateItem(trip.id, itemId, { notes: [before, shared.text.trim()].filter(Boolean).join("\n\n") });
