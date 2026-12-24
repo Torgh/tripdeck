@@ -92,6 +92,12 @@ function currencyNear(text: string, before: boolean): string | undefined {
   return known ? upper : undefined;
 }
 
+/** A bare number gets `currency`: "120" → "120 EUR". Anything else stays as it was written. */
+export function withCurrency(text: string | undefined, currency: string): string | undefined {
+  const price = parsePrice(text);
+  return price?.amount && !price.currency ? `${text!.trim()} ${currency}` : text;
+}
+
 /**
  * Reads a price as people write it: "€189", "1 500 THB", "THB 1,500", "300 zł", "$1,234.50", "Free".
  * When the text has several amounts ("€35 pp, €70 total") the largest one with a currency is the

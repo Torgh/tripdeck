@@ -461,3 +461,17 @@
   overflow: auto;
   white-space: pre-line;
 }
+
+/*
+ * Held sideways with the keyboard up there is room for a line or two: the title and the buttons scroll
+ * with the form instead of taking all of it.
+ */
+@media (max-height: 300px) {
+  .backdrop .modal {
+    display: block;
+    overflow-y: auto;
+  }
+  .backdrop .modal-body {
+    overflow: visible;
+  }
+}

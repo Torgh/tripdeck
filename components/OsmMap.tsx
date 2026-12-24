@@ -3,6 +3,7 @@
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
+import type { SearchBias } from "@/lib/geo";
 import type { LatLng } from "@/lib/types";
 import { fitPoints, pinClass, screenShifts, syncPins, type MapLayers, type Marker } from "@/lib/mapLayers";
 
@@ -22,6 +23,7 @@ if (typeof window !== "undefined") maplibregl.setWorkerUrl("/vendor/maplibre-wor
 
 export function OsmMap({
   layers,
+  area,
   fitKey,
   staticView = false,
   highlight,
@@ -29,6 +31,8 @@ export function OsmMap({
   onMarkerClick,
 }: {
   layers: MapLayers;
+  /** Shown while there are no pins. */
+  area?: SearchBias;
   fitKey: string;
   /** A still picture for printing: no controls, no gestures, no animation. */
   staticView?: boolean;
@@ -165,6 +169,18 @@ export function OsmMap({
     map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: staticView ? 0 : 500 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey]);
+
+  const empty = !layers.markers.length;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !area || !empty) return;
+    if (!area.box) {
+      map.jumpTo({ center: toLngLat(area), zoom: 8 });
+      return;
+    }
+    const [south, west, north, east] = area.box;
+    map.fitBounds([west, south, east, north], { padding: 16, duration: 0 });
+  }, [area, empty]);
 
   useEffect(() => {
     if (highlight) mapRef.current?.easeTo({ center: toLngLat(highlight) });

@@ -4,6 +4,7 @@ import { AdvancedMarker, APIProvider, Map, Polyline, useMap } from "@vis.gl/reac
 import { useEffect } from "react";
 import { onDark } from "@/lib/colors";
 import { fitPoints, pinClass, type MapLayers } from "@/lib/mapLayers";
+import type { SearchBias } from "@/lib/geo";
 import type { LatLng } from "@/lib/types";
 
 /** google.maps.SymbolPath.CIRCLE, which is not defined until the Maps script has loaded. */
@@ -15,6 +16,7 @@ export function GoogleMap({
   mapId,
   dark,
   layers: { markers, lines },
+  area,
   fitKey,
   staticView,
   highlight,
@@ -25,6 +27,8 @@ export function GoogleMap({
   mapId?: string;
   dark: boolean;
   layers: MapLayers;
+  /** Shown while there are no pins. */
+  area?: SearchBias;
   fitKey: string;
   staticView: boolean;
   highlight?: LatLng;
@@ -90,6 +94,7 @@ export function GoogleMap({
           </AdvancedMarker>
         ))}
         <FitBounds points={fitPoints(markers)} fitKey={fitKey} />
+        {!markers.length && <ShowArea area={area} />}
         <PanTo point={highlight} />
       </Map>
     </APIProvider>
@@ -111,6 +116,21 @@ function FitBounds({ points, fitKey }: { points: LatLng[]; fitKey: string }) {
     // Refit only when the visible set changes, not on every edit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, fitKey]);
+  return null;
+}
+
+function ShowArea({ area }: { area?: SearchBias }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!map || !area) return;
+    if (!area.box) {
+      map.setCenter(area);
+      map.setZoom(9);
+      return;
+    }
+    const [south, west, north, east] = area.box;
+    map.fitBounds({ south, west, north, east }, 16);
+  }, [map, area]);
   return null;
 }
 

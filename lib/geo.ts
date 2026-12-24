@@ -1,5 +1,10 @@
 import type { Item, LatLng, TravelMode } from "./types";
 
+/** Where to look first: a point and, for a whole region, the box around it (south, west, north, east). */
+export interface SearchBias extends LatLng {
+  box?: [number, number, number, number];
+}
+
 export function haversineM(a: LatLng, b: LatLng): number {
   const R = 6_371_000;
   const toRad = (d: number) => (d * Math.PI) / 180;

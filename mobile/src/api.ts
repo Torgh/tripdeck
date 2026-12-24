@@ -1,14 +1,19 @@
+import { CapacitorHttp } from "@capacitor/core";
 import { answerLocally } from "@/lib/api";
 import { climateUrl, fetchClimate } from "@/lib/climateSource";
 import type { ForecastPoint } from "@/lib/forecast";
 import { fetchForecast } from "@/lib/forecastSource";
+import { PLACE_FIELDS, PLACES_URL, textSearchBody, toPlace, type RawPlace, type SearchOptions } from "@/lib/googlePlaces";
 import { translate } from "@/lib/i18n";
 import { ratesUrl, toRates, type Rates } from "@/lib/money";
 import { prepareDay, type DayInput } from "@/lib/optimizeDay";
+import { searchOrOpenLink } from "@/lib/placeSearch";
 import { HttpError } from "@/lib/server/errors";
-import { osmElevations, osmMatrix, osmNearby, osmRoute, osmSearch } from "@/lib/server/osm";
+import type { PlaceResult } from "@/lib/server/google";
+import { osmArea, osmElevations, osmMatrix, osmNearby, osmRoute, osmSearch, osmSuggest } from "@/lib/server/osm";
 import type { LatLng, RoutableMode } from "@/lib/types";
 import { readLang } from "@/lib/useLang";
+import { GOOGLE_KEY } from "./googleKey";
 
 /**
  * The phone has no TripDeck server, so it answers the desktop app's API routes (app/api) itself, from
@@ -16,7 +21,11 @@ import { readLang } from "@/lib/useLang";
  * Open-Meteo for heights, time zones and climate, frankfurter.dev for exchange rates.
  */
 const routes: Record<string, (body: never) => Promise<unknown>> = {
-  "/api/places/search": async ({ query, bias }: { query: string; bias?: LatLng }) => ({ places: await osmSearch(query.trim(), { bias }) }),
+  "/api/places/search": async ({ query, ...opts }: Search) => ({
+    places: await searchOrOpenLink(query.trim(), { ...opts, maxResults: 8 }, searchPlaces, nextUrl),
+  }),
+  "/api/places/suggest": async ({ query, ...opts }: Search) => ({ places: await osmSuggest(query.trim(), { ...opts, maxResults: 5 }) }),
+  "/api/places/area": async ({ query }: { query: string }) => ({ area: (await osmArea(query)) ?? null }),
   "/api/places/nearby": async ({ center, radiusKm, categories }: { center: LatLng; radiusKm: number; categories?: string[] }) => ({
     places: await osmNearby({ center, radiusM: radiusKm * 1000, categories, maxResults: 20 }),
   }),
@@ -35,6 +44,37 @@ const routes: Record<string, (body: never) => Promise<unknown>> = {
     return answer(baselineIdx, translate(readLang(), "optimize.fallback"));
   },
 };
+
+type Search = { query: string } & SearchOptions;
+
+/** Google's search when the build has the user's own key, as on their PC; otherwise, or when it fails, OpenStreetMap's. */
+async function searchPlaces(query: string, opts: SearchOptions): Promise<PlaceResult[]> {
+  if (GOOGLE_KEY) {
+    try {
+      const res = await fetch(`${PLACES_URL}/places:searchText`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": GOOGLE_KEY,
+          "X-Goog-FieldMask": PLACE_FIELDS.map((f) => `places.${f}`).join(","),
+        },
+        body: JSON.stringify(textSearchBody(query, opts)),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (res.ok) return (((await res.json()) as { places?: RawPlace[] }).places ?? []).map(toPlace);
+      console.warn(`Google Places: ${res.status}; using OpenStreetMap.`);
+    } catch {
+      // offline, or Google out of reach
+    }
+  }
+  return osmSearch(query, opts);
+}
+
+/** Where a redirect leads. Asked natively: a page may not read another site's redirects. */
+async function nextUrl(url: string): Promise<string | undefined> {
+  const { headers } = await CapacitorHttp.get({ url, disableRedirects: true, connectTimeout: 10_000, readTimeout: 10_000 });
+  return Object.entries(headers).find(([name]) => name.toLowerCase() === "location")?.[1];
+}
 
 /** The public routing server asks for one request a second; a trip opened for the first time has many legs. */
 const ROUTE_GAP_MS = 1100;

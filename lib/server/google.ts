@@ -1,26 +1,11 @@
+import { PLACE_FIELDS, PLACES_URL, textSearchBody, toPlace, type RawPlace, type SearchOptions } from "../googlePlaces";
 import { hmInZone, isoDate, zonedTimeToUtc } from "../time";
 import type { LatLng, OpeningPeriod, RoutableMode, RouteTime, TransitStep } from "../types";
 import { DAY_MS, DiskCache } from "./cache";
 import { readConfig } from "./config";
 import { HttpError } from "./errors";
 
-const PLACES_URL = "https://places.googleapis.com/v1";
 const ROUTES_URL = "https://routes.googleapis.com";
-
-const PLACE_FIELDS = [
-  "id",
-  "displayName",
-  "formattedAddress",
-  "location",
-  "rating",
-  "userRatingCount",
-  "types",
-  "primaryType",
-  "regularOpeningHours",
-  "googleMapsUri",
-  "websiteUri",
-  "editorialSummary",
-];
 
 export interface PlaceResult {
   placeId: string;
@@ -65,56 +50,10 @@ async function googleFetch<T>(url: string, init: RequestInit & { fieldMask?: str
   return (await res.json()) as T;
 }
 
-interface RawPlace {
-  id: string;
-  displayName?: { text: string };
-  formattedAddress?: string;
-  location?: { latitude: number; longitude: number };
-  rating?: number;
-  userRatingCount?: number;
-  types?: string[];
-  primaryType?: string;
-  regularOpeningHours?: { periods?: OpeningPeriod[]; weekdayDescriptions?: string[] };
-  googleMapsUri?: string;
-  websiteUri?: string;
-  editorialSummary?: { text: string };
-}
-
-function toPlace(p: RawPlace): PlaceResult {
-  return {
-    placeId: p.id,
-    name: p.displayName?.text ?? "Unnamed place",
-    address: p.formattedAddress,
-    lat: p.location?.latitude ?? 0,
-    lng: p.location?.longitude ?? 0,
-    rating: p.rating,
-    userRatingCount: p.userRatingCount,
-    primaryType: p.primaryType,
-    types: p.types,
-    openingPeriods: p.regularOpeningHours?.periods,
-    weekdayHours: p.regularOpeningHours?.weekdayDescriptions,
-    googleMapsUri: p.googleMapsUri,
-    websiteUri: p.websiteUri,
-    editorialSummary: p.editorialSummary?.text,
-  };
-}
-
-export async function searchText(
-  query: string,
-  opts: { bias?: LatLng; radiusM?: number; maxResults?: number } = {},
-): Promise<PlaceResult[]> {
-  const body: Record<string, unknown> = { textQuery: query, pageSize: opts.maxResults ?? 10 };
-  if (opts.bias) {
-    body.locationBias = {
-      circle: {
-        center: { latitude: opts.bias.lat, longitude: opts.bias.lng },
-        radius: Math.min(opts.radiusM ?? 30_000, 50_000),
-      },
-    };
-  }
+export async function searchText(query: string, opts: SearchOptions = {}): Promise<PlaceResult[]> {
   const data = await googleFetch<{ places?: RawPlace[] }>(`${PLACES_URL}/places:searchText`, {
     method: "POST",
-    body: JSON.stringify(body),
+    body: JSON.stringify(textSearchBody(query, opts)),
     fieldMask: PLACE_FIELDS.map((f) => `places.${f}`).join(","),
   });
   return (data.places ?? []).map(toPlace);

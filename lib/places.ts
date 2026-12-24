@@ -4,7 +4,7 @@ import type { Item, ItemType } from "./types";
 /** Maps a Google place to the card fields it fills in. */
 export function itemFieldsFromPlace(p: PlaceResult): Pick<Item, "location" | "place"> {
   return {
-    location: { lat: p.lat, lng: p.lng, address: p.address, placeId: p.placeId },
+    location: { lat: p.lat, lng: p.lng, address: p.address, placeId: p.placeId || undefined },
     place: {
       rating: p.rating,
       userRatingCount: p.userRatingCount,

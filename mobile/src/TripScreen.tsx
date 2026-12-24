@@ -27,14 +27,14 @@ import { useForecast } from "@/lib/useForecast";
 import { useLang, useT } from "@/lib/useLang";
 import { ActionSheet } from "./ActionSheet";
 import { BudgetView } from "./BudgetView";
-import { AttachContext, useAttachments } from "./attachments";
+import { addAttachment, AttachContext, AttachmentError, useAttachments } from "./attachments";
 import { AttachmentSheet } from "./AttachmentSheet";
 import { EntryView } from "./EntryView";
 import { remindersOf } from "./notify";
 import { RemindersView } from "./RemindersView";
 import { DayView, IdeasView, type PlanActions } from "./DayView";
 import type { Dialog } from "./TripDialogs";
-import { useVoucherSyncFor } from "./voucherSync";
+import { syncVouchers, useVoucherSyncFor } from "./voucherSync";
 import { journalPhotosOf } from "@/lib/journal";
 import { AfterTrip } from "@/components/AfterTrip";
 import { JournalPrompt } from "@/components/JournalPrompt";
@@ -237,6 +237,17 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
   const pinnedStop = tapped?.item.id === highlightId ? tapped?.stopName : undefined;
   const pinnedEntry =
     pinned && selected >= 0 ? timelines[selected].entries.find((e) => e.itemId === pinned.id) : undefined;
+
+  /** A voucher picked while its card was being written. */
+  const addFile = async (tripId: string, itemId: string, file: File) => {
+    try {
+      await addAttachment(tripId, itemId, file);
+    } catch (err) {
+      throw new Error(t(`attachments.${err instanceof AttachmentError ? err.reason : "unreadable"}`));
+    }
+    reloadAttachments();
+    void syncVouchers([tripId]);
+  };
 
   /** The day (or Ideas) on screen: where a new card goes. */
   const container: ContainerId = dayId ?? IDEAS;
@@ -629,6 +640,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
               open={setDialog}
               onReveal={reveal}
               onDeleted={onDeleted}
+              onAddFile={addFile}
             />
           </Suspense>
         )}
