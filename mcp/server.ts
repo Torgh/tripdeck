@@ -313,7 +313,7 @@ function spendingLines(s: Spending): string[] {
     `Spent ${m(s.spent)} of ${m(s.planned)} planned (bookings paid ${m(s.spent - s.expenses)} + expenses ${m(s.expenses)})`,
   ];
   for (const l of s.lines) {
-    const amount = l.money.currency ? formatMoney(l.money.amount, l.money.currency) : l.expense.amount;
+    const amount = l.money.currency ? formatMoney(l.money.amount, l.money.currency, "en", true) : l.expense.amount;
     lines.push(
       `- ${EXPENSE_ICON[l.expense.kind]} ${amount}${l.expense.note ? ` ${l.expense.note}` : ""} · ${l.dayIndex !== undefined ? `day ${l.dayIndex + 1}` : "whole trip"} [expense ${l.expense.id}]`,
     );
@@ -1378,12 +1378,14 @@ server.registerTool(
       manualLegMinutes(trip, from, to),
     );
     const input: OptInput = {
-      stops: located.map((i) => ({
+      stops: located.map((i, at) => ({
         id: i.id,
         durationMin: durationOf(i),
         // A stay's time is the earliest check-in, not an appointment to be on time for.
         fixedStart: i.type === "stay" ? undefined : parseHm(i.startTime ?? i.meeting?.time),
         periods: i.place?.openingPeriods,
+        // The night's stay ends the day.
+        last: i.type === "stay" && at === located.length - 1,
       })),
       matrix: minutes,
       hasStart: !!base?.location,

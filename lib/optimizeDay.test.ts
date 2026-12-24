@@ -32,6 +32,16 @@ describe("prepareDay", () => {
     expect(optInput).toMatchObject({ hasStart: false, weekday: undefined });
   });
 
+  it("keeps the night's stay last, on short and long days", async () => {
+    const stay = stop("stay", 14.05, { last: true });
+    for (const extra of [0, 8]) {
+      const items = [...input.items, ...Array.from({ length: extra }, (_, i) => stop(`s${i}`, 14.31 + i / 100)), stay];
+      const { baselineIdx, toIds } = await prepareDay({ ...input, items }, route);
+      expect(toIds(baselineIdx).at(-1)).toBe("stay");
+      expect(new Set(baselineIdx).size).toBe(items.length);
+    }
+  });
+
   it("falls back to estimates when no route service answers", async () => {
     const { estimated } = await prepareDay(input, () => Promise.reject(new Error("offline")));
     expect(estimated).toBe(true);

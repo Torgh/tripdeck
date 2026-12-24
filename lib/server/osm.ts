@@ -1,4 +1,4 @@
-import { haversineM, type SearchBias } from "../geo";
+import { haversineM, WITHIN_REACH_M, type DestinationArea, type SearchBias } from "../geo";
 import type { SearchOptions } from "../googlePlaces";
 import type { LatLng, RoutableMode } from "../types";
 import { HttpError } from "./errors";
@@ -60,7 +60,9 @@ function photonToPlace(f: PhotonFeature, lang: string): PlaceResult {
   const p = f.properties;
   const [lng, lat] = f.geometry.coordinates;
   const street = [p.street, p.housenumber].filter(Boolean).join(" ");
-  const address = [street, p.district ?? p.city, countryName(p.countrycode, p.country, lang)].filter(Boolean).join(", ");
+  // Without a street the district says where in the city it is.
+  const parts = [street || p.district, p.city ?? p.district].filter((x) => x && x !== p.name);
+  const address = [...new Set(parts), countryName(p.countrycode, p.country, lang)].filter(Boolean).join(", ");
   return {
     placeId: `osm:${OSM_TYPE[p.osm_type ?? ""] ?? "node"}/${p.osm_id ?? 0}`,
     name: p.name ?? (street || p.city || "Unnamed place"),
@@ -73,11 +75,11 @@ function photonToPlace(f: PhotonFeature, lang: string): PlaceResult {
   };
 }
 
-async function photon(query: string, limit: number, bias?: SearchBias, onlyInBox = false): Promise<PhotonFeature[]> {
+async function photonIn(names: "default" | "en", query: string, limit: number, bias?: SearchBias, onlyInBox = false): Promise<PhotonFeature[]> {
   const url = new URL("https://photon.komoot.io/api/");
   url.searchParams.set("q", query);
   url.searchParams.set("limit", String(limit));
-  url.searchParams.set("lang", "en");
+  url.searchParams.set("lang", names);
   if (bias) {
     url.searchParams.set("lat", String(bias.lat));
     url.searchParams.set("lon", String(bias.lng));
@@ -89,20 +91,42 @@ async function photon(query: string, limit: number, bias?: SearchBias, onlyInBox
   return (await getJson<{ features?: PhotonFeature[] }>(url.toString())).features ?? [];
 }
 
+/** Letters of an alphabet the app's languages don't use (Thai, Greek, Arabic…). */
+const FOREIGN = /(?!\p{Script=Latin})\p{L}/u;
+
+/** By the names on the signs there ("Torre de Belém"), as Google has them; in English where few could read those. */
+async function photon(query: string, limit: number, lang: string, bias?: SearchBias, onlyInBox = false): Promise<PhotonFeature[]> {
+  if (lang === "en") return photonIn("en", query, limit, bias, onlyInBox);
+  const found = await photonIn("default", query, limit, bias, onlyInBox);
+  const readable = found.every(({ properties: p }) => ![p.name, p.street, p.city].some((x) => x && FOREIGN.test(x)));
+  return readable ? found : photonIn("en", query, limit, bias, onlyInBox);
+}
+
 /** Streets named after a sight come before the sight itself; they are rarely what one looks for. */
 const isRoad = (p: PlaceResult) => p.types?.[0] === "highway";
 
-/** Places by name: in the trip's region first, when it is known. Quick enough to ask while one types. */
-export async function osmSuggest(query: string, opts: SearchOptions = {}): Promise<PlaceResult[]> {
+/** Places by name: in the trip's region first, when it is known. */
+async function byName(query: string, opts: SearchOptions): Promise<PlaceResult[]> {
   const limit = opts.maxResults ?? 8;
-  const near = opts.bias?.box ? await photon(query, limit, opts.bias, true) : [];
-  const found = near.length ? near : await photon(query, limit, opts.bias);
+  const lang = opts.lang ?? "en";
+  const near = opts.bias?.box ? await photon(query, limit, lang, opts.bias, true) : [];
+  const found = near.length ? near : await photon(query, limit, lang, opts.bias);
   const seen = new Set<string>();
   const places = found
-    .map((f) => photonToPlace(f, opts.lang ?? "en"))
+    .map((f) => photonToPlace(f, lang))
     // A square mapped in three parts reads the same three times.
     .filter((p) => !seen.has(`${p.name}|${p.address}`) && !!seen.add(`${p.name}|${p.address}`));
   return [...places.filter((p) => !isRoad(p)), ...places.filter(isRoad)];
+}
+
+/**
+ * Quick enough to ask while one types. Only what is within reach of the trip: a namesake at the other
+ * end of the world is noise here, and the full search still finds it.
+ */
+export async function osmSuggest(query: string, opts: SearchOptions = {}): Promise<PlaceResult[]> {
+  const places = await byName(query, opts);
+  const { bias } = opts;
+  return bias ? places.filter((p) => haversineM(bias, p) <= WITHIN_REACH_M) : places;
 }
 
 /** Sights by the names people use, which the map may not have: "Nuraghe Barumini" is mapped as "Su Nuraxi". */
@@ -142,7 +166,7 @@ async function wikipediaSearch(query: string, bias?: SearchBias): Promise<PlaceR
 const WIKI_NEAR_M = 500_000;
 
 export async function osmSearch(query: string, opts: SearchOptions = {}): Promise<PlaceResult[]> {
-  const [places, sights] = await Promise.all([osmSuggest(query, opts), wikipediaSearch(query, opts.bias).catch(() => [])]);
+  const [places, sights] = await Promise.all([byName(query, opts), wikipediaSearch(query, opts.bias).catch(() => [])]);
   // Already on the map under the same name: once is enough.
   const extra = sights.filter((w) => !places.some((p) => haversineM(p, w) < 300 && !isRoad(p)));
   const roads = places.findIndex(isRoad);
@@ -151,15 +175,22 @@ export async function osmSearch(query: string, opts: SearchOptions = {}): Promis
   return [...places.slice(0, at), ...extra, ...places.slice(at)].slice(0, opts.maxResults ?? 8);
 }
 
+const AREA_KINDS = new Set(["boundary", "place", "natural", "water", "waterway", "leisure"]);
+
 /** The region a trip goes to ("Sardinia"), to look for places there before the first card has one. */
-export async function osmArea(query: string): Promise<SearchBias | undefined> {
+export async function osmArea(query: string): Promise<DestinationArea | undefined> {
   const url = new URL("https://nominatim.openstreetmap.org/search");
-  url.search = new URLSearchParams({ q: query, format: "jsonv2", limit: "1" }).toString();
-  const [hit] = await getJson<{ lat: string; lon: string; boundingbox?: string[] }[]>(url.toString());
+  url.search = new URLSearchParams({ q: query, format: "jsonv2", limit: "3" }).toString();
+  type Hit = { lat: string; lon: string; name?: string; category?: string; addresstype?: string; boundingbox?: string[] };
+  // Regions, towns, islands, seas; a shop that happens to be called the same is not where the trip goes.
+  const hits = (await getJson<Hit[]>(url.toString())).filter((h) => !h.category || AREA_KINDS.has(h.category));
+  const [hit] = hits;
   if (!hit) return undefined;
+  // Kraków is on the map twice: as a district with a city's rights and as the city.
+  const city = hits.some((h) => h.name === hit.name && (h.addresstype === "city" || h.addresstype === "town"));
   const [south, north, west, east] = (hit.boundingbox ?? []).map(Number);
   const box = [south, west, north, east] as [number, number, number, number];
-  return { lat: Number(hit.lat), lng: Number(hit.lon), ...(box.every(Number.isFinite) ? { box } : {}) };
+  return { lat: Number(hit.lat), lng: Number(hit.lon), ...(box.every(Number.isFinite) ? { box } : {}), ...(city ? { city } : {}) };
 }
 
 // ---------- Nearby (Overpass) ----------

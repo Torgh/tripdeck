@@ -176,7 +176,6 @@ export function DayView({
         {cash && <span className="small"><Icon name="wallet" size={13} /> {t("phoneDay.cash", { amount: cash })}</span>}
       </div>
 
-      {isToday && hasWidget() && <Hint id="widget" text={t("hint.widget")} />}
       <WeatherAlert trip={trip} day={day} forecast={forecast} />
       {base && (
         <div className="strip stay">
@@ -273,6 +272,8 @@ export function DayView({
           </button>
         )}
       </div>
+      {/* After the plan: it is about something else. */}
+      {isToday && hasWidget() && <Hint id="widget" text={t("hint.widget")} />}
     </>
   );
 }

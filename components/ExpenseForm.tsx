@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { newExpense, lastCurrency } from "@/lib/expenses";
 import { todayIndex, tripDayTitle } from "@/lib/itinerary";
-import { formatMoney, RATE_CURRENCIES } from "@/lib/money";
+import { formatMoney, parsePrice, RATE_CURRENCIES } from "@/lib/money";
 import { mainPayerOf, travellersOf } from "@/lib/split";
 import { useStore } from "@/lib/store";
-import { EXPENSE_ICON, EXPENSE_KINDS, type ExpenseKind, type Traveller, type Trip } from "@/lib/types";
+import { EXPENSE_ICON, EXPENSE_KINDS, type Expense, type ExpenseKind, type Traveller, type Trip } from "@/lib/types";
 import { undoable } from "@/lib/undo";
 import { useLang, useT } from "@/lib/useLang";
 import { Modal } from "./Modal";
@@ -30,12 +30,18 @@ function savePayer(tripId: string, id: string | undefined) {
   }
 }
 
+/** "15 €" → "15": the currency is chosen beside it. */
+function bareAmount(amount: string): string {
+  return parsePrice(amount)?.currency ? (amount.match(/\d(?:[\d\s.,'’]*\d)?/)?.[0] ?? amount) : amount;
+}
+
 /** Money spent on the way. The amount is enough: today, the currency used last and who paid last are filled in. */
 export function ExpenseForm({
   trip,
   currency,
   day,
   autoFocus,
+  expense: edited,
   onAdded,
 }: {
   trip: Trip;
@@ -44,19 +50,21 @@ export function ExpenseForm({
   /** The day it is for; today when not given. */
   day?: number;
   autoFocus?: boolean;
+  /** One to change, instead of a new one. */
+  expense?: Expense;
   onAdded?: () => void;
 }) {
   const t = useT();
   const lang = useLang();
   const travellers = travellersOf(trip);
   const [draft, setDraft] = useState(() => ({
-    amount: "",
-    currency: lastCurrency(trip) ?? currency,
-    dayId: trip.days[day ?? todayIndex(trip, new Date()) ?? -1]?.id ?? "",
-    kind: "food" as ExpenseKind,
-    note: "",
-    paidBy: savedPayer(trip),
-    sharedBy: [] as string[],
+    amount: edited ? bareAmount(edited.amount) : "",
+    currency: parsePrice(edited?.amount)?.currency ?? lastCurrency(trip) ?? currency,
+    dayId: edited ? (trip.days.some((d) => d.id === edited.dayId) ? edited.dayId! : "") : trip.days[day ?? todayIndex(trip, new Date()) ?? -1]?.id ?? "",
+    kind: edited?.kind ?? ("food" as ExpenseKind),
+    note: edited?.note ?? "",
+    paidBy: edited ? edited.paidBy : savedPayer(trip),
+    sharedBy: edited?.sharedBy ?? [],
   }));
   const set = (patch: Partial<typeof draft>) => setDraft((d) => ({ ...d, ...patch }));
   const toggle = (id: string) => set({ sharedBy: draft.sharedBy.includes(id) ? draft.sharedBy.filter((x) => x !== id) : [...draft.sharedBy, id] });
@@ -66,9 +74,17 @@ export function ExpenseForm({
 
   const add = () => {
     if (!ready) return;
-    const { expense, money } = ready;
+    const { money } = ready;
     const { trips, updateTrip } = useStore.getState();
-    undoable(trip.id, t("undo.expenseAdded", { amount: formatMoney(money.amount, money.currency!, lang) }), () =>
+    if (edited) {
+      // The same one, where it was in the list.
+      const expense = { ...ready.expense, id: edited.id, createdAt: edited.createdAt, ...(edited.settlement ? { settlement: edited.settlement } : {}) };
+      undoable(trip.id, t("undo.expenseChanged"), () => updateTrip(trip.id, { expenses: { ...trips[trip.id]?.expenses, [edited.id]: expense } }));
+      onAdded?.();
+      return;
+    }
+    const { expense } = ready;
+    undoable(trip.id, t("undo.expenseAdded", { amount: formatMoney(money.amount, money.currency!, lang, true) }), () =>
       updateTrip(trip.id, { expenses: { ...trips[trip.id]?.expenses, [expense.id]: expense } }),
     );
     if (shared) savePayer(trip.id, draft.paidBy);
@@ -144,7 +160,7 @@ export function ExpenseForm({
         </div>
       )}
       <button className="btn small primary" disabled={!ready}>
-        {ready ? t("budgetDialog.addAmount", { amount: formatMoney(ready.money.amount, ready.money.currency!, lang) }) : t("budgetDialog.addExpense")}
+        {edited ? t("common.save") : ready ? t("budgetDialog.addAmount", { amount: formatMoney(ready.money.amount, ready.money.currency!, lang, true) }) : t("budgetDialog.addExpense")}
       </button>
     </form>
   );
@@ -175,12 +191,24 @@ export function PaidBySelect({
   );
 }
 
-/** One expense, straight from the phone's "+". */
-export function ExpenseDialog({ trip, currency, day, onClose }: { trip: Trip; currency: string; day?: number; onClose: () => void }) {
+/** One expense: a new one, straight from the phone's "+", or `expenseId` to change or remove. */
+export function ExpenseDialog({ trip, currency, day, expenseId, onClose }: { trip: Trip; currency: string; day?: number; expenseId?: string; onClose: () => void }) {
   const t = useT();
+  const expense = expenseId ? trip.expenses?.[expenseId] : undefined;
+  const remove = () => {
+    const { trips, updateTrip } = useStore.getState();
+    const { [expenseId!]: _removed, ...rest } = trips[trip.id]?.expenses ?? {};
+    undoable(trip.id, t("undo.expenseRemoved"), () => updateTrip(trip.id, { expenses: rest }));
+    onClose();
+  };
   return (
-    <Modal title={t("budgetDialog.newExpense")} onClose={onClose}>
-      <ExpenseForm trip={trip} currency={currency} day={day} autoFocus onAdded={onClose} />
+    <Modal title={t(expense ? "budgetDialog.editExpense" : "budgetDialog.newExpense")} onClose={onClose}>
+      <ExpenseForm trip={trip} currency={currency} day={day} expense={expense} autoFocus={!expense} onAdded={onClose} />
+      {expense && (
+        <button className="btn ghost danger" onClick={remove}>
+          {t("common.remove")}
+        </button>
+      )}
     </Modal>
   );
 }

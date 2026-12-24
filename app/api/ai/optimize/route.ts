@@ -39,6 +39,8 @@ const schema = z.object({
         notes: z.string().max(500).optional(),
         /** Where you set off from afterwards (a flight's arrival airport). */
         leavesFrom: latLngSchema.optional(),
+        /** Where the day ends (the night's stay). */
+        last: z.boolean().optional(),
       }),
     )
     .min(2)
@@ -59,7 +61,7 @@ You reorder the stops of one day of a trip to make it as enjoyable and efficient
 
 You get a travel-time matrix, durations, fixed start times, opening hours, and a baseline order computed by an algorithm that only minimises travel time, lateness and closed visits.
 Start from the baseline and change it only when there is a real benefit the algorithm cannot see: meals at sensible times, viewpoints or beaches at the best time of day, museums before crowds, heat in the middle of the day, avoiding backtracking.
-Never move a stop so it misses a fixed start time or arrives outside its opening hours.`;
+Never move a stop so it misses a fixed start time or arrives outside its opening hours. A stop marked ends_the_day is where the traveller sleeps: keep it last.`;
 
 function hoursOn(periods: OpeningPeriod[] | undefined, weekday: number | undefined): string {
   if (!periods?.length) return "unknown";
@@ -100,6 +102,7 @@ export const POST = handle(async (req) => {
       fixed_start: it.fixedStart ?? null,
       opening_hours_that_day: hoursOn(it.openingPeriods, weekday),
       notes: it.notes ?? null,
+      ends_the_day: it.last ?? false,
     })),
     travel_minutes: Object.fromEntries(
       labels.map((from, i) => [
@@ -132,7 +135,8 @@ export const POST = handle(async (req) => {
       };
 
   const valid =
-    ai.order.length === ids.size && new Set(ai.order).size === ids.size && ai.order.every((id) => ids.has(id));
+    ai.order.length === ids.size && new Set(ai.order).size === ids.size && ai.order.every((id) => ids.has(id)) &&
+    input.items.every((it) => !it.last || ai.order.at(-1) === it.id);
   const indexOf = new Map(input.items.map((it, i) => [it.id, i]));
   const proposedIdx = valid ? ai.order.map((id) => indexOf.get(id)!) : baselineIdx;
 

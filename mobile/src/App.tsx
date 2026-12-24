@@ -194,6 +194,7 @@ export function App() {
         <ShareInDialog
           shared={shared}
           now={now}
+          openTripId={openId ?? undefined}
           onDone={(tripId, day) => {
             setShared(undefined);
             openAt(tripId, day ?? IDEAS_TAB);

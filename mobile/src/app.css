@@ -1409,46 +1409,24 @@ p {
 
 /* ---------- Editing the plan ---------- */
 
-/* Add a card to the day on the screen. */
-/* In the middle: at the edge it would lie on a card's Navigate and menu buttons. */
-.fab {
-  position: fixed;
-  left: calc(50% - 28px);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
-  z-index: 30;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border: none;
-  border-radius: 18px;
-  background: var(--accent);
-  color: var(--accent-text);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+/* Adds to the day on the screen. A bar of its own below the plan, so it never lies on a card's buttons. */
+.add-bar {
+  display: flex;
+  justify-content: center;
+  padding: 8px max(12px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 8px) max(12px, env(safe-area-inset-left, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
 }
-.fab:active {
-  opacity: 0.8;
+.add-bar .btn {
+  flex: 1;
+  max-width: 380px;
+  min-height: 46px;
 }
-.fab {
-  transition: transform 0.18s, opacity 0.18s, visibility 0.18s;
-}
-/* Reading down the plan; scrolling up a little brings it back. */
-.fab.away {
-  transform: translateY(24px);
-  opacity: 0;
-  visibility: hidden;
-}
-@media (prefers-reduced-motion: reduce) {
-  .fab {
-    transition: none;
-  }
-}
-/* The last card scrolls clear of the button. */
-.content:has(+ .fab) {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 88px);
+.content:has(+ .add-bar) {
+  padding-bottom: 16px;
 }
 /* A message goes above the button and the Undo note. */
-body:has(.fab) .toast {
+body:has(.add-bar) .toast {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
 }
 body:has(.undo-toast) .toast {
@@ -1589,47 +1567,54 @@ body:has(.undo-toast) .toast {
   width: 36px;
   color: inherit;
 }
-/* Beside an open map the button stays with the plan. */
+/* Under the plan, beside an open map. */
 @media (min-width: 900px), (orientation: landscape) and (min-width: 560px) {
-  .screen > .fab {
-    position: relative;
-    inset: auto;
-    grid-area: plan;
-    align-self: end;
-    justify-self: center;
-    margin: 0 0 calc(env(safe-area-inset-bottom, 0px) + 16px);
+  .screen:has(> .add-bar) {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "bar bar"
+      "days map"
+      "days plan"
+      "days add";
+  }
+  .screen.map-open:has(> .add-bar) {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "bar bar bar"
+      "days plan map"
+      "days add map";
+  }
+  .screen > .add-bar {
+    grid-area: add;
   }
   .day-chip.add {
     width: 100%;
   }
 }
 
-/* A phone on its side has no spare corner: the button sits in the bar instead of on the cards. */
+/* A phone on its side has no height to spare: the button sits at the end of the top bar. */
 @media (orientation: landscape) and (min-width: 560px) and (max-height: 500px) {
-  .screen:has(> .fab) > .appbar {
+  .screen:has(> .add-bar) > .appbar {
     padding-right: calc(env(safe-area-inset-right, 0px) + 64px);
   }
-  .screen > .fab {
+  .screen > .add-bar {
     grid-area: bar;
-    align-self: center;
+    align-self: end;
     justify-self: end;
+    padding: 0 calc(env(safe-area-inset-right, 0px) + 12px) 9px 0;
+    border: none;
+    background: none;
+  }
+  .add-bar .btn {
     width: 40px;
-    height: 40px;
-    margin: 0 calc(env(safe-area-inset-right, 0px) + 12px) 0 0;
-    border-radius: 10px;
-    box-shadow: none;
+    min-height: 40px;
+    padding: 0;
+  }
+  .add-label {
+    display: none;
   }
   .undo-toast {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
-  }
-  /* In the bar it covers nothing. */
-  .screen > .fab.away {
-    transform: none;
-    opacity: 1;
-    visibility: visible;
-  }
-  .content:has(+ .fab) {
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
   }
 }
 

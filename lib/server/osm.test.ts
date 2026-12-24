@@ -29,6 +29,30 @@ describe("osmSuggest", () => {
   });
 });
 
+describe("osmSuggest away from the trip", () => {
+  it("leaves out namesakes at the other end of the world, which the full search keeps", async () => {
+    answer((url) => (url.host.includes("wikipedia") ? {} : { features: [feature("Oceanarium", "tourism", 54.7)] }));
+    const bias = { lat: 38.7, lng: -9.1 };
+    expect(await osmSuggest("Oceanarium", { bias })).toEqual([]);
+    expect(await osmSuggest("Oceanarium")).toHaveLength(1);
+    expect(await osmSearch("Oceanarium", { bias })).toHaveLength(1);
+  });
+
+  it("uses the names on the signs, and English ones where the alphabet is another", async () => {
+    const fetch = answer((url) => ({ features: [feature(url.searchParams.get("lang") === "en" ? "Wat Pho" : "วัดโพธิ์", "tourism")] }));
+    expect((await osmSuggest("Wat Pho", { lang: "pl" }))[0].name).toBe("Wat Pho");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    answer(() => ({ features: [feature("Torre de Belém", "tourism")] }));
+    expect((await osmSuggest("Belem", { lang: "pl" }))[0].name).toBe("Torre de Belém");
+  });
+
+  it("names the city also when the map knows the district", async () => {
+    const castle = feature("Castelo", "historic");
+    answer(() => ({ features: [{ ...castle, properties: { ...castle.properties, district: "Alfama", city: "Lisboa", countrycode: "PT" } }] }));
+    expect((await osmSuggest("Castelo", { lang: "pl" }))[0].address).toBe("Alfama, Lisboa, Portugalia");
+  });
+});
+
 describe("osmSearch", () => {
   it("adds a sight Wikipedia knows by that name, unless it is far from the trip", async () => {
     answer((url) =>
@@ -45,6 +69,20 @@ describe("osmArea", () => {
   it("reads the region's box as south, west, north, east", async () => {
     answer(() => [{ lat: "40.09", lon: "9.03", boundingbox: ["38.8", "41.3", "8.1", "9.8"] }]);
     expect(await osmArea("Sardinia")).toEqual({ lat: 40.09, lng: 9.03, box });
+  });
+  it("tells a city from a region", async () => {
+    const hit = { lat: "50.06", lon: "19.94", name: "Kraków" };
+    answer(() => [{ ...hit, addresstype: "administrative" }, { ...hit, addresstype: "city" }]);
+    expect(await osmArea("Kraków")).toMatchObject({ city: true });
+    answer(() => [{ ...hit, name: "Malta", addresstype: "country" }]);
+    expect(await osmArea("Malta")).not.toHaveProperty("city");
+  });
+  it("does not take a shop for a destination", async () => {
+    const hit = { lat: "18.5", lon: "-72.3", name: "Krakow", category: "shop" };
+    answer(() => [hit]);
+    expect(await osmArea("Krakow")).toBeUndefined();
+    answer(() => [hit, { ...hit, lat: "50.06", category: "boundary" }]);
+    expect(await osmArea("Krakow")).toMatchObject({ lat: 50.06 });
   });
   it("is undefined for a destination no map knows", async () => {
     answer(() => []);

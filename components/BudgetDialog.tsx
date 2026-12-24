@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRates } from "@/lib/hooks";
 import { formatMoney, limitUsed, RATE_CURRENCIES, tripSpending, type Budget, type BudgetLine, type Spending } from "@/lib/money";
 import { useStore } from "@/lib/store";
@@ -235,12 +236,15 @@ function ExpensesSection({ trip, spending }: { trip: Trip; spending: Spending })
   const t = useT();
   const lang = useLang();
   const updateTrip = useStore((s) => s.updateTrip);
+  /** The expense in the form above the list. */
+  const [editing, setEditing] = useState<string>();
   const nameOf = (id: string) => trip.travellers?.[id]?.name;
   const m = (n: number) => formatMoney(n, spending.currency, lang);
   const dayIndex = new Map(trip.days.map((d, i) => [d.id, i]));
 
   const remove = (id: string) => {
     const { [id]: _removed, ...rest } = trip.expenses ?? {};
+    if (editing === id) setEditing(undefined);
     updateTrip(trip.id, { expenses: rest });
   };
 
@@ -259,13 +263,20 @@ function ExpensesSection({ trip, spending }: { trip: Trip; spending: Spending })
           {t("budgetDialog.expenseNoCurrency", { items: spending.noCurrency.map((e) => e.amount).join(", ") })}
         </p>
       )}
-      <ExpenseForm trip={trip} currency={spending.currency} />
+      <ExpenseForm
+        key={editing ?? "new"}
+        trip={trip}
+        currency={spending.currency}
+        expense={editing ? trip.expenses?.[editing] : undefined}
+        autoFocus={!!editing}
+        onAdded={() => setEditing(undefined)}
+      />
       {spending.lines.length > 0 && (
         <ul className="todo-list">
           {spending.lines.map(({ expense, money: amount, converted, dayIndex: d }) => (
             <li key={expense.id}>
               <span className="grow">
-                {EXPENSE_ICON[expense.kind]} <strong>{amount.currency ? formatMoney(amount.amount, amount.currency, lang) : expense.amount}</strong>
+                {EXPENSE_ICON[expense.kind]} <strong>{amount.currency ? formatMoney(amount.amount, amount.currency, lang, true) : expense.amount}</strong>
                 {amount.currency && amount.currency !== spending.currency && converted !== undefined && (
                   <span className="muted"> ≈ {m(converted)}</span>
                 )}
@@ -279,6 +290,9 @@ function ExpensesSection({ trip, spending }: { trip: Trip; spending: Spending })
                   {d !== undefined ? tripDayTitle(trip, d, lang) : t(expense.dayId && !dayIndex.has(expense.dayId) ? "budgetDialog.removedDay" : "budgetDialog.wholeTrip")}
                 </span>
               </span>
+              <button className="btn small" aria-pressed={editing === expense.id} onClick={() => setEditing(editing === expense.id ? undefined : expense.id)}>
+                {t(editing === expense.id ? "common.cancel" : "common.edit")}
+              </button>
               <button className="btn small ghost danger" title={t("common.remove")} onClick={() => remove(expense.id)}>
                 🗑
               </button>
@@ -318,7 +332,7 @@ function PriceRow({
         {itemIcon(item)} <strong>{item.title}</strong>
         <span className="muted"> · {where}</span>
         <br />
-        {price.currency ? formatMoney(price.amount, price.currency, lang) : item.booking?.price}
+        {price.currency ? formatMoney(price.amount, price.currency, lang, true) : item.booking?.price}
         {line.onSite && (
           <span className="badge" style={{ marginLeft: 6 }}>
             {line.cash ? `${t("budgetDialog.onSiteCash")}` : t("budgetDialog.onSite")}

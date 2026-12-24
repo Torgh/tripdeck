@@ -25,7 +25,9 @@ export type Dialog =
   | { kind: "suggest"; container: ContainerId; anchorItemId?: string }
   | { kind: "optimize"; dayId: string }
   | { kind: "budget"; atSplit?: boolean }
-  | { kind: "ask" | "journal" | "expense"; day?: number }
+  | { kind: "ask" | "journal"; day?: number }
+  /** A new one, or `id` to change. */
+  | { kind: "expense"; day?: number; id?: string }
   | { kind: "settings" | "todo" | "entry" | "climate" | "summary" | "outline" | "share" | "packing" | "offlineMap" };
 
 /**
@@ -73,7 +75,7 @@ export function TripDialogs({
     case "budget":
       return budget ? <BudgetDialog trip={trip} budget={budget} atSplit={dialog.atSplit} onEdit={edit} onClose={close} /> : null;
     case "expense":
-      return <ExpenseDialog trip={trip} currency={budget?.currency ?? "EUR"} day={dialog.day} onClose={close} />;
+      return <ExpenseDialog trip={trip} currency={budget?.currency ?? "EUR"} day={dialog.day} expenseId={dialog.id} onClose={close} />;
     case "entry":
       return <EntryDialog trip={trip} onClose={close} />;
     case "outline":

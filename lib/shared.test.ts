@@ -8,6 +8,7 @@ describe("parseSharedText", () => {
       title: "Fort St. Elmo",
       query: "Fort St. Elmo, Valletta, Malta",
       point: undefined,
+      mapsLink: "https://maps.app.goo.gl/abc",
       notes: "",
     });
     expect(parseSharedText("Fort St. Elmo, Valletta https://maps.app.goo.gl/abc", "Fort St. Elmo").query).toBe("Fort St. Elmo, Valletta");

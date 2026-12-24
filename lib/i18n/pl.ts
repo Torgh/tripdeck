@@ -4,6 +4,8 @@ import { plural } from "./plural";
 export const pl: Messages = {
   undo: {
     expenseAdded: "Dodano wydatek: {amount}",
+    expenseChanged: "Zmieniono wydatek",
+    expenseRemoved: "Usunięto wydatek",
     button: "Cofnij",
     moved: "Przeniesiono „{title}”",
     deleted: "Usunięto „{title}”",
@@ -138,7 +140,7 @@ export const pl: Messages = {
     importNote: "Plik podróży wysłany z telefonu aktualizuje podróż, z której pochodzi; każdy inny plik dodaje nową podróż.",
     newTrip: "Nowa podróż",
     destination: "Cel",
-    destinationPlaceholder: "np. Malta, Morze Czerwone, Lofoty",
+    destinationPlaceholder: "np. Malta, Lofoty",
     tripName: "Nazwa podróży",
     optional: "Opcjonalnie",
     firstDay: "Pierwszy dzień",
@@ -150,7 +152,8 @@ export const pl: Messages = {
     daysIfKnown: "Liczba dni, jeśli wiesz",
     numberOfDays: "Liczba dni",
     interests: "Zainteresowania (dla podpowiedzi AI)",
-    interestsPlaceholder: "nurkowanie, punkty widokowe, lokalne jedzenie, muzea…",
+    interestsPlaceholder: "nurkowanie, muzea…",
+    cityMode: "{city} to miasto, więc proponujemy komunikację.",
     defaultMode: "Zwykły środek transportu",
     syncNote: "Podróże synchronizują się z tym komputerem, Dyskiem Google lub OneDrive (zob. Ustawienia), więc Claude też może nad nimi pracować.",
     create: "Utwórz podróż",
@@ -547,6 +550,7 @@ export const pl: Messages = {
   budgetDialog: {
     plusExpenses: "+ {amount} wydatków po drodze",
     newExpense: "Nowy wydatek",
+    editExpense: "Edytuj wydatek",
     addAmount: "Dodaj {amount}",
     expenses: "Wydatki w podróży",
     spentOf: "Wydano {spent} z planowanych {planned}",
@@ -675,6 +679,7 @@ export const pl: Messages = {
     none: "Nie znaleziono miejsc.",
     search: "Szukaj",
     useCoords: "Użyj współrzędnych {lat}, {lng}",
+    noneNear: "Nic o tej nazwie w okolicy podróży. „Szukaj” sprawdzi wszędzie.",
   },
   map: {
     show: "Pokaż mapę",
@@ -1019,6 +1024,7 @@ export const pl: Messages = {
     pageFailed: "Nie udało się zrobić strony – któreś zdjęcie jest teraz niedostępne.",
   },
   shareIn: {
+    following: "Otwieram link z Map Google…",
     title: "Dodaj do TripDeck",
     trip: "Podróż",
     card: "Karta",
@@ -1244,7 +1250,8 @@ export const pl: Messages = {
   summary: {
     title: "Podróż w liczbach",
     days: plural({ one: "{n} dzień", few: "{n} dni", many: "{n} dni", other: "{n} dnia" }),
-    nights: plural({ one: "{n} noc w {stays} noclegach", few: "{n} noce w {stays} noclegach", many: "{n} nocy w {stays} noclegach", other: "{n} nocy w {stays} noclegach" }),
+    nights: plural({ one: "{n} noc", few: "{n} noce", many: "{n} nocy", other: "{n} nocy" }),
+    stays: plural({ one: "{n} nocleg", few: "{n} noclegi", many: "{n} noclegów", other: "{n} noclegu" }),
     places: plural({ one: "{n} miejsce, posiłek lub atrakcja", few: "{n} miejsca, posiłki i atrakcje", many: "{n} miejsc, posiłków i atrakcji", other: "{n} miejsca, posiłku i atrakcji" }),
     dives: plural({ one: "{n} nurkowanie", few: "{n} nurkowania", many: "{n} nurkowań", other: "{n} nurkowania" }),
     diveDays: plural({ one: "w {n} dzień", few: "w {n} dni", many: "w {n} dni", other: "w {n} dnia" }),

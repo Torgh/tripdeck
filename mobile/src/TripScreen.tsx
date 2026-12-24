@@ -148,16 +148,6 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
   }, [today, trip.days.length]);
 
   const content = useRef<HTMLElement>(null);
-  // The + steps aside while one reads down the plan, so it never covers a card's buttons or an amount.
-  const [fabAway, setFabAway] = useState(false);
-  const scrolledTo = useRef(0);
-  const onScroll = (e: React.UIEvent<HTMLElement>) => {
-    const top = e.currentTarget.scrollTop;
-    // A finger resting on the screen moves it by a pixel or two.
-    if (Math.abs(top - scrolledTo.current) < 6 && top > 0) return;
-    setFabAway(top > 0 && top > scrolledTo.current);
-    scrolledTo.current = top;
-  };
   const [highlightId, setHighlightId] = useState<string>();
   /** The day to come back to from Budget, Entry or Reminders. */
   const planTab = useRef(selected);
@@ -491,7 +481,6 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
         <main
           className="content"
           ref={content}
-          onScroll={onScroll}
           onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
           onTouchEnd={onTouchEnd}
         >
@@ -505,7 +494,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
           ) : selected === ENTRY_TAB ? (
             <EntryView trip={trip} entry={trip.entry} onEdit={() => setDialog({ kind: "entry" })} />
           ) : selected === BUDGET_TAB && budget ? (
-            <BudgetView trip={trip} budget={budget} onDay={select} onEdit={() => setDialog({ kind: "budget" })} onExpense={addExpense} />
+            <BudgetView trip={trip} budget={budget} onDay={select} onEdit={() => setDialog({ kind: "budget" })} onExpense={addExpense} onEditExpense={(id) => setDialog({ kind: "expense", id })} />
           ) : selected === AFTER_TAB ? (
             <AfterTrip
               trip={trip}
@@ -553,9 +542,12 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
           )}
         </main>
         {(selected >= IDEAS_TAB || selected === BUDGET_TAB) && (
-          <button className={`fab${fabAway ? " away" : ""}`} aria-label={t("phone.addTitle")} onClick={onAdd}>
-            <Icon name="plus" size={26} />
-          </button>
+          <div className="add-bar">
+            <button className="btn primary" aria-label={t(selected === BUDGET_TAB ? "budgetDialog.newExpense" : "phone.addTitle")} onClick={onAdd}>
+              <Icon name="plus" size={20} />
+              <span className="add-label">{t(selected === BUDGET_TAB ? "budgetDialog.newExpense" : "phone.addTitle")}</span>
+            </button>
+          </div>
         )}
         {sheet?.kind === "trip" && (
           <ActionSheet
@@ -611,9 +603,9 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
             title={t("phone.addTitle")}
             onClose={() => setSheet(undefined)}
             actions={[
+              { icon: "map", label: t("phone.addPlace"), onSelect: addPlace },
               { icon: "wallet", label: t("phone.addExpense"), onSelect: addExpense },
               { icon: "book", label: t("phone.addJournal"), onSelect: () => setDialog({ kind: "journal", day: spentOn }) },
-              { icon: "map", label: t("phone.addPlace"), onSelect: addPlace },
             ]}
           />
         )}
