@@ -580,8 +580,9 @@ function DayColumn(
                 />
               </label>
             )}
-            {travel && <span> · {t("board.onRoad", { duration: travel })}</span>}
-            {tl && tl.entries.length > 0 && <span> · {t("board.ends", { time: formatHm(tl.endMin) })}</span>}
+            {/* The spaces between are where a narrow column breaks the line. */}
+            {travel && <> <span>· {t("board.onRoad", { duration: travel })}</span></>}
+            {tl && tl.entries.length > 0 && <> <span>· {t("board.ends", { time: formatHm(tl.endMin) })}</span></>}
           </div>
           <div className="day-sub">
             <DayWeather forecast={props.forecast.get(day.id)} />

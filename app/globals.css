@@ -887,7 +887,8 @@ body:has(.home)::before {
   white-space: nowrap;
 }
 .quiet-time {
-  width: 5.2em;
+  /* As wide as the time is written: "09:00" or "09:00 AM". */
+  width: auto;
   padding: 0 2px;
   border: 1px solid transparent;
   border-radius: 4px;

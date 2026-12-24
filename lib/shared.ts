@@ -1,4 +1,5 @@
 import { parseCoordinates } from "./geo";
+import { isShortMapsLink } from "./mapsLink";
 import type { LatLng } from "./types";
 
 /** What a text shared from another app says: a place from Google Maps, a link, or just some words. */
@@ -9,6 +10,8 @@ export interface SharedText {
   query: string;
   /** When the link says where it is; Maps' short links don't. */
   point?: LatLng;
+  /** Maps' short link, to be followed to the place. */
+  mapsLink?: string;
   /** The words and links to keep in the card's notes; empty when the title says it all. */
   notes: string;
 }
@@ -32,6 +35,7 @@ export function parseSharedText(text = "", subject = ""): SharedText {
     title,
     query: fromMaps || query.length <= MAX_TITLE ? query.slice(0, 200) : title,
     point: links.map(parseCoordinates).find(Boolean),
+    mapsLink: links.find(isShortMapsLink),
     // A place found on the map keeps its own link; other links and longer texts are worth keeping.
     notes: fromMaps ? "" : lines.join("\n") === title ? links.join("\n") : text.trim(),
   };

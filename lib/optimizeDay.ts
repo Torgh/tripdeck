@@ -16,6 +16,8 @@ export interface DayInput {
     openingPeriods?: OpeningPeriod[];
     /** Where you set off from afterwards (a flight's arrival airport). */
     leavesFrom?: LatLng;
+    /** Where the day ends: nothing goes after it. */
+    last?: boolean;
   })[];
   /** Ferry, boat and flight legs the user entered, keyed "fromId>toId". */
   manualLegs?: Record<string, number>;
@@ -47,6 +49,7 @@ export async function prepareDay(
       durationMin: it.durationMin,
       fixedStart: parseHm(it.fixedStart),
       periods: it.openingPeriods,
+      last: it.last,
     })),
     matrix: minutes,
     hasStart: !!input.base,

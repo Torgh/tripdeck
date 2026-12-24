@@ -5,6 +5,15 @@ export interface SearchBias extends LatLng {
   box?: [number, number, number, number];
 }
 
+/** A trip's destination on the map. */
+export interface DestinationArea extends SearchBias {
+  /** A city or a town, where one mostly gets around without a car. */
+  city?: boolean;
+}
+
+/** Farther from the trip than this, a place is most likely only a namesake. */
+export const WITHIN_REACH_M = 1_000_000;
+
 export function haversineM(a: LatLng, b: LatLng): number {
   const R = 6_371_000;
   const toRad = (d: number) => (d * Math.PI) / 180;

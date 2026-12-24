@@ -1,7 +1,8 @@
 import { Icon } from "@/components/Icon";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { tripCenter } from "@/components/ItemEditor";
-import { Modal } from "@/components/Modal";
+import { Modal, Spinner } from "@/components/Modal";
+import { postJSON } from "@/lib/api";
 import { PlaceSearch } from "@/components/PlaceSearch";
 import { defaultDayIndex, nextTripId, sortTrips, tripDayTitle } from "@/lib/itinerary";
 import { guessType, itemFieldsFromPlace } from "@/lib/places";
@@ -30,11 +31,14 @@ function fieldsOf(p: PlaceResult): Partial<Item> {
 export function ShareInDialog({
   shared,
   now,
+  openTripId,
   onDone,
   onClose,
 }: {
   shared: Shared;
   now: Date;
+  /** The trip on the screen behind: most likely the one it is for. */
+  openTripId?: string;
   /** `day`: where the card is; undefined for Ideas. */
   onDone: (tripId: string, day: number | undefined) => void;
   onClose: () => void;
@@ -42,7 +46,7 @@ export function ShareInDialog({
   const t = useT();
   const trips = useStore((s) => s.trips);
   const sorted = useMemo(() => sortTrips(Object.values(trips), now), [trips, now]);
-  const [tripId, setTripId] = useState(() => nextTripId(sorted, now) ?? sorted[0]?.id);
+  const [tripId, setTripId] = useState(() => (openTripId && trips[openTripId] ? openTripId : undefined) ?? nextTripId(sorted, now) ?? sorted[0]?.id);
   const trip = trips[tripId];
   const skipped = shared.skipped > 0 && <div className="issue warn">{t("shareIn.skipped", { n: shared.skipped })}</div>;
 
@@ -97,6 +101,23 @@ function ShareInForm({
     title: said.title || files[0]?.name.replace(/\.\w+$/, "") || "",
     location: said.point,
   }));
+  // A short link from Maps says exactly which place it is; its name alone could be anywhere.
+  const link = files.length || said.point ? undefined : said.mapsLink;
+  const [following, setFollowing] = useState(!!link);
+  useEffect(() => {
+    if (!link) return;
+    let live = true;
+    postJSON<{ places: PlaceResult[] }>("/api/places/search", { query: link, lang })
+      .then(({ places: [place] }) => {
+        if (live && place) setDraft((d) => (d.location ? d : { ...d, ...fieldsOf(place), title: d.title || place.name }));
+      })
+      // Offline or a dead link: the search by name is there.
+      .catch(() => undefined)
+      .finally(() => live && setFollowing(false));
+    return () => {
+      live = false;
+    };
+  }, [link, lang]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -156,7 +177,7 @@ function ShareInForm({
           <button className="btn" onClick={onClose}>
             {t("common.cancel")}
           </button>
-          <button className="btn primary" disabled={busy || !target} onClick={() => void save()}>
+          <button className="btn primary" disabled={busy || following || !target} onClick={() => void save()}>
             {t(busy ? "attachments.adding" : "shareIn.add")}
           </button>
         </>
@@ -215,6 +236,10 @@ function ShareInForm({
                 <button className="btn small ghost" onClick={() => setDraft(({ title }) => ({ title }))}>
                   {t("editor.clear")}
                 </button>
+              </div>
+            ) : following ? (
+              <div className="row small muted" role="status">
+                <Spinner /> {t("shareIn.following")}
               </div>
             ) : (
               <PlaceSearch

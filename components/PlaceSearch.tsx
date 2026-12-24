@@ -39,6 +39,8 @@ export function PlaceSearch({
   const [results, setResults] = useState<PlaceResult[]>([]);
   /** The results are quick suggestions, not yet the full search's. */
   const [suggested, setSuggested] = useState(false);
+  /** Nothing to suggest around the trip: the full search looks further. */
+  const [noneNear, setNoneNear] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
   const list = useRef<HTMLDivElement>(null);
@@ -55,6 +57,7 @@ export function PlaceSearch({
   const type = (text: string) => {
     setQuery(text);
     setError(undefined);
+    setNoneNear(false);
     onText?.(isLink(text) || parseCoordinates(text) ? "" : text.trim());
     stopSuggesting();
     if (text.trim().length < SUGGEST_FROM || isLink(text) || parseCoordinates(text)) {
@@ -69,6 +72,7 @@ export function PlaceSearch({
         if (ask.signal.aborted) return;
         setSuggested(true);
         setResults(places);
+        setNoneNear(!places.length);
       } catch {
         // Only a convenience: Search says what is wrong.
       }
@@ -80,6 +84,7 @@ export function PlaceSearch({
     stopSuggesting();
     setLoading(true);
     setError(undefined);
+    setNoneNear(false);
     try {
       const { places } = await postJSON<{ places: PlaceResult[] }>("/api/places/search", { query, bias, lang });
       setSuggested(false);
@@ -95,6 +100,7 @@ export function PlaceSearch({
   const done = () => {
     stopSuggesting();
     setResults([]);
+    setNoneNear(false);
     setQuery("");
     onText?.("");
   };
@@ -116,7 +122,8 @@ export function PlaceSearch({
       .then(({ places }) => places.find((p) => haversineM(p, near) <= SAME_PLACE_M && !p.placeId.startsWith("wiki:")))
       .catch(() => undefined);
     setLoading(false);
-    onPick(full ?? place);
+    // Under the name that was picked, not the one Google has for it.
+    onPick(full ? { ...full, name: place.name } : place);
     done();
   };
 
@@ -167,6 +174,7 @@ export function PlaceSearch({
         </button>
       )}
       {error && <div className="small muted">{error}</div>}
+      {noneNear && <div className="small muted">{t("placeSearch.noneNear")}</div>}
       {results.length > 0 && (
         <div className="results" ref={list}>
           {results.map((p, i) => (

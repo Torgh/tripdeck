@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { createTrip } from "@/lib/store";
 import { dayDate, daysBetween, isoDate } from "@/lib/time";
 import { ROUTABLE_MODES, type TravelMode, type Trip } from "@/lib/types";
+import { lookUpDestination } from "@/lib/useDestination";
 import { useT } from "@/lib/useLang";
 
 /** The longest trip the form makes. */
@@ -33,6 +34,18 @@ export function NewTripForm({
     interests: "",
     defaultMode: "DRIVE" as TravelMode,
   });
+
+  // A city is seen on foot and by public transport: suggested until one chooses for oneself.
+  const chosen = useRef(false);
+  const [city, setCity] = useState("");
+  const suggestMode = async () => {
+    const destination = form.destination.trim();
+    if (chosen.current || destination.length < 2) return;
+    const area = await lookUpDestination(destination).catch(() => null);
+    if (chosen.current) return;
+    setCity(area?.city ? destination : "");
+    setForm((f) => (f.destination.trim() === destination ? { ...f, defaultMode: area?.city ? "TRANSIT" : "DRIVE" } : f));
+  };
 
   // The last day and the number of days fill each other in.
   const lastDay = form.startDate && form.days >= 1 ? isoDate(dayDate(form.startDate, form.days - 1)) : "";
@@ -65,6 +78,7 @@ export function NewTripForm({
             placeholder={t("home.destinationPlaceholder")}
             value={form.destination}
             onChange={(e) => setForm({ ...form, destination: e.target.value })}
+            onBlur={() => void suggestMode()}
           />
         </label>
         <label>
@@ -158,7 +172,11 @@ export function NewTripForm({
           {t("home.defaultMode")}
           <select
             value={form.defaultMode}
-            onChange={(e) => setForm({ ...form, defaultMode: e.target.value as TravelMode })}
+            onChange={(e) => {
+              chosen.current = true;
+              setCity("");
+              setForm({ ...form, defaultMode: e.target.value as TravelMode });
+            }}
           >
             {ROUTABLE_MODES.map((m) => (
               <option key={m} value={m}>
@@ -166,6 +184,7 @@ export function NewTripForm({
               </option>
             ))}
           </select>
+          {city && <span className="muted small">{t("home.cityMode", { city })}</span>}
         </label>
       </div>
       <div className="row">

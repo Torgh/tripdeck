@@ -51,6 +51,8 @@ export interface OptStop {
   /** Fixed start, minutes after midnight. */
   fixedStart?: number;
   periods?: OpeningPeriod[];
+  /** Where the day ends (the night's stay): nothing goes after it. */
+  last?: boolean;
 }
 
 export interface OptInput {
@@ -115,6 +117,8 @@ export function evaluate(input: OptInput, order: number[]): OptMetrics {
   };
 }
 
+const endsRight = (input: OptInput, order: number[]) => order.every((i, k) => !input.stops[i].last || k === order.length - 1);
+
 /** Best order by score: exhaustive for small days, nearest-neighbour + 2-opt for larger ones. */
 export function bestOrder(input: OptInput): number[] {
   const n = input.stops.length;
@@ -139,7 +143,7 @@ function bruteForce(input: OptInput): number[] {
       return;
     }
     for (let i = 0; i < n; i++) {
-      if (used[i]) continue;
+      if (used[i] || (input.stops[i].last && order.length < n - 1)) continue;
       used[i] = true;
       order.push(i);
       recurse();
@@ -160,6 +164,7 @@ function nearestNeighbour(input: OptInput): number[] {
     let pick = -1;
     let pickT = Infinity;
     for (const i of remaining) {
+      if (input.stops[i].last && remaining.size > 1) continue;
       const t = prev === undefined ? 0 : input.matrix[prev][i + offset];
       if (t < pickT) {
         pick = i;
@@ -182,6 +187,7 @@ function twoOpt(input: OptInput, start: number[]): number[] {
     for (let i = 0; i < best.length - 1; i++) {
       for (let j = i + 1; j < best.length; j++) {
         const candidate = [...best.slice(0, i), ...best.slice(i, j + 1).reverse(), ...best.slice(j + 1)];
+        if (!endsRight(input, candidate)) continue;
         const score = evaluate(input, candidate).score;
         if (score < bestScore - 1e-9) {
           best = candidate;

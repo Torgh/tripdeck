@@ -39,7 +39,7 @@ export function SummaryDialog({
   const total = ways.reduce((sum, [, n]) => sum + n, 0);
 
   const tiles: [string, string, string?][] = [
-    ["📅", t("summary.days", { n: s.days }), s.nights ? t("summary.nights", { n: s.nights, stays: s.stays }) : undefined],
+    ["📅", t("summary.days", { n: s.days }), s.nights ? `${t("summary.nights", { n: s.nights })} · ${t("summary.stays", { n: s.stays })}` : undefined],
     ...(s.places ? [["📍", t("summary.places", { n: s.places })] as [string, string]] : []),
     ...(s.dives ? [["🤿", t("summary.dives", { n: s.dives }), t("summary.diveDays", { n: s.diveDays })] as [string, string, string]] : []),
     ...(total

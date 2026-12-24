@@ -67,7 +67,7 @@ export function OptimizeDialog({
           dayStartTime: day.startTime,
           mode,
           base: base?.location && { id: base.id, lat: base.location.lat, lng: base.location.lng, title: base.title },
-          items: located.map((i) => ({
+          items: located.map((i, at) => ({
             id: i.id,
             title: i.title,
             type: i.type,
@@ -79,6 +79,8 @@ export function OptimizeDialog({
             openingPeriods: i.place?.openingPeriods,
             notes: i.notes,
             leavesFrom: leavesElsewhere(i),
+            // The night's stay ends the day. One in the middle of it is only where the bags are left.
+            last: (i.type === "stay" && at === located.length - 1) || undefined,
           })),
           manualLegs: manualLegs(),
           note: note || undefined,

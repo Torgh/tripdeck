@@ -4,6 +4,8 @@ import { plural } from "./plural";
 export const en = {
   undo: {
     expenseAdded: "Expense added: {amount}",
+    expenseChanged: "Expense changed",
+    expenseRemoved: "Expense removed",
     button: "Undo",
     moved: "Moved \"{title}\"",
     deleted: "Deleted \"{title}\"",
@@ -132,7 +134,7 @@ export const en = {
     importNote: "A trip file sent from your phone updates the trip it came from; any other file is added as a new trip.",
     newTrip: "New trip",
     destination: "Destination",
-    destinationPlaceholder: "e.g. Malta, Red Sea, Lofoten",
+    destinationPlaceholder: "e.g. Malta, Lofoten",
     tripName: "Trip name",
     optional: "Optional",
     firstDay: "First day",
@@ -144,7 +146,8 @@ export const en = {
     daysIfKnown: "Days, if you know",
     numberOfDays: "Number of days",
     interests: "Interests (used by AI suggestions)",
-    interestsPlaceholder: "diving, viewpoints, local food, museums…",
+    interestsPlaceholder: "diving, museums…",
+    cityMode: "{city} is a city, so public transport is suggested.",
     defaultMode: "Usual way of getting around",
     syncNote: "Trips sync to this PC, Google Drive or OneDrive (see Settings), so Claude can work on them too.",
     create: "Create trip",
@@ -509,6 +512,7 @@ export const en = {
   budgetDialog: {
     plusExpenses: "+ {amount} of expenses on the way",
     newExpense: "New expense",
+    editExpense: "Edit expense",
     addAmount: "Add {amount}",
     expenses: "Spent during the trip",
     spentOf: "Spent {spent} of {planned} planned",
@@ -631,6 +635,7 @@ export const en = {
     none: "No places found.",
     search: "Search",
     useCoords: "Use coordinates {lat}, {lng}",
+    noneNear: "Nothing by this name near the trip. Search looks everywhere.",
   },
   map: {
     show: "Show map",
@@ -974,6 +979,7 @@ export const en = {
     pageFailed: "The page could not be made – a photo is out of reach right now.",
   },
   shareIn: {
+    following: "Opening the Google Maps link…",
     title: "Add to TripDeck",
     trip: "Trip",
     card: "Card",
@@ -1199,7 +1205,8 @@ export const en = {
   summary: {
     title: "The trip in numbers",
     days: plural({ one: "{n} day", other: "{n} days" }),
-    nights: plural({ one: "{n} night in {stays} stays", other: "{n} nights in {stays} stays" }),
+    nights: plural({ one: "{n} night", other: "{n} nights" }),
+    stays: plural({ one: "{n} stay", other: "{n} stays" }),
     places: plural({ one: "{n} place, meal or activity", other: "{n} places, meals and activities" }),
     dives: plural({ one: "{n} dive", other: "{n} dives" }),
     diveDays: plural({ one: "on {n} day", other: "on {n} days" }),

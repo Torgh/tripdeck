@@ -1,4 +1,4 @@
-import { haversineM } from "./geo";
+import { haversineM, WITHIN_REACH_M } from "./geo";
 import type { SearchOptions } from "./googlePlaces";
 import { followMapsLink, isShortMapsLink } from "./mapsLink";
 import type { PlaceResult } from "./server/google";
@@ -18,7 +18,14 @@ export async function searchOrOpenLink(
   search: Search,
   nextUrl: (url: string) => Promise<string | undefined>,
 ): Promise<PlaceResult[]> {
-  if (!isShortMapsLink(query)) return search(query, opts);
+  if (!isShortMapsLink(query)) {
+    const places = await search(query, opts);
+    const { bias } = opts;
+    if (!bias) return places;
+    // "Airport" on a trip to Lisbon: Lisbon's before the ones at home, which one may still want.
+    const near = (p: PlaceResult) => haversineM(bias, p) <= WITHIN_REACH_M;
+    return [...places.filter(near), ...places.filter((p) => !near(p))];
+  }
   const { point, name } = (await followMapsLink(query, nextUrl)) ?? {};
   const found = name ? await search(name.slice(0, 200), { ...opts, bias: point ?? opts.bias }).catch(() => []) : [];
   if (!point) return found;
