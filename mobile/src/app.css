@@ -332,8 +332,11 @@ p {
   gap: 4px;
   margin-bottom: 12px;
 }
-/* Each trip is a deck of cards, like the logo: two tilted cards peek out behind it. */
+/* Each trip is a deck of cards, like the logo: two tilted cards peek out behind it.
+   The tilt is set by how far a corner moves, not by an angle: a fixed angle on a tablet's wide card
+   reached over the next trip and the heading below. */
 .trip-deck {
+  container-type: inline-size;
   position: relative;
   flex: 1;
   min-width: 0;
@@ -348,11 +351,11 @@ p {
   background: var(--surface);
 }
 .trip-deck::before {
-  transform: rotate(-3deg) translate(-2px, 3px);
+  transform: translate(-2px, 2px) rotate(atan2(-6px, 50cqw));
   opacity: 0.55;
 }
 .trip-deck::after {
-  transform: rotate(-1.5deg) translate(-1px, 1px);
+  transform: translate(-1px, 1px) rotate(atan2(-3px, 50cqw));
   opacity: 0.8;
 }
 .trip-card {
