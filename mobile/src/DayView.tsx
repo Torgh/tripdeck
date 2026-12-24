@@ -12,7 +12,7 @@ import type { Night } from "@/lib/stays";
 import { useStore } from "@/lib/store";
 import { undoable } from "@/lib/undo";
 import { formatDayLabel, formatDuration, formatHm } from "@/lib/time";
-import { beThereBy, freshRoute, getLeg, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
+import { beThereBy, fixedDayStart, freshRoute, getLeg, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
 import { vehicleIcon } from "@/lib/transit";
 import {
   meetingText,
@@ -109,6 +109,7 @@ export function DayView({
   const leaving = base && !(night.kind === "stay" && night.stay.id === base.id);
   const first = tomorrow && trip.items[tomorrow.itemId];
   const day = trip.days[dayIndex];
+  const fixed = fixedDayStart(timeline);
   const reorder = useReorder(trip, day.id);
   const updateDay = useStore((s) => s.updateDay);
   const moveItem = useStore((s) => s.moveItem);
@@ -149,6 +150,12 @@ export function DayView({
         <button className="icon-btn day-menu" aria-label={t("board.dayMenu")} onClick={actions.onDayMenu}>
           <Icon name="more" size={20} />
         </button>
+        {fixed ? (
+          <span className="muted small">
+            {t("board.starts")} {formatHm(fixed.start)}
+            {fixed.leaveBy !== undefined && ` · ${t("board.leaveBy", { time: formatHm(fixed.leaveBy) })}`}
+          </span>
+        ) : (
         <label className="day-start muted small">
           {t("board.starts")}
           <input
@@ -158,6 +165,7 @@ export function DayView({
             onChange={(e) => updateDay(trip.id, day.id, { startTime: e.target.value || "09:00" })}
           />
         </label>
+        )}
         <span className="small">
           <DayWeather forecast={forecast} />
         </span>
@@ -374,6 +382,7 @@ function LegRow({ trip, entry, from }: { trip: Trip; entry: TimelineEntry; from?
         t("board.addLocations")
       )}
       {from && t("phoneDay.from", { place: from })}
+      {entry.leaveBy !== undefined && ` · ${t("board.leaveBy", { time: formatHm(entry.leaveBy) })}`}
       {transit?.length ? (
         <ol className="transit">
           {transit.map((s, i) => (

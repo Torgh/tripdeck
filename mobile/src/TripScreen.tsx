@@ -157,7 +157,10 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
     scrolledTo.current = top;
   };
   const [highlightId, setHighlightId] = useState<string>();
+  /** The day to come back to from Budget, Entry or Reminders. */
+  const planTab = useRef(selected);
   const select = (i: number) => {
+    if (selected >= IDEAS_TAB) planTab.current = selected;
     setSelected(i);
     setHighlightId(undefined);
     content.current?.scrollTo({ top: 0 });
@@ -221,6 +224,18 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
     window.addEventListener("app-back", onBack);
     return () => window.removeEventListener("app-back", onBack);
   }, [mapMode]);
+
+  // … and goes from Budget, Entry or Reminders back to the day, unless something open over them closes first.
+  const besidePlan = [BUDGET_TAB, ENTRY_TAB, REMINDERS_TAB].includes(selected) && mapMode !== "full" && !dialog && !sheet;
+  useEffect(() => {
+    if (!besidePlan) return;
+    const onBack = (e: Event) => {
+      e.preventDefault();
+      setSelected(planTab.current);
+    };
+    window.addEventListener("app-back", onBack);
+    return () => window.removeEventListener("app-back", onBack);
+  }, [besidePlan]);
 
   const showInPlan = (itemId: string) => {
     setHighlightId(itemId);

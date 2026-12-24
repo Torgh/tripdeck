@@ -10,7 +10,7 @@ import { dayWarnings } from "@/lib/dayRail";
 import { computeDiveWarnings } from "@/lib/diveSafety";
 import { entryActions, entryState } from "@/lib/entry";
 import { useElevations, useHydrated, useRouteLegs, useTimeZones, useTripBudget } from "@/lib/hooks";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, isOverLimit, limitUsed } from "@/lib/money";
 import { useStore, useTrip } from "@/lib/store";
 import { copyTrip } from "@/lib/tripOps";
 import { defaultDayIndex, hasEnded, tripDates } from "@/lib/itinerary";
@@ -256,12 +256,12 @@ export function TripView({ tripId }: { tripId: string | null }) {
             icon: "wallet" as const,
             label: t("trip.budget"),
             detail:
-              budget.lines.length || budget.limit
+              limitUsed(budget) || budget.limit
                 ? budget.limit
-                  ? t("trip.budgetOf", { total: formatMoney(budget.total, budget.currency, lang), limit: formatMoney(budget.limit, budget.currency, lang) })
-                  : formatMoney(budget.total, budget.currency, lang)
+                  ? t("trip.budgetOf", { total: formatMoney(limitUsed(budget), budget.currency, lang), limit: formatMoney(budget.limit, budget.currency, lang) })
+                  : formatMoney(limitUsed(budget), budget.currency, lang)
                 : undefined,
-            attention: !!budget.limit && budget.total > budget.limit,
+            attention: isOverLimit(budget),
             onOpen: () => setDialog({ kind: "budget" }),
           },
         ]
@@ -305,21 +305,21 @@ export function TripView({ tripId }: { tripId: string | null }) {
                 </button>
               </>
             )}
-            {budget && (budget.lines.length > 0 || !!budget.limit) && (
+            {budget && (limitUsed(budget) > 0 || !!budget.limit) && (
               <>
                 {" · "}
                 <button
                   className="linklike quiet"
-                  style={budget.limit && budget.total > budget.limit ? { color: "var(--warn)" } : undefined}
+                  style={isOverLimit(budget) ? { color: "var(--warn)" } : undefined}
                   title={t("trip.budget")}
                   onClick={() => setDialog({ kind: "budget" })}
                 >
                   {budget.limit
                     ? t("trip.budgetOf", {
-                        total: formatMoney(budget.total, budget.currency, lang),
+                        total: formatMoney(limitUsed(budget), budget.currency, lang),
                         limit: formatMoney(budget.limit, budget.currency, lang),
                       })
-                    : formatMoney(budget.total, budget.currency, lang)}
+                    : formatMoney(limitUsed(budget), budget.currency, lang)}
                 </button>
               </>
             )}

@@ -1,8 +1,8 @@
 import { Icon } from "@/components/Icon";
 import { useRates } from "@/lib/hooks";
-import { foreignCurrencies, formatMoney, tripSpending, type Budget, type BudgetLine } from "@/lib/money";
+import { foreignCurrencies, formatMoney, limitUsed, tripSpending, type Budget, type BudgetLine } from "@/lib/money";
 import { tripDayTitle } from "@/lib/itinerary";
-import { ITEM_TYPE_ICON, itemIcon, type ItemType, type Trip } from "@/lib/types";
+import { EXPENSE_ICON, ITEM_TYPE_ICON, itemIcon, type ItemType, type Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import { tripSplit } from "@/lib/split";
 
@@ -24,8 +24,10 @@ export function BudgetView({
   const lang = useLang();
   const m = (n: number) => formatMoney(n, budget.currency, lang);
   const { limit, total } = budget;
+  const used = limitUsed(budget);
   const rates = useRates(budget.currency, foreignCurrencies(trip, budget.currency).length > 0);
-  const split = tripSplit(trip, budget, tripSpending(trip, budget, rates));
+  const spending = tripSpending(trip, budget, rates);
+  const split = tripSplit(trip, budget, spending);
   const byType = (Object.entries(budget.byType) as [ItemType, number][]).sort((a, b) => b[1] - a[1]);
   const toPay = budget.lines.filter((l) => !l.paid);
 
@@ -41,15 +43,16 @@ export function BudgetView({
         <div className="muted small">
           {t("budgetDialog.paidToPay", { paid: m(budget.paid), toPay: m(total - budget.paid) })}
         </div>
+        {budget.expenses > 0 && <div className="muted small">{t("budgetDialog.plusExpenses", { amount: m(budget.expenses) })}</div>}
         {limit ? (
           <>
-            <div className={`budget-bar${total > limit ? " over" : ""}`}>
-              <div style={{ width: `${Math.min(100, (total / limit) * 100)}%` }} />
+            <div className={`budget-bar${used > limit ? " over" : ""}`}>
+              <div style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />
             </div>
-            <div className={`small${total > limit ? " warn-text" : ""}`}>
-              {total <= limit
-                ? t("budgetDialog.left", { amount: m(limit - total), limit: m(limit) })
-                : t("budgetDialog.over", { amount: m(total - limit), limit: m(limit) })}
+            <div className={`small${used > limit ? " warn-text" : ""}`}>
+              {used <= limit
+                ? t("budgetDialog.left", { amount: m(limit - used), limit: m(limit) })
+                : t("budgetDialog.over", { amount: m(used - limit), limit: m(limit) })}
             </div>
           </>
         ) : null}
@@ -62,6 +65,31 @@ export function BudgetView({
           {t("phone.editBudget")}
         </button>
       </section>
+
+      {spending.lines.length > 0 && (
+        <section>
+          <h3 className="budget-heading">{t("budgetDialog.expenses")}</h3>
+          <ul className="budget-list">
+            {/* The latest first: what one has just added, or wants to check. */}
+            {[...spending.lines].reverse().map(({ expense, money, converted, dayIndex }) => (
+              <li key={expense.id}>
+                <button onClick={() => (dayIndex === undefined ? onEdit() : onDay(dayIndex))}>
+                  <span className="grow">
+                    {EXPENSE_ICON[expense.kind]} {expense.note || t(`expenseKind.${expense.kind}`)}
+                    {dayIndex !== undefined && <span className="muted small">{t("phoneBudget.day", { day: dayIndex + 1 })}</span>}
+                  </span>
+                  <span className="budget-price">
+                    {money.currency ? formatMoney(money.amount, money.currency, lang) : expense.amount}
+                    {money.currency && money.currency !== budget.currency && (
+                      <span className="muted small">{converted === undefined ? t("phoneBudget.noRate2") : `≈ ${m(converted)}`}</span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {split && (split.transfers.length > 0 || split.unassigned > 0) && (
         <section>

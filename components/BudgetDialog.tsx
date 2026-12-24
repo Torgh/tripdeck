@@ -1,7 +1,7 @@
 "use client";
 
 import { useRates } from "@/lib/hooks";
-import { formatMoney, RATE_CURRENCIES, tripSpending, type Budget, type BudgetLine, type Spending } from "@/lib/money";
+import { formatMoney, limitUsed, RATE_CURRENCIES, tripSpending, type Budget, type BudgetLine, type Spending } from "@/lib/money";
 import { useStore } from "@/lib/store";
 import { tripDayTitle } from "@/lib/itinerary";
 import { EXPENSE_ICON, ITEM_TYPE_ICON, itemIcon, type ItemType, type Traveller, type Trip } from "@/lib/types";
@@ -35,6 +35,7 @@ export function BudgetDialog({
   const m = (n: number) => formatMoney(n, budget.currency, lang);
   const day = (i: number) => tripDayTitle(trip, i, lang);
   const { limit, total } = budget;
+  const used = limitUsed(budget);
   const spending = tripSpending(trip, budget, rates);
   const travellers = travellersOf(trip);
   const byType = (Object.entries(budget.byType) as [ItemType, number][]).sort((a, b) => b[1] - a[1]);
@@ -86,15 +87,16 @@ export function BudgetDialog({
           <div className="muted small">
             {t("budgetDialog.paidToPay", { paid: m(budget.paid), toPay: m(total - budget.paid) })}
           </div>
+          {budget.expenses > 0 && <div className="muted small">{t("budgetDialog.plusExpenses", { amount: m(budget.expenses) })}</div>}
           {limit ? (
             <>
-              <div className={`budget-bar${total > limit ? " over" : ""}`}>
-                <div style={{ width: `${Math.min(100, (total / limit) * 100)}%` }} />
+              <div className={`budget-bar${used > limit ? " over" : ""}`}>
+                <div style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />
               </div>
-              <div className="small" style={{ color: total > limit ? "var(--warn)" : undefined }}>
-                {total <= limit
-                  ? t("budgetDialog.left", { amount: m(limit - total), limit: m(limit) })
-                  : t("budgetDialog.over", { amount: m(total - limit), limit: m(limit) })}
+              <div className="small" style={{ color: used > limit ? "var(--warn)" : undefined }}>
+                {used <= limit
+                  ? t("budgetDialog.left", { amount: m(limit - used), limit: m(limit) })
+                  : t("budgetDialog.over", { amount: m(used - limit), limit: m(limit) })}
               </div>
             </>
           ) : null}

@@ -43,7 +43,7 @@ import { nightsOf, stayColorIndex, type Night } from "@/lib/stays";
 import { containersOf, useStore } from "@/lib/store";
 import { undoable } from "@/lib/undo";
 import { formatDayLabel, formatDecimal, formatDistance, formatDuration, formatHm } from "@/lib/time";
-import { freshRoute, getLeg, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
+import { freshRoute, getLeg, type DayTimeline, type Issue, type IssueFix, type TimelineEntry, fixedDayStart } from "@/lib/timeline";
 import { transitStepLine, vehicleIcon } from "@/lib/transit";
 import {
   diveGas,
@@ -545,6 +545,7 @@ function DayColumn(
   const { setNodeRef } = useDroppable({ id: COL + day.id, data: { type: "container" } });
   const entries = new Map(tl?.entries.map((e) => [e.itemId, e]));
   const located = day.itemIds.filter((id) => trip.items[id]?.location).length;
+  const fixed = fixedDayStart(tl);
   const travel = tl && Math.round(tl.travelMin) > 0 ? formatDuration(tl.travelMin, lang) : "";
 
   return (
@@ -563,15 +564,22 @@ function DayColumn(
           </h2>
           <div className="day-sub">
             {props.isToday && <span className="today-badge">{t("board.today")}</span>}
-            <label title={t("board.dayStarts")}>
-              {t("board.starts")}{" "}
-              <input
-                type="time"
-                className="quiet-time"
-                value={day.startTime}
-                onChange={(e) => updateDay(trip.id, day.id, { startTime: e.target.value || "09:00" })}
-              />
-            </label>
+            {fixed ? (
+              <span title={t("board.startsFixed")}>
+                {t("board.starts")} {formatHm(fixed.start)}
+                {fixed.leaveBy !== undefined && ` · ${t("board.leaveBy", { time: formatHm(fixed.leaveBy) })}`}
+              </span>
+            ) : (
+              <label title={t("board.dayStarts")}>
+                {t("board.starts")}{" "}
+                <input
+                  type="time"
+                  className="quiet-time"
+                  value={day.startTime}
+                  onChange={(e) => updateDay(trip.id, day.id, { startTime: e.target.value || "09:00" })}
+                />
+              </label>
+            )}
             {travel && <span> · {t("board.onRoad", { duration: travel })}</span>}
             {tl && tl.entries.length > 0 && <span> · {t("board.ends", { time: formatHm(tl.endMin) })}</span>}
           </div>
@@ -625,7 +633,7 @@ function DayColumn(
       {props.rentals?.filter((r) => r.phase !== "pickup").map((r) => (
         <RentalStrip key={r.rental.id} rental={r} color={props.rentalColors.get(r.rental.id)} onReveal={props.onReveal} />
       ))}
-      <ColumnBody {...props} empty={t("board.dayEmpty")}>
+      <ColumnBody {...props} empty={t(trip.ideas.length ? "board.dayEmptyIdeas" : "board.dayEmpty")}>
         {!props.dragging && tl?.base && props.itemIds.length > 0 && (
           <div className="start-from">{t("board.from", { place: tl.base.title })}</div>
         )}
@@ -1117,6 +1125,7 @@ function legView(trip: Trip, entry: TimelineEntry) {
     error: failed ? leg.error?.message : undefined,
     failed,
     legMin: entry.legMin,
+    leaveBy: entry.leaveBy,
     directions:
       origin && target && GMAPS_MODE[leg.mode]
         ? `https://www.google.com/maps/dir/?api=1&origin=${origin.lat},${origin.lng}&destination=${target.lat},${target.lng}&travelmode=${GMAPS_MODE[leg.mode]}`
@@ -1133,6 +1142,7 @@ const LegRow = memo(function LegRow({
   error,
   failed,
   legMin,
+  leaveBy,
   directions,
 }: {
   tripId: string;
@@ -1143,6 +1153,7 @@ const LegRow = memo(function LegRow({
   error?: string;
   failed?: boolean;
   legMin?: number;
+  leaveBy?: number;
   directions?: string;
 }) {
   const t = useT();
@@ -1190,6 +1201,7 @@ const LegRow = memo(function LegRow({
       ) : (
         <span>{t("board.addLocations")}</span>
       )}
+      {leaveBy !== undefined && <span>· {t("board.leaveBy", { time: formatHm(leaveBy) })}</span>}
       {directions && (
         <a className="leg-route" href={directions} target="_blank" rel="noreferrer" title={t("board.directions")}>
           {t("board.routeLink")} ↗

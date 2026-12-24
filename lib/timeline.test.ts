@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { routeKey } from "./geo";
 import { tripWith } from "./testUtils";
-import { beThereBy, computeDayTimeline, findBase, isOpenDuring } from "./timeline";
+import { beThereBy, computeDayTimeline, findBase, fixedDayStart, isOpenDuring } from "./timeline";
 import { type Trip, legKey, type Item } from "./types";
 
 describe("isOpenDuring", () => {
@@ -194,5 +194,42 @@ describe("meeting points", () => {
   it("starts at the meeting time when nothing else is fixed, and ignores one after the start", () => {
     expect(dive(plan({ time: "09:30" }))).toMatchObject({ start: 570, fixed: true });
     expect(beThereBy({ id: "x", type: "dive", title: "", startTime: "10:00", meeting: { time: "11:00" } })).toBe(600);
+  });
+});
+
+describe("stay warnings", () => {
+  const hotel = (id: string, nights: number): Item => ({ id, type: "stay", title: `Hotel ${id}`, stay: { nights } });
+  const issues = (days: Item[][], day: number) =>
+    computeDayTimeline({ ...tripWith(days), startDate: "2027-05-01" }, day).entries.flatMap((e) => e.issues);
+
+  it("flags a stay longer than what is left of the trip", () => {
+    expect(issues([[hotel("a", 9)], [], [], [], []], 0)).toMatchObject([{ level: "warn", message: "9 nights, but the trip has only 4 left from this day." }]);
+    expect(issues([[hotel("a", 4)], [], [], [], []], 0)).toEqual([]);
+    // Staying on after the last day is one night at least.
+    expect(issues([[], [hotel("a", 1)]], 1)).toEqual([]);
+  });
+
+  it("flags a night booked twice, but only notes a night away during a longer stay", () => {
+    expect(issues([[hotel("a", 2)], [hotel("b", 1)], []], 1)).toMatchObject([{ level: "warn" }]);
+    expect(issues([[hotel("a", 3)], [hotel("b", 1)], [], []], 1)).toMatchObject([{ level: "info" }]);
+    expect(issues([[hotel("a", 1)], [hotel("b", 1)], []], 1)).toEqual([]);
+  });
+});
+
+describe("when to set off", () => {
+  it("is known for a fixed time and rounded to five minutes early", () => {
+    const stay: Item = { id: "s", type: "stay", title: "Hotel" };
+    const tour: Item = { id: "t", type: "activity", title: "Tour", startTime: "08:00" };
+    const trip = tripWith([[stay], [tour]]);
+    trip.legs[legKey("s", "t")] = { mode: "FERRY", manualMin: 22 };
+    expect(fixedDayStart(computeDayTimeline(trip, 1))).toEqual({ start: 480, leaveBy: 455 });
+    expect(fixedDayStart(computeDayTimeline(tripWith([[{ ...tour, startTime: undefined }]]), 0))).toBeUndefined();
+  });
+
+  it("never lets a card end before it starts", () => {
+    const flight: Item = { id: "f", type: "transport", title: "Flight", startTime: "23:30", durationMin: -50 };
+    const [entry] = computeDayTimeline(tripWith([[flight]]), 0).entries;
+    expect(entry.end).toBe(entry.start);
+    expect(entry.issues[0].level).toBe("warn");
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { EntryIcon } from "@/components/EntryIcon";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import {
   COUNTRY_CODES,
   countryName,
@@ -17,6 +17,7 @@ import { isOverdue } from "@/lib/todo";
 import { dayDate, formatDayLabel } from "@/lib/time";
 import type { Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
+import { CopyButton } from "./CopyButton";
 import { Modal } from "./Modal";
 
 
@@ -43,7 +44,6 @@ export function EntryDialog({ trip, onClose }: { trip: Trip; onClose: () => void
   const t = useT();
   const lang = useLang();
   const updateTrip = useStore((s) => s.updateTrip);
-  const [copied, setCopied] = useState(false);
   const passports = trip.passports ?? [];
   const check = trip.entry;
   const status = entryState(trip, lang);
@@ -68,12 +68,6 @@ export function EntryDialog({ trip, onClose }: { trip: Trip; onClose: () => void
       if (codes.length) updateTrip(trip.id, { passports: codes });
     }
   }, [trip.id, trip.passports, updateTrip]);
-
-  const copy = () =>
-    navigator.clipboard?.writeText(ask).then(
-      () => setCopied(true),
-      () => undefined,
-    );
 
   const tick = (code: string, index: number, done: boolean) =>
     check && updateTrip(trip.id, { entry: setRequirementDone(check, code, index, done) });
@@ -116,9 +110,7 @@ export function EntryDialog({ trip, onClose }: { trip: Trip; onClose: () => void
           <span className="grow small">
             {t(check ? "entry.askAgain" : "entry.askFirst")} <q>{ask}</q>
           </span>
-          <button className="btn small" onClick={copy}>
-            {t(copied ? "entry.copied" : "common.copy")}
-          </button>
+          <CopyButton text={ask} />
         </div>
 
         {status.kind === "stale" && (

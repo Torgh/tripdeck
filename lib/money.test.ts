@@ -1,4 +1,4 @@
-import { withCurrency } from "./money";
+import { isOverLimit, limitUsed, withCurrency } from "./money";
 import { describe, expect, it } from "vitest";
 import { budgetCurrency, budgetSummary, convert, foreignCurrencies, formatMoney, parsePrice, priceText, tripBudget, tripSpending, type Rates } from "./money";
 import { tripWith } from "./testUtils";
@@ -221,5 +221,17 @@ describe("withCurrency", () => {
     expect(withCurrency("1 500 THB", "EUR")).toBe("1 500 THB");
     expect(withCurrency("Free", "EUR")).toBe("Free");
     expect(withCurrency(undefined, "EUR")).toBeUndefined();
+  });
+});
+
+describe("the limit", () => {
+  it("is used up by expenses too", () => {
+    const trip = tripWith([[{ id: "a", type: "stay", title: "Hotel", booking: { price: "€900" } }]]);
+    trip.budget = { currency: "EUR", limit: 1000 };
+    trip.expenses = { e: { id: "e", amount: "€150", kind: "food", createdAt: "2027-05-01T10:00:00Z" } };
+    const budget = tripBudget(trip);
+    expect(limitUsed(budget)).toBe(1050);
+    expect(isOverLimit(budget)).toBe(true);
+    expect(budgetSummary(budget)).toBe("€900 · €150 of expenses · €50 over €1,000");
   });
 });
