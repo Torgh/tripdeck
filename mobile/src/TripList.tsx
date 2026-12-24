@@ -48,7 +48,7 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
   const [menuFor, setMenuFor] = useState<Trip>();
   const theme = useThemeChoice();
   const [themeOpen, setThemeOpen] = useState(false);
-  const [adding, setAdding] = useState<"choose" | "new">();
+  const [adding, setAdding] = useState(false);
 
   const tripCard = (trip: Trip) => {
     const days = trip.days.length;
@@ -90,7 +90,7 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
   );
 
   return (
-    <div className="screen">
+    <div className="screen trips">
       <header className="appbar">
         <img src="./icon.svg" alt="" className="logo" />
         <h1 className="grow">TripDeck</h1>
@@ -105,18 +105,13 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
         >
           <Icon name={attention ? "warn" : "cloud"} size={22} />
         </button>
-        {trips.length > 0 && (
-          <button className="icon-btn accent" aria-label={t("phone.addTrip")} title={t("phone.addTrip")} onClick={() => setAdding("choose")}>
-            <Icon name="plus" size={22} />
-          </button>
-        )}
       </header>
 
       <main className="content">
         {trips.length === 0 && (
           // An empty deck: a slot for the first trip, and the demo as a real trip tile.
           <div className="first-trip">
-            <button className="first-slot" onClick={onImport}>
+            <button className="first-slot" onClick={() => setAdding(true)}>
               <span className="first-plus" aria-hidden>
                 +
               </span>
@@ -124,10 +119,6 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
                 <span className="trip-name">{t("home.firstSlot")}</span>
                 <span className="muted small">{rich(t("phone.importFirst"), { code })}</span>
               </span>
-            </button>
-            <button className="btn primary" onClick={() => setAdding("new")}>
-              <Icon name="plus" size={18} />
-              {t("home.newTrip")}
             </button>
             {!synced && (
               <button className="btn" onClick={onDrive}>
@@ -158,6 +149,17 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
           </>
         )}
       </main>
+      {/* Both ways to get a trip, in words and always in reach of the thumb. */}
+      <div className="trips-bar">
+        <button className="btn primary" onClick={() => setAdding(true)}>
+          <Icon name="plus" size={18} />
+          {t("home.newTrip")}
+        </button>
+        <button className="btn" onClick={onImport}>
+          <Icon name="import" size={18} />
+          {t("phone.importTrip")}
+        </button>
+      </div>
       {menuFor && (
         <ActionSheet
           title={menuFor.name}
@@ -189,18 +191,8 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
           }))}
         />
       )}
-      {adding === "choose" && (
-        <ActionSheet
-          title={t("phone.addTrip")}
-          onClose={() => setAdding(undefined)}
-          actions={[
-            { icon: "plus", label: t("home.newTrip"), onSelect: () => setAdding("new") },
-            { icon: "import", label: t("phone.importTrip"), hint: t("phone.importNote"), onSelect: onImport },
-          ]}
-        />
-      )}
-      {adding === "new" && (
-        <Modal title={t("home.newTrip")} onClose={() => setAdding(undefined)}>
+      {adding && (
+        <Modal title={t("home.newTrip")} onClose={() => setAdding(false)}>
           <NewTripForm note={t(synced ? "drive.newTripNote" : "phone.newTripNote")} onCreate={onCreate} />
         </Modal>
       )}

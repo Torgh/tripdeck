@@ -216,10 +216,6 @@ p {
   color: var(--text);
   font-size: 20px;
 }
-.icon-btn.accent {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
 
 /* ---------- Bottom sheet (a held trip's menu) ---------- */
 
@@ -1903,4 +1899,30 @@ select.paid-by {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* The trip list: a new trip and an import, side by side under the list. */
+.screen.trips {
+  display: flex;
+}
+.trips-bar {
+  display: flex;
+  gap: 10px;
+  padding: 10px max(12px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 10px) max(12px, env(safe-area-inset-left, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.trips-bar .btn {
+  flex: 1;
+  max-width: 380px;
+  min-height: 48px;
+  padding: 0 8px;
+}
+@media (min-width: 560px) {
+  .trips-bar {
+    justify-content: center;
+  }
+}
+body:has(.trips-bar) .toast {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
 }
