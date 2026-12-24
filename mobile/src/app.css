@@ -1086,6 +1086,8 @@ p {
     border-bottom: none;
     border-right: 1px solid var(--border);
     padding-right: 8px;
+    /* Ideas come last: clear of Android's navigation bar, which would take their taps. */
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
   }
   .screen > .map-pane {
     grid-area: map;
