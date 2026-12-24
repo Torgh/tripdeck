@@ -15,7 +15,7 @@ import { PRINT_PARTS, PRINT_PRESETS, presetOf, type PrintOptions, type PrintPres
 import { useTrip } from "@/lib/store";
 import { tripDates, tripDayLabel, tripDayTitle } from "@/lib/itinerary";
 import { formatDuration, formatHm } from "@/lib/time";
-import { computeTripTimeline, getLeg, type Issue } from "@/lib/timeline";
+import { computeTripTimeline, endText, getLeg, type Issue } from "@/lib/timeline";
 import type { T } from "@/lib/i18n";
 import { meetingText, DIVE_PREP_ICON, diveGas, itemIcon, type Item } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
@@ -225,7 +225,7 @@ export function TripPrint({ tripId }: { tripId: string | null }) {
                           <span className="print-time">
                             {e.fixed ? "" : "~"}
                             {formatHm(e.start)}
-                            {e.end > e.start ? `–${formatHm(e.end)}` : ""}
+                            {e.end > e.start ? `–${endText(e)}` : ""}
                           </span>
                           <div>
                             <strong>
@@ -349,7 +349,9 @@ function ItemDetails({ item, show }: { item: Item; show: PrintOptions }) {
     show.prices &&
     [b?.price && priceText(b.price, lang), b?.onSite && t(b.cash ? "phoneDay.onSiteCash" : "phoneDay.onSite", { amount: priceText(b.onSite, lang) })].filter(Boolean).join(" + ");
   if (b && (b.provider || reference || price)) {
-    bits.push([t("print.booked"), b.provider, reference && t("print.ref", { ref: reference }), price].filter(Boolean).join(" · "));
+    // A price or a dive centre on the card does not make it booked.
+    const open = b.status === "todo" || b.status === "pending";
+    bits.push([t(open ? `bookingStatus.${b.status as "todo" | "pending"}` : "print.booked"), b.provider, reference && t("print.ref", { ref: reference }), price].filter(Boolean).join(" · "));
   }
   return (
     <>

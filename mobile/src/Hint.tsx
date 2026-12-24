@@ -13,6 +13,15 @@ function wasRead(id: string): boolean {
   }
 }
 
+/** The hint is no longer needed: what it says has just been done. */
+export function markHintRead(id: string) {
+  try {
+    localStorage.setItem(hintKey(id), "1");
+  } catch {
+    // Without storage no hint is shown at all.
+  }
+}
+
 /** Something the app can do that nothing on the screen shows, said once where it is useful. */
 export function Hint({ id, text, action }: { id: "share" | "voucherSync" | "widget"; text: string; action?: { label: string; onSelect: () => void } }) {
   const t = useT();
@@ -20,11 +29,7 @@ export function Hint({ id, text, action }: { id: "share" | "voucherSync" | "widg
   if (read) return null;
   const done = () => {
     setRead(true);
-    try {
-      localStorage.setItem(hintKey(id), "1");
-    } catch {
-      // Only for as long as this screen is open, then.
-    }
+    markHintRead(id);
   };
   return (
     <div className="hint" role="note">

@@ -7,6 +7,8 @@ import type { Trip } from "@/lib/types";
 
 /** Android keeps a limited number of alarms per app; the soonest ones are set, the rest when the app opens again. */
 const MAX_SCHEDULED = 60;
+/** The longest Android holds an inexact alarm back. */
+const HELD_BACK_MS = 60 * 60_000;
 const ENABLED_KEY = "tripdeck.reminders";
 
 // ---------- The on/off choice, per phone ----------
@@ -55,6 +57,15 @@ export async function notifyPermission(ask = false): Promise<NotifyPermission> {
   }
 }
 
+/** Whether alarms to the minute are allowed; they are, unless someone switched them off in Android's settings. */
+async function exactAllowed(): Promise<boolean> {
+  try {
+    return (await LocalNotifications.checkExactNotificationSetting()).exact_alarm === "granted";
+  } catch {
+    return false;
+  }
+}
+
 /** Each trip's reminders still to come, soonest first. */
 export function remindersOf(trip: Trip, lang: Lang, now = new Date()): Reminder[] {
   return tripReminders(trip, computeTripTimeline(trip, lang), lang, now);
@@ -68,9 +79,22 @@ export function remindersOf(trip: Trip, lang: Lang, now = new Date()): Reminder[
 export async function syncReminders(trips: Trip[], lang: Lang, enabled: boolean): Promise<number> {
   try {
     const { notifications } = await LocalNotifications.getPending();
-    if (notifications.length) await LocalNotifications.cancel({ notifications: notifications.map((n) => ({ id: n.id })) });
-    if (!enabled || (await notifyPermission()) !== "granted") return 0;
     const now = new Date();
+    // Android may hold a reminder back while the phone sleeps: one that is due but not shown yet is
+    // left alone, or opening the app at that moment would lose it.
+    const due = new Set(
+      enabled
+        ? trips.flatMap((trip) =>
+            remindersOf(trip, lang, new Date(now.getTime() - HELD_BACK_MS))
+              .filter((r) => r.at <= now)
+              .map((r) => reminderNumber(trip.id, r.key)),
+          )
+        : [],
+    );
+    const old = notifications.filter((n) => !due.has(n.id));
+    if (old.length) await LocalNotifications.cancel({ notifications: old.map((n) => ({ id: n.id })) });
+    if (!enabled || (await notifyPermission()) !== "granted") return 0;
+    const exact = await exactAllowed();
     const all = trips
       .flatMap((trip) => remindersOf(trip, lang, now).map((r) => ({ trip, r })))
       .sort((a, b) => a.r.at.getTime() - b.r.at.getTime())
@@ -82,12 +106,12 @@ export async function syncReminders(trips: Trip[], lang: Lang, enabled: boolean)
         title: r.title,
         body: r.body,
         largeBody: r.body,
-        // Inexact on purpose: an exact alarm makes schedule() open the "Alarms & reminders" settings
-        // whenever that permission is off, and each resume schedules again – the app could not be left.
-        // A reminder for the evening before does not need the exact minute; allowWhileIdle still
-        // delivers it while the phone sleeps.
+        // To the minute where Android allows it: an inexact alarm may come an hour late, after the car
+        // was due back. Asked only when allowed – otherwise schedule() opens the "Alarms & reminders"
+        // settings on each resume, and the app could not be left. allowWhileIdle delivers it while the
+        // phone sleeps.
         schedule: { at: r.at, allowWhileIdle: true },
-        isExactNotification: false,
+        isExactNotification: exact,
         extra: { tripId: trip.id, dayIndex: r.dayIndex },
       })),
     });

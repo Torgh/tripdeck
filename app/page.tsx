@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { NewTripForm } from "@/components/NewTripForm";
+import { RemovedTripToast } from "@/components/RemovedTripToast";
 import { TripThumb } from "@/components/TripThumb";
 import { SyncBadge } from "@/components/SyncAgent";
 import { SOURCE_URL } from "@/lib/about";
@@ -189,6 +190,8 @@ export default function Home() {
           }}
         />
       </section>
+
+      {hydrated && <RemovedTripToast />}
 
       <footer className="small muted" style={{ marginTop: 24, textAlign: "center" }}>
         {t("home.footer")}{" "}

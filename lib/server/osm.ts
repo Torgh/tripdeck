@@ -124,9 +124,48 @@ async function byName(query: string, opts: SearchOptions): Promise<PlaceResult[]
  * end of the world is noise here, and the full search still finds it.
  */
 export async function osmSuggest(query: string, opts: SearchOptions = {}): Promise<PlaceResult[]> {
+  if (opts.anywhere) {
+    // The map does not know airports by their codes, and offers villages that sound alike.
+    const airports = AIRPORT_CODE.test(query) ? await airportsByCode(query, opts.lang).catch(() => []) : [];
+    if (airports.length) return airports;
+    return byName(query, { ...opts, bias: opts.bias && { lat: opts.bias.lat, lng: opts.bias.lng } });
+  }
   const places = await byName(query, opts);
   const { bias } = opts;
   return bias ? places.filter((p) => haversineM(bias, p) <= WITHIN_REACH_M) : places;
+}
+
+/** "WAW", as on the ticket. */
+const AIRPORT_CODE = /^[A-Z]{3}$/;
+
+/** The airport with a IATA code, from Wikidata. */
+async function airportsByCode(code: string, lang = "en"): Promise<PlaceResult[]> {
+  const url = new URL("https://query.wikidata.org/sparql");
+  url.searchParams.set("format", "json");
+  url.searchParams.set(
+    "query",
+    `SELECT ?a ?aLabel ?c ?cc WHERE { ?a wdt:P238 "${code}"; wdt:P625 ?c. OPTIONAL { ?a wdt:P17/wdt:P297 ?cc } SERVICE wikibase:label { bd:serviceParam wikibase:language "${lang === "en" ? "en" : `${lang},en`}" } } LIMIT 3`,
+  );
+  type Row = Record<"a" | "aLabel" | "c" | "cc", { value: string } | undefined>;
+  const { results } = await getJson<{ results: { bindings: Row[] } }>(url.toString());
+  const seen = new Set<string>();
+  return results.bindings.flatMap(({ a, aLabel, c, cc }) => {
+    const [, lng, lat] = c?.value.match(/^Point\(([-\d.]+) ([-\d.]+)\)$/) ?? [];
+    if (!a || !lat || seen.has(a.value)) return [];
+    seen.add(a.value);
+    return [
+      {
+        placeId: `wikidata:${a.value.split("/").pop()}`,
+        name: `${aLabel?.value ?? code} (${code})`,
+        address: countryName(cc?.value, undefined, lang),
+        lat: Number(lat),
+        lng: Number(lng),
+        primaryType: "airport",
+        types: ["airport"],
+        googleMapsUri: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
+      },
+    ];
+  });
 }
 
 /** Sights by the names people use, which the map may not have: "Nuraghe Barumini" is mapped as "Su Nuraxi". */
@@ -166,6 +205,8 @@ async function wikipediaSearch(query: string, bias?: SearchBias): Promise<PlaceR
 const WIKI_NEAR_M = 500_000;
 
 export async function osmSearch(query: string, opts: SearchOptions = {}): Promise<PlaceResult[]> {
+  const airports = AIRPORT_CODE.test(query) ? await airportsByCode(query, opts.lang).catch(() => []) : [];
+  if (airports.length) return airports;
   const [places, sights] = await Promise.all([byName(query, opts), wikipediaSearch(query, opts.bias).catch(() => [])]);
   // Already on the map under the same name: once is enough.
   const extra = sights.filter((w) => !places.some((p) => haversineM(p, w) < 300 && !isRoad(p)));

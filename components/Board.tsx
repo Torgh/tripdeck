@@ -43,7 +43,7 @@ import { nightsOf, stayColorIndex, type Night } from "@/lib/stays";
 import { containersOf, useStore } from "@/lib/store";
 import { undoable } from "@/lib/undo";
 import { formatDayLabel, formatDecimal, formatDistance, formatDuration, formatHm } from "@/lib/time";
-import { freshRoute, getLeg, type DayTimeline, type Issue, type IssueFix, type TimelineEntry, fixedDayStart } from "@/lib/timeline";
+import { endText, freshRoute, getLeg, leaveByText, type DayTimeline, type Issue, type IssueFix, type TimelineEntry, fixedDayStart } from "@/lib/timeline";
 import { transitStepLine, vehicleIcon } from "@/lib/transit";
 import {
   diveGas,
@@ -356,7 +356,11 @@ function DayRail(props: BoardProps & { today?: number; ideasCount: number }) {
       {/* Right under the last day: that is where the new one appears. */}
       <button
         className="rail-add"
-        onClick={() => undoable(trip.id, t("undo.dayAdded", { day: trip.days.length + 1 }), () => addDay(trip.id))}
+        onClick={() => {
+          undoable(trip.id, t("undo.dayAdded", { day: trip.days.length + 1 }), () => addDay(trip.id));
+          const added = useStore.getState().trips[trip.id]?.days.at(-1);
+          if (added) props.onShow(added.id, "only");
+        }}
         title={t("board.addDay")}
       >
         <Icon name="plus" size={14} />
@@ -567,7 +571,7 @@ function DayColumn(
             {fixed ? (
               <span title={t("board.startsFixed")}>
                 {t("board.starts")} {formatHm(fixed.start)}
-                {fixed.leaveBy !== undefined && ` · ${t("board.leaveBy", { time: formatHm(fixed.leaveBy) })}`}
+                {fixed.leaveBy !== undefined && ` · ${leaveByText(fixed.leaveBy, lang)}`}
               </span>
             ) : (
               <label title={t("board.dayStarts")}>
@@ -1001,7 +1005,7 @@ const ItemCard = memo(function ItemCard({
         {entry && (
           <span title={t(entry.fixed ? "board.fixedStart" : "board.estimated")}>
             {entry.fixed ? <Icon name="lock" size={11} /> : "~"}
-            {formatHm(entry.start)}–{formatHm(entry.end)}
+            {formatHm(entry.start)}–{endText(entry)}
           </span>
         )}
         {!entry && item.startTime && (
@@ -1037,9 +1041,10 @@ const ItemCard = memo(function ItemCard({
         ) : null}
         {item.transport && (item.transport.from || item.transport.to) && (
           <span title={item.transport.toLocation?.address && t("board.arrivesAt", { place: item.transport.toLocation.address })}>
-            {item.transport.from ?? "?"} → {item.transport.to ?? "?"}
+            {item.transport.from || "?"} → {item.transport.to || "?"}
           </span>
         )}
+        {item.transport?.number && <span>{item.transport.number}</span>}
         {item.place?.rating && (
           <span>
             ★ {formatDecimal(item.place.rating, lang)}
@@ -1202,7 +1207,7 @@ const LegRow = memo(function LegRow({
       ) : (
         <span>{t("board.addLocations")}</span>
       )}
-      {leaveBy !== undefined && <span>· {t("board.leaveBy", { time: formatHm(leaveBy) })}</span>}
+      {leaveBy !== undefined && <span>· {leaveByText(leaveBy, lang)}</span>}
       {directions && (
         <a className="leg-route" href={directions} target="_blank" rel="noreferrer" title={t("board.directions")}>
           {t("board.routeLink")} ↗

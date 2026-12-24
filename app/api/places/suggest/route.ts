@@ -6,10 +6,11 @@ const schema = z.object({
   query: z.string().trim().min(2).max(200),
   bias: biasSchema.optional(),
   lang: langSchema,
+  anywhere: z.boolean().optional(),
 });
 
 /** Suggestions while one types: always OpenStreetMap's, as Google bills every request. */
 export const POST = handle(async (req) => {
-  const { query, bias, lang } = await readBody(req, schema);
-  return { places: await osmSuggest(query, { bias, lang, maxResults: 5 }) };
+  const { query, bias, lang, anywhere } = await readBody(req, schema);
+  return { places: await osmSuggest(query, { bias, lang, anywhere, maxResults: 5 }) };
 });

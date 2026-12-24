@@ -24,9 +24,9 @@ describe("nightsOf", () => {
     ]);
   });
 
-  it("flags nights without a stay and recognises overnight transport", () => {
+  it("flags nights without a stay and recognises overnight transport, before dawn on the next day too", () => {
     const trip = tripWith([[flight("out")], [flight("connection", "01:40")], [place("a")], [place("b")], []]);
-    expect(nightsOf(trip).map((n) => n.kind)).toEqual(["transport", "transport", "none", "none", "end"]);
+    expect(nightsOf(trip).map((n) => n.kind)).toEqual(["transport", "none", "none", "none", "end"]);
   });
 
   it("gives the same colour to stays with the same name", () => {
@@ -36,5 +36,15 @@ describe("nightsOf", () => {
       ["hongkhao", 0],
       ["pai", 1],
     ]);
+  });
+
+  it("does not take a journey that ends in the evening for a night on board", () => {
+    const at = (startTime: string, durationMin?: number): Item => ({ ...flight("f", startTime), durationMin });
+    const night = (item: Item) => nightsOf(tripWith([[item], []]))[0].kind;
+    expect(night(at("14:30", 60))).toBe("none");
+    expect(night(at("14:30"))).toBe("none"); // no arrival time: not a reason to say there is a bed
+    expect(night(at("22:00", 150))).toBe("none"); // lands at 00:30
+    expect(night(at("14:30", 1140))).toBe("transport"); // lands at 09:30 the next day
+    expect(night(at("22:30"))).toBe("transport");
   });
 });

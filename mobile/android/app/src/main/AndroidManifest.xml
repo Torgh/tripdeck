@@ -67,4 +67,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- To know when there is no connection, and say so. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Reminders to the minute (a car to take back, a meeting point); granted without asking from Android 13. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 </manifest>

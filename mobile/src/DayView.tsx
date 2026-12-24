@@ -12,7 +12,7 @@ import type { Night } from "@/lib/stays";
 import { useStore } from "@/lib/store";
 import { undoable } from "@/lib/undo";
 import { formatDayLabel, formatDuration, formatHm } from "@/lib/time";
-import { beThereBy, fixedDayStart, freshRoute, getLeg, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
+import { beThereBy, endText, fixedDayStart, freshRoute, getLeg, leaveByText, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
 import { vehicleIcon } from "@/lib/transit";
 import {
   meetingText,
@@ -153,7 +153,7 @@ export function DayView({
         {fixed ? (
           <span className="muted small">
             {t("board.starts")} {formatHm(fixed.start)}
-            {fixed.leaveBy !== undefined && ` · ${t("board.leaveBy", { time: formatHm(fixed.leaveBy) })}`}
+            {fixed.leaveBy !== undefined && ` · ${leaveByText(fixed.leaveBy, lang)}`}
           </span>
         ) : (
         <label className="day-start muted small">
@@ -383,7 +383,7 @@ function LegRow({ trip, entry, from }: { trip: Trip; entry: TimelineEntry; from?
         t("board.addLocations")
       )}
       {from && t("phoneDay.from", { place: from })}
-      {entry.leaveBy !== undefined && ` · ${t("board.leaveBy", { time: formatHm(entry.leaveBy) })}`}
+      {entry.leaveBy !== undefined && ` · ${leaveByText(entry.leaveBy, lang)}`}
       {transit?.length ? (
         <ol className="transit">
           {transit.map((s, i) => (
@@ -507,7 +507,7 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
           {entry && (
             <div className="time">
               <span className={entry.fixed ? "fixed" : undefined}>{formatHm(entry.start)}</span>
-              <span className="muted">{formatHm(entry.end)}</span>
+              <span className="muted">{endText(entry)}</span>
             </div>
           )}
           <div className="card-body">

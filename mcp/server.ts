@@ -68,7 +68,7 @@ import { mergeTrips } from "../lib/merge";
 import { ideasByStop, outlineFit, outlineLine, outlineStop, setOutline } from "../lib/outline";
 import { nightsOf } from "../lib/stays";
 import { dayDate, daysBetween, formatDayLabel, formatDuration, formatHm, isoDate, parseHm } from "../lib/time";
-import { computeTripTimeline, durationOf, findBase, freshRoute, getLeg, manualLegMinutes } from "../lib/timeline";
+import { computeTripTimeline, durationOf, endText, findBase, freshRoute, getLeg, manualLegMinutes } from "../lib/timeline";
 import { todoLabel, tripTodos } from "../lib/todo";
 import { transitStepLine } from "../lib/transit";
 import * as ops from "../lib/tripOps";
@@ -452,7 +452,7 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
         }
       }
       lines.push(
-        `${n + 1}. ${itemIcon(item)} ${item.title} [${item.id}] ${e.fixed ? "🔒" : "~"}${formatHm(e.start)}–${formatHm(e.end)} · ${ITEM_TYPE_LABEL[item.type]} · ${itemLine(item)}`,
+        `${n + 1}. ${itemIcon(item)} ${item.title} [${item.id}] ${e.fixed ? "🔒" : "~"}${formatHm(e.start)}–${endText(e)} · ${ITEM_TYPE_LABEL[item.type]} · ${itemLine(item)}`,
       );
       for (const issue of [...e.issues, ...(diveWarnings.get(item.id) ?? [])]) {
         lines.push(`   ${issue.level === "warn" ? "⚠️" : "ℹ️"} ${issue.message}`);
@@ -548,6 +548,7 @@ const cardFields = {
       from: z.string().max(80).optional(),
       to: z.string().max(80).optional(),
       number: z.string().max(40).optional(),
+      airport_min: z.number().int().min(0).max(600).optional().describe("Flights: minutes to be at the airport before departure (120 when not set)"),
       to_place_query: z
         .string()
         .max(200)
@@ -687,7 +688,7 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
     };
   } else if (item.type === "dive" && !item.dive) item.dive = { dives: 2, gas: "air" };
   if (a.transport) {
-    const { to_place_query, to_lat, to_lng, arrival_time, arrival_next_day, ...details } = a.transport;
+    const { to_place_query, to_lat, to_lng, arrival_time, arrival_next_day, airport_min, ...details } = a.transport;
     let toLocation: Location | undefined = item.transport?.toLocation;
     if (to_place_query) {
       const [place] = await searchPlaces(to_place_query, { bias: tripCenter(trip), maxResults: 1 });
@@ -699,6 +700,7 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
       from: keepText(details.from, item.transport?.from),
       to: keepText(details.to, item.transport?.to),
       number: keepText(details.number, item.transport?.number),
+      airportMin: keep(airport_min, item.transport?.airportMin),
       toLocation,
     };
     if (arrival_time) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { routeKey } from "./geo";
 import { tripWith } from "./testUtils";
-import { beThereBy, computeDayTimeline, findBase, fixedDayStart, isOpenDuring } from "./timeline";
+import { beThereBy, computeDayTimeline, endText, findBase, fixedDayStart, isOpenDuring, leaveByText } from "./timeline";
 import { type Trip, legKey, type Item } from "./types";
 
 describe("isOpenDuring", () => {
@@ -231,5 +231,53 @@ describe("when to set off", () => {
     const [entry] = computeDayTimeline(tripWith([[flight]]), 0).entries;
     expect(entry.end).toBe(entry.start);
     expect(entry.issues[0].level).toBe("warn");
+  });
+});
+
+describe("flights", () => {
+  const hotel: Item = { id: "h", type: "stay", title: "Hotel", stay: { nights: 1 }, location: { lat: 0, lng: 0 } };
+  const flight = (startTime: string, extra: Partial<Item> = {}, id = "f"): Item => ({
+    id,
+    type: "transport",
+    title: id,
+    startTime,
+    durationMin: 120,
+    location: { lat: 0, lng: 0.1 },
+    transport: { kind: "flight" },
+    ...extra,
+  });
+  const dayOf = (item: Item) => {
+    const trip = tripWith([[hotel], [item]]);
+    trip.legs[legKey("h", item.id)] = { mode: "BOAT", manualMin: 20 };
+    return computeDayTimeline(trip, 1).entries[0];
+  };
+
+  it("leave time for the airport, the card's own or two hours", () => {
+    expect(dayOf(flight("06:00")).leaveBy).toBe(3 * 60 + 40);
+    expect(dayOf(flight("06:00", { transport: { kind: "flight", airportMin: 60 } })).leaveBy).toBe(4 * 60 + 40);
+    expect(dayOf(flight("06:00", { transport: { kind: "ferry" } })).leaveBy).toBe(5 * 60 + 40);
+    // A meeting time says it already.
+    expect(dayOf(flight("06:00", { meeting: { time: "05:00" } })).leaveBy).toBe(4 * 60 + 40);
+  });
+
+  it("in the small hours are left for the evening before", () => {
+    const { leaveBy } = dayOf(flight("01:00"));
+    expect(leaveBy).toBe(-80);
+    expect(leaveByText(leaveBy!, "en")).toBe("leave by 22:40 (the evening before)");
+  });
+
+  it("warn when there is little time at the airport, but not when changing planes", () => {
+    const sight: Item = { id: "s", type: "place", title: "S", durationMin: 60 };
+    const tight = tripWith([[sight, flight("11:00")]]); // free from 10:00
+    tight.legs[legKey("s", "f")] = { mode: "BOAT", manualMin: 10 };
+    expect(computeDayTimeline(tight, 0).entries[1].issues[0].message).toMatch(/only 50 min before departure – 2h planned/);
+    const change = tripWith([[flight("08:00", {}, "one"), flight("11:00", {}, "two")]]);
+    expect(computeDayTimeline(change, 0).entries[1].issues).toEqual([]);
+  });
+
+  it("without an arrival time say so instead of showing one", () => {
+    const entry = dayOf(flight("14:30", { durationMin: undefined }));
+    expect(endText(entry)).toBe("?");
+    expect(entry.issues[0]).toMatchObject({ level: "warn" });
   });
 });

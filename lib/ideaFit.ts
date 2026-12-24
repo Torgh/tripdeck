@@ -1,11 +1,14 @@
 import { haversineM } from "./geo";
-import { findBase, type DayTimeline } from "./timeline";
+import { dueAt, findBase, type DayTimeline } from "./timeline";
+import { parseHm } from "./time";
 import type { Item, LatLng, Trip } from "./types";
 
 /** Ideas this close to where the day is spent are worth suggesting for it. */
 export const NEAR_KM = 30;
 /** A day whose plan ends by then still has the afternoon free. */
 const FREE_AFTER_MIN = 14 * 60;
+/** On a day that ends with leaving, this much time before setting off is worth filling. */
+const BEFORE_LEAVING_MIN = 4 * 60;
 const MAX_IDEAS = 5;
 
 /** Cards that are not something to do: they don't make a day busy and are not suggested. */
@@ -36,15 +39,19 @@ export function isFreeDay(trip: Trip, tl: DayTimeline): boolean {
  * Where day `dayIndex` is spent: the stay you sleep in that night, the places on the day itself and
  * where its flights and ferries arrive. The stay you wake up in counts only when you sleep there
  * again: on a day you move on, its time to spare is spent at the new place, not the one you left.
+ * On the day you leave for good (the flight home) it counts only with time to spare before setting off.
  * Empty for a day with nothing located.
  */
-function dayPoints(trip: Trip, dayIndex: number): LatLng[] {
+function dayPoints(trip: Trip, { dayIndex, entries }: DayTimeline): LatLng[] {
   const day = trip.days[dayIndex];
   const cards = day.itemIds.map((id) => trip.items[id]).filter((i): i is Item => !!i);
   const morning = findBase(trip, dayIndex);
   const night = findBase(trip, dayIndex + 1);
   const moving = !!night && morning?.id !== night.id;
-  const stays = moving ? [night] : [morning, night];
+  const leaving = night ? undefined : entries.findLast((e) => trip.items[e.itemId]?.type === "transport" && e.fixed);
+  const setOff = leaving && (leaving.leaveBy ?? dueAt(trip.items[leaving.itemId]) ?? leaving.start);
+  const gone = setOff !== undefined && setOff - (parseHm(day.startTime) ?? 9 * 60) < BEFORE_LEAVING_MIN;
+  const stays = moving ? [night] : gone ? [] : [morning, night];
   // A flight or ferry leaves you where it arrives, not at the airport or pier you left from.
   const located = cards.flatMap((i) => (i.type === "transport" ? [i.transport?.toLocation] : [i.location]));
   return [...stays.map((s) => s?.location), ...located].filter((l): l is LatLng => !!l && Number.isFinite(l.lat));
@@ -61,7 +68,7 @@ export function ideasForFreeDays(trip: Trip, timelines: DayTimeline[]): FreeDay[
   if (!ideas.length) return [];
   return timelines.flatMap((tl) => {
     if (!isFreeDay(trip, tl)) return [];
-    const points = dayPoints(trip, tl.dayIndex);
+    const points = dayPoints(trip, tl);
     if (!points.length) return [];
     const near = ideas
       .map((item) => ({ item, km: Math.min(...points.map((p) => haversineM(p, item.location!))) / 1000 }))

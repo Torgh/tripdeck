@@ -8,6 +8,17 @@ import type { ContainerId, Day, Item, Leg, Trip } from "./types";
 
 export { containersOf, createTrip, newDay, newId, parseTripFile } from "./tripOps";
 
+/** How long a deleted trip can be brought back; until then the server keeps it and its vouchers. */
+export const UNDO_REMOVAL_MS = 20_000;
+
+/** A trip just deleted here, with what sync knew about it. */
+interface Removed {
+  trip: Trip;
+  synced?: string;
+  base?: Trip;
+  at: number;
+}
+
 interface State {
   trips: Record<string, Trip>;
   /** updatedAt of each trip as last confirmed by the server (Drive or ~/.tripdeck). */
@@ -16,9 +27,16 @@ interface State {
   bases: Record<string, Trip>;
   /** Trips deleted here that still have to be deleted on the server. */
   deleted: string[];
+  /** Trips deleted here that can still be brought back. */
+  removed: Record<string, Removed>;
 
   saveTrip: (trip: Trip) => void;
   deleteTrip: (tripId: string) => void;
+  /** Deletes a trip, with `UNDO_REMOVAL_MS` to change one's mind. */
+  removeTrip: (tripId: string) => void;
+  restoreTrip: (tripId: string) => void;
+  /** Deletes for good the removed trips whose time to come back is over. */
+  finishRemovals: (now?: number) => void;
   updateTrip: (tripId: string, patch: Partial<Omit<Trip, "id">>) => void;
   addItem: (tripId: string, item: Item, container: ContainerId, index?: number) => void;
   updateItem: (tripId: string, itemId: string, patch: Partial<Item>) => void;
@@ -105,6 +123,7 @@ export const useStore = create<State>()(
         synced: {},
         bases: {},
         deleted: [],
+        removed: {},
         saveTrip: (trip) => set((s) => ({ trips: { ...s.trips, [trip.id]: trip } })),
         deleteTrip: (tripId) =>
           set((s) => {
@@ -113,6 +132,35 @@ export const useStore = create<State>()(
             const { [tripId]: _base, ...bases } = s.bases;
             // Forgotten as synced: a copy sent back from the phone must not look deleted elsewhere.
             return { trips: rest, synced, bases, deleted: known ? [...s.deleted, tripId] : s.deleted };
+          }),
+        removeTrip: (tripId) =>
+          set((s) => {
+            const { [tripId]: trip, ...trips } = s.trips;
+            if (!trip) return s;
+            const { [tripId]: known, ...synced } = s.synced;
+            const { [tripId]: base, ...bases } = s.bases;
+            return { trips, synced, bases, removed: { ...s.removed, [tripId]: { trip, synced: known, base, at: Date.now() } } };
+          }),
+        restoreTrip: (tripId) =>
+          set((s) => {
+            const { [tripId]: back, ...removed } = s.removed;
+            if (!back) return s;
+            return {
+              removed,
+              trips: { ...s.trips, [tripId]: back.trip },
+              synced: back.synced ? { ...s.synced, [tripId]: back.synced } : s.synced,
+              bases: back.base ? { ...s.bases, [tripId]: back.base } : s.bases,
+            };
+          }),
+        finishRemovals: (now = Date.now()) =>
+          set((s) => {
+            const over = Object.values(s.removed).filter((r) => now - r.at >= UNDO_REMOVAL_MS);
+            if (!over.length) return s;
+            const ids = new Set(over.map((r) => r.trip.id));
+            return {
+              removed: Object.fromEntries(Object.entries(s.removed).filter(([id]) => !ids.has(id))),
+              deleted: [...s.deleted, ...over.filter((r) => r.synced).map((r) => r.trip.id)],
+            };
           }),
         updateTrip: (tripId, patch) => mutate(tripId, (t) => ({ ...t, ...patch })),
         addItem: (tripId, item, container, index) => reorder(tripId, (t) => ops.addItem(t, item, container, index)),
@@ -163,8 +211,8 @@ export const useStore = create<State>()(
       name: "tripdeck",
       version: 2,
       storage: throttledLocalStorage(),
-      partialize: (s) => ({ trips: s.trips, synced: s.synced, bases: s.bases, deleted: s.deleted }),
-      migrate: (persisted) => ({ synced: {}, bases: {}, deleted: [], ...(persisted as object) }) as unknown as State,
+      partialize: (s) => ({ trips: s.trips, synced: s.synced, bases: s.bases, deleted: s.deleted, removed: s.removed }),
+      migrate: (persisted) => ({ synced: {}, bases: {}, deleted: [], removed: {}, ...(persisted as object) }) as unknown as State,
       // Rehydrated manually (useHydrated) so the server and first client render match.
       skipHydration: true,
     },

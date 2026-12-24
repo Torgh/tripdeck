@@ -13,7 +13,8 @@ export type Todo =
   | { kind: "booking"; item: Item; status: Exclude<BookingStatus, "confirmed">; dayIndex?: number }
   /** Booked, but the booking number is not on the card yet (e.g. it wasn't in the screenshot). */
   | { kind: "reference"; item: Item; dayIndex: number }
-  | { kind: "night"; dayIndex: number };
+  /** Nights in a row without a bed: `nights` of them, from the one after day `dayIndex`. */
+  | { kind: "night"; dayIndex: number; nights: number };
 
 /** Cards whose booking has a number to show at the desk, the gate or the pier. */
 const REFERENCED: ItemType[] = ["stay", "transport", "rental", "activity", "dive"];
@@ -65,7 +66,11 @@ function unsortedTodos(trip: Trip): Todo[] {
       if (item && missingReference(item)) out.push({ kind: "reference", item, dayIndex: i });
     });
     // An early plan's undated days don't need a bed booked yet.
-    if (nights[i]?.kind === "none" && trip.startDate) out.push({ kind: "night", dayIndex: i });
+    // One entry for nights in a row: a new trip has all of them open.
+    if (trip.startDate && nights[i]?.kind === "none" && nights[i - 1]?.kind !== "none") {
+      const until = nights.findIndex((n, j) => j > i && n.kind !== "none");
+      out.push({ kind: "night", dayIndex: i, nights: (until < 0 ? nights.length : until) - i });
+    }
   });
   trip.ideas.forEach((id) => booking(id));
   return out;
@@ -79,7 +84,10 @@ export function todoLabel(todo: Todo, lang: Lang = "en", now: Date = new Date())
     const params = { country: country.name, title: r.title };
     return (r.dueBy ? t("todo.entryBy", { ...params, date: r.dueBy }) : t("todo.entry", params)) + late;
   }
-  if (todo.kind === "night") return t("todo.night", { day: todo.dayIndex + 1 });
+  if (todo.kind === "night") {
+    const day = todo.dayIndex + 1;
+    return todo.nights > 1 ? t("todo.nights", { from: day, to: day + todo.nights - 1 }) : t("todo.night", { day });
+  }
   if (todo.kind === "reference") return t("todo.noReference", { title: todo.item.title, where: t("todo.day", { day: todo.dayIndex + 1 }) });
   const where = todo.dayIndex === undefined ? t("todo.ideas") : t("todo.day", { day: todo.dayIndex + 1 });
   const label = t(todo.status === "todo" ? "todo.toBook" : "todo.pending", { title: todo.item.title, where });

@@ -56,7 +56,7 @@ const local = () => useStore.getState();
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("tripdeck.syncTarget", "local:");
-  useStore.setState({ trips: {}, synced: {}, bases: {}, deleted: [] });
+  useStore.setState({ trips: {}, synced: {}, bases: {}, deleted: [], removed: {} });
   useSyncState.getState().set({ status: "idle" });
 });
 
@@ -122,6 +122,24 @@ describe("syncNow", () => {
     expect(s.remote).toEqual({});
     expect(local().trips.a).toBeUndefined();
     expect(local().deleted).toEqual([]);
+  });
+
+  it("keeps a removed trip on the server until its undo time is over, and brings it back", async () => {
+    const { remote } = server({ a: trip("a", "1") });
+    await syncNow();
+    local().removeTrip("a");
+    await syncNow();
+    expect(local().trips.a).toBeUndefined();
+    expect(remote.a).toBeDefined();
+    local().restoreTrip("a");
+    expect(local().trips.a).toBeDefined();
+    expect(local().synced.a).toBe("1");
+    local().removeTrip("a");
+    local().finishRemovals(Date.now() + 60_000);
+    expect(local().deleted).toEqual(["a"]);
+    await syncNow();
+    expect(remote.a).toBeUndefined();
+    expect(local().trips.a).toBeUndefined();
   });
 
   it("after switching storage, uploads trips instead of treating them as deleted", async () => {
@@ -197,6 +215,7 @@ describe("store", () => {
         synced: { a: "1" },
         bases: { a: trip("a", "1") },
         deleted: ["z"],
+        removed: {},
       }),
     );
   });

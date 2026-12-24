@@ -273,7 +273,9 @@ export function TripView({ tripId }: { tripId: string | null }) {
       detail: packed.total ? t("packing.progress", packed) : undefined,
       onOpen: () => setDialog({ kind: "packing" }),
     },
-    ...(hasPlaces ? [{ key: "climate", icon: "cloud" as const, label: t("trip.climate"), onOpen: () => setDialog({ kind: "climate" }) }] : []),
+    ...(hasPlaces || trip.destination.trim()
+      ? [{ key: "climate", icon: "cloud" as const, label: t("trip.climate"), onOpen: () => setDialog({ kind: "climate" }) }]
+      : []),
     ...(trip.days.length > 0
       ? [{ key: "summary", icon: "list" as const, label: t("trip.summary"), onOpen: () => setDialog({ kind: "summary" }) },
           { key: "journal", icon: "book" as const, label: t("journal.title"), onOpen: () => setDialog({ kind: "journal" }) }]
@@ -430,7 +432,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
       )}
       {dialog?.kind === "optimize" && <OptimizeDialog trip={trip} dayId={dialog.dayId} ai={ai} onClose={close} />}
       {dialog?.kind === "import" && <ImportDialog trip={trip} ai={ai} onClose={close} />}
-      {dialog?.kind === "settings" && <TripSettings trip={trip} onDeleted={() => router.push("/")} onClose={close} />}
+      {dialog?.kind === "settings" && <TripSettings trip={trip} undoableDelete onDeleted={() => router.push("/")} onClose={close} />}
       {dialog?.kind === "budget" && budget && (
         <BudgetDialog
           trip={trip}
