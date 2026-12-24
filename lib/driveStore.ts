@@ -18,6 +18,7 @@ interface DriveFile {
     startDate?: string;
     days?: string;
     cards?: string;
+    cover?: string;
   };
 }
 
@@ -137,6 +138,7 @@ export class DriveStore implements TripStore {
       destination: f.appProperties?.destination,
       startDate: f.appProperties?.startDate,
       days: f.appProperties?.days ? Number(f.appProperties.days) : undefined,
+      cover: f.appProperties?.cover === "1",
       cards: f.appProperties?.cards ? Number(f.appProperties.cards) : undefined,
     }));
   }
@@ -171,6 +173,7 @@ export class DriveStore implements TripStore {
         // Drive merges appProperties: null removes the date of a trip whose dates were opened again.
         startDate: trip.startDate ?? null,
         days: String(trip.days.length),
+        cover: trip.cover ? "1" : "0",
         cards: String(Object.keys(trip.items).length),
       },
       ...(existing ? {} : { parents: [folder ?? "appDataFolder"] }),

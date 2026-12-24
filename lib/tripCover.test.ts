@@ -1,32 +1,47 @@
 import { describe, expect, it } from "vitest";
-import { demoTrip } from "./demo";
-import { COVER_SKIES, tripCover } from "./tripCover";
-import { createTrip } from "./tripOps";
+import { coverProblem, coverSrc, drawingProblem, MAX_DRAWING } from "./tripCover";
+import type { TripCover } from "./types";
 
-describe("tripCover", () => {
-  it("draws the route inside the tile", () => {
-    const { route } = tripCover(demoTrip());
-    expect(route.length).toBeGreaterThan(3);
-    for (const [x, y] of route) {
-      expect(x).toBeGreaterThanOrEqual(10);
-      expect(x).toBeLessThanOrEqual(38);
-      expect(y).toBeGreaterThanOrEqual(10);
-      expect(y).toBeLessThanOrEqual(38);
-    }
+const cover: TripCover = {
+  sky: ["#fbbf24", "#f97316", "#be185d"],
+  back: '<g transform="translate(1 -2) scale(.8)"><path d="M10 4l.9 12z" fill="#fcd34d"/></g>',
+  front: "",
+};
+
+describe("trip cover", () => {
+  it("puts the scene around the logo", () => {
+    const src = coverSrc(cover);
+    expect(src).toMatch(/^data:image\/svg\+xml,/);
+    const svg = decodeURIComponent(src);
+    expect(svg).toContain(cover.back);
+    expect(svg).toContain('stop-color="#be185d"');
   });
 
-  it("has no route for a trip without places, or with all of them in one spot", () => {
-    const empty = createTrip({ name: "A", destination: "B", startDate: "2027-01-01", days: 2 });
-    expect(tripCover(empty).route).toEqual([]);
-    const demo = demoTrip();
-    for (const item of Object.values(demo.items)) if (item.location) item.location = { lat: 36, lng: 14 };
-    expect(tripCover(demo).route).toEqual([]);
+  it("shows the logo without a cover, or with one that cannot be drawn", () => {
+    expect(coverSrc()).toBe("./trip-thumb.svg");
+    expect(coverSrc({ ...cover, back: "<path" })).toBe("./trip-thumb.svg");
+    expect(coverSrc({ sky: ["red"] } as unknown as TripCover)).toBe("./trip-thumb.svg");
   });
 
-  it("keeps a trip's colours, and gives different trips different ones", () => {
-    const trip = demoTrip();
-    expect(tripCover({ ...trip, name: "Renamed" }).sky).toEqual(tripCover(trip).sky);
-    const skies = new Set(Array.from({ length: 40 }, (_, i) => tripCover({ ...trip, id: `trip-${i}` }).sky));
-    expect(skies.size).toBe(COVER_SKIES.length);
+  it.each([
+    ["<script>alert(1)</script>", "not allowed"],
+    ['<image href="https://example.com/a.png"/>', "not allowed"],
+    ['<path onload="x()" d="M0 0"/>', "not allowed"],
+    ['<path fill="url(#sky)" d="M0 0"/>', "not allowed"],
+    ['<g><path d="M0 0"/>', "not closed"],
+    ["</g>", "closes nothing"],
+    ['<g></g></g><g fill="#fff">', "closes nothing"],
+    ['<path d="M0 0" d="M1 1"/>', "twice"],
+    ["Hello", "not plain SVG"],
+    ["<!-- a --><g/>", "not plain SVG"],
+    [" ".repeat(MAX_DRAWING + 1), "longer"],
+  ])("refuses %s", (svg, why) => {
+    expect(drawingProblem(svg)).toContain(why);
+  });
+
+  it("says which layer is wrong", () => {
+    expect(coverProblem(cover)).toBeUndefined();
+    expect(coverProblem({ ...cover, front: "<b/>" })).toBe("front: <b> is not allowed");
+    expect(coverProblem({ ...cover, sky: ["#fff", "#fff", "red"] })).toContain("sky");
   });
 });

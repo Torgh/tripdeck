@@ -11,6 +11,8 @@ export interface TripSummary {
   startDate?: string;
   days?: number;
   cards?: number;
+  /** Whether it has a picture of its own on the trip list. */
+  cover?: boolean;
 }
 
 export function summaryOf(trip: Trip): Required<Omit<TripSummary, "startDate">> & Pick<TripSummary, "startDate"> {
@@ -22,6 +24,7 @@ export function summaryOf(trip: Trip): Required<Omit<TripSummary, "startDate">> 
     startDate: trip.startDate,
     days: trip.days.length,
     cards: Object.keys(trip.items).length,
+    cover: !!trip.cover,
   };
 }
 

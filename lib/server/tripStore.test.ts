@@ -121,7 +121,7 @@ describe("GoogleDriveStore", () => {
     ]);
     expect(await g.list()).toEqual([
       // What list_trips shows comes with the listing, so it needs no download per trip.
-      { id: "t1", name: "Malta & Gozo", updatedAt: "2026-10-02T00:00:00.000Z", destination: "", startDate: "2026-11-01", days: 0, cards: 0 },
+      { id: "t1", name: "Malta & Gozo", updatedAt: "2026-10-02T00:00:00.000Z", destination: "", startDate: "2026-11-01", days: 0, cards: 0, cover: false },
     ]);
   });
 

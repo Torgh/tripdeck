@@ -80,6 +80,7 @@ describe.skipIf(!bun)("MCP server", () => {
         "save_dive_prep",
         "save_entry_check",
         "search_places",
+        "set_cover",
         "set_entry_done",
         "set_leg",
         "set_outline",
@@ -93,6 +94,20 @@ describe.skipIf(!bun)("MCP server", () => {
     const { prompts } = await client.listPrompts();
     expect(prompts.map((p) => p.name).sort()).toEqual(["entry-requirements", "import-bookings", "plan-day"]);
     expect(client.getInstructions()).toContain("list_trips");
+  });
+
+  it("asks for a picture of a trip without one, and saves only plain shapes", async () => {
+    const created = await ok("create_trip", { name: "Cover test", destination: "Vietnam" });
+    expect(created).toContain("set_cover");
+    const trip_id = idIn(created, /trip_id ([\w-]+)/);
+    expect(await ok("list_trips")).toContain("no picture yet");
+    const sky = ["#fde047", "#fb923c", "#e11d48"];
+    const bad = await call("set_cover", { trip_id, sky, back: "<script>alert(1)</script>" });
+    expect(bad).toMatchObject({ isError: true, text: expect.stringContaining("<script> is not allowed") });
+    await ok("set_cover", { trip_id, sky, back: '<circle cx="8" cy="20" r="6" fill="#047857"/>' });
+    expect(await ok("get_trip", { trip_id })).not.toContain("set_cover");
+    expect(await ok("list_trips")).not.toContain("no picture yet");
+    fs.rmSync(path.join(home, "trips", `${trip_id}.json`));
   });
 
   it("plans a trip end to end and flags flying too soon after diving", async () => {

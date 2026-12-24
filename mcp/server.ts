@@ -100,7 +100,8 @@ import {
   type Location,
   type RentalVehicle,
   type TourStop,
-  type Trip, type PackGroup } from "../lib/types";
+  type Trip, type TripCover, type PackGroup } from "../lib/types";
+import { coverProblem, MAX_DRAWING } from "../lib/tripCover";
 import { bookingChoices } from "../lib/sharedBooking";
 import { mainPayerOf, isTravellerUsed, travellerNamed, travellersOf, tripSplit } from "../lib/split";
 import { withJournalNote } from "../lib/journal";
@@ -110,6 +111,7 @@ The user sees every change live on a drag-and-drop board with a map, so make cha
 
 How to work:
 - Start with list_trips / get_trip. Refer to cards by their item_id. Days are numbered from 1; day 0 means Ideas.
+- Trip pictures: every trip has a small picture on the trip list – the TripDeck logo in a scene of the trip's region. When you create a trip, or list_trips / get_trip says one has no picture yet, draw it with set_cover without being asked (after what the user asked for).
 - Notes: get_trip shows only the start of long notes. To change part of them use update_item notes_edit (or notes_append to add a line), which keeps the rest; read them whole with get_item first. Never rewrite notes you have not seen whole.
 - Early plans: a trip can start with its dates open – no start_date, perhaps no days, only Ideas and a rough timing ("spring 2027, about 10 days"). When the user is only starting to think about a trip, create it that way (create_trip without start_date), sketch the route in broad strokes with set_outline (regions and days in each, e.g. Hanoi 3 → Ha Long Bay 2 → Hoi An 4), collect places as Ideas, and fill in timing, days and finally the dates with update_trip as the plan firms up. Without dates there are no weekdays, so opening days and entry deadlines cannot be checked yet – say so. The climate tool shows the typical weather month by month in each region, to help choose when to go.
 - To find places use search_places (by name) or nearby_places (what is around a card). Prefer adding cards with place_query so they get coordinates and a map pin.
@@ -386,6 +388,9 @@ function datesLine(trip: Trip): string {
   return `${trip.startDate} → ${isoDate(dayDate(trip.startDate, trip.days.length - 1))} (${days})`;
 }
 
+/** Asks Claude for the picture; the app itself cannot draw one. */
+const NO_COVER = "No picture yet, only the logo: draw one with set_cover now, without asking.";
+
 function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
   const timelines = computeTripTimeline(trip);
   const diveWarnings = mergeIssues(computeDiveWarnings(trip, timelines), computeClockNotes(trip, timelines));
@@ -398,6 +403,7 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
     `# ${trip.name} [trip_id ${trip.id}]`,
     `${trip.destination} · ${datesLine(trip)} · default travel: ${MODE_LABEL[trip.defaultMode]}${rentsDefault ? " while rented, 🚗 Car otherwise" : ""}`,
     `Interests: ${trip.interests || "not set"}`,
+    ...(trip.cover ? [] : [NO_COVER]),
     "",
   );
   if (!trip.startDate) {
@@ -826,8 +832,9 @@ server.registerTool(
         .sort((a, b) => (a.startDate ?? "~").localeCompare(b.startDate ?? "~"))
         .map(
           (t) =>
-            `- ${t.name} [trip_id ${t.id}] · ${t.destination ?? ""} · ${t.startDate ? `${t.startDate}, ${t.days} days` : `dates open${t.days ? `, ${t.days} undated days` : ""}`} · ${t.cards} cards`,
+            `- ${t.name} [trip_id ${t.id}] · ${t.destination ?? ""} · ${t.startDate ? `${t.startDate}, ${t.days} days` : `dates open${t.days ? `, ${t.days} undated days` : ""}`} · ${t.cards} cards${t.cover ? "" : " · no picture yet"}`,
         ),
+      ...(trips.some((t) => !t.cover) ? [NO_COVER] : []),
     ].join("\n");
   }),
 );
@@ -914,7 +921,7 @@ server.registerTool(
       defaultMode: a.default_mode,
     });
     await exclusive(() => store().put(trip));
-    return `Created "${trip.name}" [trip_id ${trip.id}]: ${datesLine(trip)}.`;
+    return `Created "${trip.name}" [trip_id ${trip.id}]: ${datesLine(trip)}. ${NO_COVER}`;
   }),
 );
 
@@ -1035,7 +1042,38 @@ server.registerTool(
       }
       return next;
     });
-    return `Updated. "${trip.name}": ${datesLine(trip)}.`;
+    const moved = a.destination && trip.cover ? " If this is another region, draw its picture again with set_cover." : "";
+    return `Updated. "${trip.name}": ${datesLine(trip)}.${moved}`;
+  }),
+);
+
+server.registerTool(
+  "set_cover",
+  {
+    title: "Draw the trip's picture",
+    description: `Draws the trip's picture on the trip list, on the computer and the phone: the TripDeck logo (deck of cards with a pin, sea) in a scene with one to three motifs typical of the trip's region – a landmark, a boat, a plant, a landscape people recognise at once. TripDeck adds the cards and the sea; you draw what is around them. Replaces the picture there is.
+
+The tile is 48 × 48 (y down) and is shown at 48 pixels: few, large, flat shapes in 2–3 shades each, no outlines, no text. Layers, bottom to top: sky, back, sea (from y 36 down), cards (x 20–41, y 9–33), nearer sea (from y 41 down), front.
+- sky: three colours top to bottom, a sunset or the region's own light, strong enough for the white cards.
+- back: the main motif, standing on the water line (draw it down to y 40) in the free space left of the cards, x 0–20 and y 4–40; lower hills may also show on the right, x 38–48.
+- front: something on the water or the shore, y 26–47, left or along the bottom, not over the pin (x 31–38, y 11–20). May be empty.
+Shapes: path, rect, circle, ellipse, line, polyline, polygon, g. Colours are hex. No style, class, id, gradients or images. At most ${MAX_DRAWING} characters a layer.
+
+Example, Thailand (golden chedi, long-tail boat): sky ["#fbbf24","#f97316","#be185d"], back '<path d="M10 4l.9 12c.3 3 1.3 4 2.6 6.300c1.300 2.300 1.900 4.700 2 6.700H4.500c.1-2 .7-4.400 2-6.700C7.800 20 8.800 19 9.100 16z" fill="#fcd34d"/><path d="M10 4l.9 12c.3 3 1.300 4 2.600 6.300c1.300 2.300 1.900 4.700 2 6.700H10z" fill="#f59e0b"/><path d="M3.400 29h13.200v2.500H3.400z" fill="#fde68a"/><path d="M2 31.500h16V34H2z" fill="#fbbf24"/><path d="M.5 34h19v6H.5z" fill="#fde68a"/>', front '<path d="M3 39.500c9 2.600 21 2.600 29.500.4 3.400-.9 5.600-3.400 7-7.400l1.600.5c-.8 5.600-3 9.700-6.300 11.500H9.500C6.300 43.500 4.200 41.700 3 39.500z" fill="#7c2d12"/><path d="M3 39.500c9 2.600 21 2.600 29.500.4l-.5 1.500c-8.500 2-19.500 2-28-.4z" fill="#fdba74"/>'.`,
+    inputSchema: {
+      trip_id: tripId,
+      sky: z.array(z.string()).length(3).describe("Hex colours, top to bottom"),
+      back: z.string().max(MAX_DRAWING).describe("SVG shapes behind the cards"),
+      front: z.string().max(MAX_DRAWING).default("").describe("SVG shapes in front of them"),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
+  tool(async ({ trip_id, sky, back, front }) => {
+    const cover: TripCover = { sky: sky as TripCover["sky"], back, front };
+    const problem = coverProblem(cover);
+    if (problem) throw new HttpError(400, `The picture was not saved – ${problem}.`);
+    const trip = await updateTrip(trip_id, (t) => ({ ...t, cover }));
+    return `Saved the picture of "${trip.name}".`;
   }),
 );
 

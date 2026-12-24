@@ -446,6 +446,16 @@ export interface JournalEntry {
   note: string;
 }
 
+/** The region's scene around the logo on the trip list, drawn by Claude (lib/tripCover.ts). */
+export interface TripCover {
+  /** The sky's colours, top to bottom. */
+  sky: [string, string, string];
+  /** SVG shapes behind the deck of cards, in a 48 × 48 tile. */
+  back: string;
+  /** SVG shapes in front of it, on the water. */
+  front: string;
+}
+
 export interface Trip {
   id: string;
   name: string;
@@ -459,6 +469,8 @@ export interface Trip {
   timing?: string;
   /** The route in broad strokes – regions and days in each – for an early plan. */
   outline?: OutlineStop[];
+  /** Its picture on the trip list; the logo without it. */
+  cover?: TripCover;
   /** Free text the AI uses to tailor suggestions, e.g. "snorkeling, viewpoints, local food". */
   interests: string;
   defaultMode: TravelMode;

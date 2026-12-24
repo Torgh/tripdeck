@@ -15,6 +15,7 @@ export function mergeTrips(base: Trip, local: Trip, remote: Trip): Trip {
     startDate: pick(base.startDate, local.startDate, remote.startDate),
     timing: pick(base.timing, local.timing, remote.timing),
     outline: pick(base.outline, local.outline, remote.outline),
+    cover: pick(base.cover, local.cover, remote.cover),
     interests: pick(base.interests, local.interests, remote.interests),
     defaultMode: pick(base.defaultMode, local.defaultMode, remote.defaultMode),
     budget: pick(base.budget, local.budget, remote.budget),
