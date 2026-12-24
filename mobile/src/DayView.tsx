@@ -548,19 +548,21 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
           </div>
           {details && <span className="chevron" aria-hidden>{open ? "▴" : "▾"}</span>}
         </button>
-        {/* Navigate and the menu under each other, so the title keeps the card's width. */}
+        {/* The place on the map and the way there, both always in view as on the web; the menu under them. */}
         <div className="card-side">
-          {/* The next card keeps its big buttons below; the pin stays beside them as an icon. */}
-          {pin && next && (
-            <a className="nav-btn pin-btn" href={pin} target="_blank" rel="noreferrer" aria-label={t("phoneDay.showOnMap", { title: item.title })}>
-              <Icon name="pin" size={20} />
-            </a>
-          )}
-          {nav && !next && (
-            <a className="nav-btn" href={nav} target="_blank" rel="noreferrer" aria-label={t("phoneDay.navigate", { title: item.title })}>
-              <Icon name="navigate" size={20} />
-            </a>
-          )}
+          <div className="card-go">
+            {pin && (
+              <a className="nav-btn pin-btn" href={pin} target="_blank" rel="noreferrer" aria-label={t("phoneDay.showOnMap", { title: item.title })}>
+                <Icon name="pin" size={20} />
+              </a>
+            )}
+            {/* The next card has a big Navigate button below. */}
+            {nav && !next && (
+              <a className="nav-btn" href={nav} target="_blank" rel="noreferrer" aria-label={t("phoneDay.navigate", { title: item.title })}>
+                <Icon name="navigate" size={20} />
+              </a>
+            )}
+          </div>
           <button className="tool-icon" aria-label={t("phone.cardMenu", { title: item.title })} onClick={() => onMenu(item.id)}>
             <Icon name="more" size={18} />
           </button>
