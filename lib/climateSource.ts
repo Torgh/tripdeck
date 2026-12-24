@@ -24,10 +24,10 @@ export async function fetchClimate(url: string): Promise<MonthClimate[]> {
   try {
     res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
   } catch {
-    throw new HttpError(503, "Climate data is unavailable (offline?).");
+    throw new HttpError(503, "Climate data is unavailable (offline?).", "offline");
   }
-  if (!res.ok) throw new HttpError(502, `Climate data is unavailable (${res.status}).`);
+  if (!res.ok) throw new HttpError(502, `Climate data is unavailable (${res.status}).`, "failed");
   const { daily } = (await res.json()) as { daily?: DailyWeather };
-  if (!daily?.time?.length) throw new HttpError(502, "Climate data came back empty.");
+  if (!daily?.time?.length) throw new HttpError(502, "Climate data came back empty.", "failed");
   return monthlyClimate(daily);
 }

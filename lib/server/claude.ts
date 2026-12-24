@@ -24,7 +24,7 @@ export function aiConfigured(): boolean {
 function getClient(): Anthropic {
   const key = readConfig().anthropicApiKey;
   if (!key) {
-    throw new HttpError(503, "In-app AI needs an Anthropic API key (Settings). Or plan through Claude via MCP.");
+    throw new HttpError(503, "In-app AI needs an Anthropic API key (Settings). Or plan through Claude via MCP.", "aiKey");
   }
   // Re-create the client when the key is changed in Settings.
   if (client?.key !== key) client = { key, anthropic: new Anthropic({ apiKey: key }) };
@@ -50,16 +50,16 @@ async function call<T>(fn: () => Promise<T>): Promise<T> {
   } catch (err) {
     if (err instanceof Anthropic.AnthropicError || err instanceof HttpError || !(err instanceof Error)) throw err;
     console.error("Claude request failed before reaching the API:", err);
-    throw new HttpError(503, "Claude is not configured on the server – set ANTHROPIC_API_KEY.");
+    throw new HttpError(503, "Claude is not configured on the server – set ANTHROPIC_API_KEY.", "aiKey");
   }
 }
 
 function assertUsable(message: Anthropic.Beta.BetaMessage) {
   if (message.stop_reason === "refusal") {
-    throw new HttpError(422, "Claude declined this request. Try rephrasing it.");
+    throw new HttpError(422, "Claude declined this request. Try rephrasing it.", "aiDeclined");
   }
   if (message.stop_reason === "max_tokens") {
-    throw new HttpError(502, "Claude's answer was cut off. Try a smaller request.");
+    throw new HttpError(502, "Claude's answer was cut off. Try a smaller request.", "aiCut");
   }
 }
 
@@ -72,10 +72,10 @@ function parseJsonOutput<S extends z.ZodType>(message: Anthropic.Beta.BetaMessag
   try {
     json = JSON.parse(text);
   } catch {
-    throw new HttpError(502, "Claude returned an unreadable answer. Please try again.");
+    throw new HttpError(502, "Claude returned an unreadable answer. Please try again.", "aiUnreadable");
   }
   const parsed = schema.safeParse(json);
-  if (!parsed.success) throw new HttpError(502, "Claude's answer did not match the expected format.");
+  if (!parsed.success) throw new HttpError(502, "Claude's answer did not match the expected format.", "aiUnreadable");
   return parsed.data;
 }
 

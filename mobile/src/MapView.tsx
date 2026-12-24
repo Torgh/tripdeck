@@ -5,10 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { onDark } from "@/lib/colors";
 import { fitPoints, pinClass, screenShifts, syncPins, type MapLayers, type Marker } from "@/lib/mapLayers";
 import type { LatLng } from "@/lib/types";
-import { chooseBasemap, isDark, offlineStyle, type Basemap } from "./basemap";
+import { chooseBasemap, isDark, keptBasemap, offlineStyle, type Basemap } from "./basemap";
+import { PROTOCOL, readKept } from "./offlineMap";
 
 // MapLibre can't find its worker from inside a bundle; ship it as an asset of the app.
 maplibregl.setWorkerUrl(workerUrl);
+// The trip's own map, kept on the phone (offlineMap.ts).
+maplibregl.addProtocol(PROTOCOL, readKept);
 
 const toLngLat = (p: LatLng): [number, number] => [p.lng, p.lat];
 const COPYRIGHT_DELAY_MS = 500;
@@ -20,6 +23,7 @@ interface Pin {
 }
 
 interface Props {
+  tripId: string;
   layers: MapLayers;
   /** Changes when the map should frame its stops again (another day, or the pane was resized). */
   fitKey: string;
@@ -27,7 +31,7 @@ interface Props {
   onPinTap: (marker: Marker) => void;
 }
 
-export function MapView({ layers, fitKey, highlightId, onPinTap }: Props) {
+export function MapView({ tripId, layers, fitKey, highlightId, onPinTap }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const pinsRef = useRef(new Map<string, Pin>());
@@ -85,16 +89,25 @@ export function MapView({ layers, fitKey, highlightId, onPinTap }: Props) {
       addLegLayers(map);
       setLegs(map, layersRef.current);
     });
-    // A tile server that can't be reached, or never answers: keep the plain background.
-    const giveUp = () => {
-      if (!waiting) return;
-      waiting = false;
-      map.setStyle(offlineStyle(), { diff: false });
-    };
-    map.on("error", giveUp);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
     let basemap: Basemap | undefined;
+    const show = (chosen: Basemap | undefined) => {
+      clearTimeout(timer);
+      basemap = chosen;
+      setGoogleCopyright(chosen?.google && "Google");
+      waiting = !!chosen && !chosen.kept;
+      map.setStyle(chosen?.style ?? offlineStyle(), { diff: false });
+      if (waiting) timer = setTimeout(giveUp, 8000);
+      if (chosen?.google) updateCopyright();
+    };
+    // A tile server that can't be reached, or never answers: the map kept on the phone, or the plain background.
+    const giveUp = () => {
+      if (!waiting) return;
+      waiting = false;
+      void keptBasemap(tripId).then((kept) => !cancelled && show(kept));
+    };
+    map.on("error", giveUp);
 
     const updateCopyright = () => {
       if (!basemap?.google) return;
@@ -111,29 +124,27 @@ export function MapView({ layers, fitKey, highlightId, onPinTap }: Props) {
       copyrightTimer = setTimeout(updateCopyright, COPYRIGHT_DELAY_MS);
     });
 
-    void chooseBasemap().then((chosen) => {
-      if (cancelled || typeof chosen.style !== "string" && !chosen.google) return; // offline: stay as is
-      basemap = chosen;
-      waiting = true;
-      map.setStyle(chosen.style, { diff: false });
-      timer = setTimeout(giveUp, 8000);
-      if (chosen.google) {
-        setGoogleCopyright("Google");
-        updateCopyright();
-      }
-    });
+    const load = () => void chooseBasemap(tripId).then((chosen) => !cancelled && chosen && show(chosen));
+    load();
+    // The connection comes and goes on the way. Without a kept map, the tiles already on the screen stay.
+    const onOnline = () => (!basemap || basemap.kept) && load();
+    const onOffline = () => void keptBasemap(tripId).then((kept) => !cancelled && kept && !navigator.onLine && show(kept));
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
 
     mapRef.current = map;
     const pins = pinsRef.current;
     return () => {
       cancelled = true;
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
       clearTimeout(timer);
       clearTimeout(copyrightTimer);
       map.remove();
       mapRef.current = null;
       pins.clear();
     };
-  }, []);
+  }, [tripId]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -181,9 +192,15 @@ export function MapView({ layers, fitKey, highlightId, onPinTap }: Props) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    map.resize();
-    const bounds = boundsOf(layersRef.current);
-    if (bounds) map.fitBounds(bounds, { padding: 40, maxZoom: 14, duration: 0 });
+    const fit = () => {
+      map.resize();
+      const bounds = boundsOf(layersRef.current);
+      if (bounds) map.fitBounds(bounds, { padding: 40, maxZoom: 14, duration: 0 });
+    };
+    fit();
+    // Again once the pane has finished opening (0.2 s in app.css): until then it is only a few pixels high.
+    const opened = setTimeout(fit, 250);
+    return () => clearTimeout(opened);
   }, [fitKey]);
 
   // A card tapped in the list: bring its pin into view.

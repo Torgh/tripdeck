@@ -18,11 +18,11 @@ export const POST = handle<Ctx>(async (req, { params }) => {
   const query = new URL(req.url).searchParams;
   const name = (query.get("name") ?? "").trim().slice(0, 160) || "voucher";
   const type = voucherType({ name, type: req.headers.get("content-type") ?? undefined });
-  if (!type) throw new HttpError(415, "Only pictures and PDFs can be added.");
-  if (Number(req.headers.get("content-length")) > MAX_VOUCHER_BYTES) throw new HttpError(413, "That file is too big (over 25 MB).");
+  if (!type) throw new HttpError(415, "Only pictures and PDFs can be added.", "fileType");
+  if (Number(req.headers.get("content-length")) > MAX_VOUCHER_BYTES) throw new HttpError(413, "That file is too big (over 25 MB).", "fileSize");
   const content = new Blob([await req.arrayBuffer()], { type });
-  if (content.size > MAX_VOUCHER_BYTES) throw new HttpError(413, "That file is too big (over 25 MB).");
-  if (!content.size) throw new HttpError(400, "The file is empty.");
+  if (content.size > MAX_VOUCHER_BYTES) throw new HttpError(413, "That file is too big (over 25 MB).", "fileSize");
+  if (!content.size) throw new HttpError(400, "The file is empty.", "fileEmpty");
   const voucher = await voucherStore().put(
     { id: randomUUID(), tripId, itemId: query.get("item") ?? "", name, type, addedAt: new Date().toISOString() },
     content,

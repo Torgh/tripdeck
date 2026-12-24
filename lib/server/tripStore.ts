@@ -141,7 +141,7 @@ export async function cloudFetch(url: string, init: RequestInit = {}): Promise<R
   try {
     res = await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` }, cache: "no-store" });
   } catch {
-    throw new HttpError(503, `${label} is unreachable – are you online?`);
+    throw new HttpError(503, `${label} is unreachable – are you online?`, "cloudOffline");
   }
   if (!res.ok && res.status !== 404) {
     const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };

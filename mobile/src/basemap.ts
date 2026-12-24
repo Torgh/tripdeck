@@ -1,6 +1,7 @@
 import type { StyleSpecification } from "maplibre-gl";
 import { currentTheme } from "@/lib/useTheme";
 import { GOOGLE_KEY } from "./googleKey";
+import { keptStyle } from "./offlineMap";
 
 /**
  * Which map is drawn under the pins: Google's tiles when the build has a Google Maps key (the
@@ -67,13 +68,22 @@ async function googleSession(key: string): Promise<string> {
 }
 
 export interface Basemap {
+  /** From the phone, not the network. */
+  kept?: true;
   style: StyleSpecification | string;
   /** Google's tiles must show Google's logo and the copyright for the area in view. */
   google?: { copyright: (bounds: { north: number; south: number; east: number; west: number }, zoom: number) => Promise<string> };
 }
 
-export async function chooseBasemap(): Promise<Basemap> {
-  if (!navigator.onLine) return { style: offlineStyle() };
+/** The map kept on the phone for this trip, if there is one. */
+export async function keptBasemap(tripId: string): Promise<Basemap | undefined> {
+  const style = await keptStyle(tripId, isDark()).catch(() => undefined);
+  return style && { style, kept: true };
+}
+
+/** Undefined offline without a kept map: the plain background stays. */
+export async function chooseBasemap(tripId: string): Promise<Basemap | undefined> {
+  if (!navigator.onLine) return keptBasemap(tripId);
   if (GOOGLE_KEY) {
     try {
       const key = encodeURIComponent(GOOGLE_KEY);

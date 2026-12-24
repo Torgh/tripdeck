@@ -34,6 +34,8 @@ import { remindersOf } from "./notify";
 import { RemindersView } from "./RemindersView";
 import { DayView, IdeasView, type PlanActions } from "./DayView";
 import type { Dialog } from "./TripDialogs";
+import { useMapPacks } from "./offlineMap";
+import { useOnline } from "./useOnline";
 import { syncVouchers, useVoucherSyncFor } from "./voucherSync";
 import { journalPhotosOf } from "@/lib/journal";
 import { AfterTrip } from "@/components/AfterTrip";
@@ -208,6 +210,9 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
   const packed = packingProgress(trip);
   const { byItem: attachments, reload: reloadAttachments } = useAttachments(trip.id);
   useVoucherSyncFor(trip.id);
+  const online = useOnline();
+  const mapKept = useMapPacks((s) => !!s.packs[trip.id]);
+  const hasPlaces = Object.values(trip.items).some((i) => i.location);
   const [attachFor, setAttachFor] = useState<string>();
   const attach = useMemo(
     () => ({ count: (itemId: string) => attachments.get(itemId)?.length ?? 0, open: setAttachFor }),
@@ -437,7 +442,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
           <section className={`map-pane ${mapMode}`} aria-label={t("phone.mapOfDay")}>
             <div className="map-frame">
               <Suspense fallback={<div className="map" />}>
-                <MapView layers={layers} fitKey={`${selected}|${mapMode}|${landscape}`} highlightId={highlightId} onPinTap={onPinTap} />
+                <MapView tripId={trip.id} layers={layers} fitKey={`${selected}|${mapMode}|${landscape}`} highlightId={highlightId} onPinTap={onPinTap} />
               </Suspense>
             </div>
             {mapMode === "full" && pinned && (
@@ -490,6 +495,11 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
           onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
           onTouchEnd={onTouchEnd}
         >
+          {!online && (
+            <p className="strip offline" role="status">
+              <Icon name="cloud" size={14} /> {t(mapKept ? "offline.withMap" : "offline.note")}
+            </p>
+          )}
           {selected === REMINDERS_TAB ? (
             <RemindersView reminders={reminders} onDay={select} />
           ) : selected === ENTRY_TAB ? (
@@ -576,6 +586,12 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
                   { icon: "edit", label: t("trip.tripSettings"), onSelect: () => setDialog({ kind: "settings" }) },
                   { icon: "map", label: t("outline.title").replace(/^\P{L}+/u, ""), onSelect: () => setDialog({ kind: "outline" }) },
                   { icon: "cloud", label: t("trip.climate"), onSelect: () => setDialog({ kind: "climate" }) },
+                  hasPlaces && {
+                    icon: "import",
+                    label: t("offlineMap.title"),
+                    hint: t(mapKept ? "offlineMap.onPhone" : "offlineMap.menuHint"),
+                    onSelect: () => setDialog({ kind: "offlineMap" }),
+                  },
                 ],
               },
               {

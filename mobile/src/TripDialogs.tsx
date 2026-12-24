@@ -16,6 +16,7 @@ import type { DayTimeline } from "@/lib/timeline";
 import type { Todo } from "@/lib/todo";
 import type { ContainerId, Trip } from "@/lib/types";
 import { AskClaudeDialog } from "./AskClaudeDialog";
+import { OfflineMapDialog } from "./OfflineMapDialog";
 import { PhoneJournal } from "./PhoneJournal";
 import { ExpenseDialog } from "@/components/ExpenseForm";
 
@@ -25,7 +26,7 @@ export type Dialog =
   | { kind: "optimize"; dayId: string }
   | { kind: "budget"; atSplit?: boolean }
   | { kind: "ask" | "journal" | "expense"; day?: number }
-  | { kind: "settings" | "todo" | "entry" | "climate" | "summary" | "outline" | "share" | "packing" };
+  | { kind: "settings" | "todo" | "entry" | "climate" | "summary" | "outline" | "share" | "packing" | "offlineMap" };
 
 /**
  * The desktop app's own dialogs (components/), full screen on the phone (dialogs.css). In-app AI needs
@@ -83,6 +84,8 @@ export function TripDialogs({
       return <PackingDialog trip={trip} onClose={close} />;
     case "journal":
       return <PhoneJournal trip={trip} day={dialog.day} onClose={close} />;
+    case "offlineMap":
+      return <OfflineMapDialog trip={trip} onClose={close} />;
     case "climate":
       return <ClimateDialog trip={trip} onClose={close} />;
     case "summary":

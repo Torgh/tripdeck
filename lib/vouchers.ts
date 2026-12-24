@@ -61,7 +61,7 @@ export function assertVoucher(info: VoucherInfo) {
   assertTripId(info.tripId);
   assertVoucherId(info.id);
   if (!ITEM_ID.test(info.itemId)) throw new HttpError(400, "Invalid card id.");
-  if (!Object.values(TYPES).includes(info.type)) throw new HttpError(415, "Only pictures and PDFs can be added.");
+  if (!Object.values(TYPES).includes(info.type)) throw new HttpError(415, "Only pictures and PDFs can be added.", "fileType");
 }
 
 const DRIVE = "https://www.googleapis.com/drive/v3/files";

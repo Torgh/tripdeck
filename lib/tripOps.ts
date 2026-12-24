@@ -1,3 +1,4 @@
+import { HttpError } from "./server/errors";
 import { nanoid } from "nanoid";
 import { computeTripTimeline } from "./timeline";
 import { IDEAS, type ContainerId, type Day, type Item, type TravelMode, type Trip } from "./types";
@@ -54,7 +55,7 @@ function isNamedOrDated(t: Partial<Trip>): boolean {
 export function parseTripFile(json: unknown, { keepId = false } = {}): Trip {
   const t = json as Partial<Trip>;
   if (!t || typeof t !== "object" || !Array.isArray(t.days) || typeof t.items !== "object" || !isNamedOrDated(t)) {
-    throw new Error("This file is not a TripDeck trip export.");
+    throw new HttpError(400, "This file is not a TripDeck trip export.", "notATrip");
   }
   const kept = keepId && typeof t.id === "string" && t.id !== "";
   return {

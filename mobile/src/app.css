@@ -1936,3 +1936,11 @@ select.paid-by {
 body:has(.trips-bar) .toast {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
 }
+
+/* No connection: what still works. */
+.strip.offline {
+  margin: 0 0 10px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+}

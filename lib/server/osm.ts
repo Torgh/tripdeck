@@ -18,10 +18,10 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(url, { ...init, headers: { ...HEADERS, ...init?.headers }, cache: "no-store" });
   } catch {
-    throw new HttpError(503, "OpenStreetMap services are unreachable – are you online?");
+    throw new HttpError(503, "OpenStreetMap services are unreachable – are you online?", "offline");
   }
-  if (res.status === 429) throw new HttpError(503, "OpenStreetMap service is busy – try again in a minute.");
-  if (!res.ok) throw new HttpError(502, `OpenStreetMap service error ${res.status}`);
+  if (res.status === 429) throw new HttpError(503, "OpenStreetMap service is busy – try again in a minute.", "busy");
+  if (!res.ok) throw new HttpError(502, `OpenStreetMap service error ${res.status}`, "failed");
   return (await res.json()) as T;
 }
 
@@ -304,7 +304,7 @@ async function overpass(query: string): Promise<{ elements?: OverpassElement[] }
       lastError = err;
     }
   }
-  throw lastError instanceof HttpError ? new HttpError(503, "Nearby search (Overpass) is busy – try again shortly.") : lastError;
+  throw lastError instanceof HttpError ? new HttpError(503, "Nearby search (Overpass) is busy – try again shortly.", "busy") : lastError;
 }
 
 // ---------- Routing (OSRM, FOSSGIS servers) ----------
@@ -318,7 +318,7 @@ const OSRM_PROFILE: Partial<Record<RoutableMode, string>> = {
 
 function osrmBase(mode: RoutableMode): string {
   const profile = OSRM_PROFILE[mode];
-  if (!profile) throw new HttpError(404, "Public-transport routing needs a Google Maps key; using an estimate.");
+  if (!profile) throw new HttpError(404, "Public-transport routing needs a Google Maps key; using an estimate.", "transitKey");
   return `https://routing.openstreetmap.de/${profile}`;
 }
 
@@ -329,7 +329,7 @@ export async function osmRoute(origin: LatLng, destination: LatLng, mode: Routab
     `${osrmBase(mode)}/route/v1/driving/${coord(origin)};${coord(destination)}?overview=full&geometries=polyline`,
   );
   const route = data.routes?.[0];
-  if (data.code !== "Ok" || !route) throw new HttpError(404, `No ${mode.toLowerCase()} route found between these places.`);
+  if (data.code !== "Ok" || !route) throw new HttpError(404, `No ${mode.toLowerCase()} route found between these places.`, "noRoute");
   return { durationSec: route.duration, distanceM: route.distance, polyline: route.geometry };
 }
 
@@ -337,7 +337,7 @@ export async function osmMatrix(points: LatLng[], mode: RoutableMode): Promise<(
   const data = await getJson<{ code: string; durations?: (number | null)[][] }>(
     `${osrmBase(mode)}/table/v1/driving/${points.map(coord).join(";")}?annotations=duration`,
   );
-  if (data.code !== "Ok" || !data.durations) throw new HttpError(502, "Routing matrix unavailable.");
+  if (data.code !== "Ok" || !data.durations) throw new HttpError(502, "Routing matrix unavailable.", "failed");
   return data.durations.map((row) => row.map((s) => (s == null ? null : s / 60)));
 }
 
@@ -350,6 +350,6 @@ export async function osmElevations(points: LatLng[]): Promise<number[]> {
   const data = await getJson<{ elevation?: number[] }>(
     `https://api.open-meteo.com/v1/elevation?latitude=${latitude}&longitude=${longitude}`,
   );
-  if (data.elevation?.length !== points.length) throw new HttpError(502, "Elevation unavailable.");
+  if (data.elevation?.length !== points.length) throw new HttpError(502, "Elevation unavailable.", "failed");
   return data.elevation;
 }
