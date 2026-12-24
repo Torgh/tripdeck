@@ -221,8 +221,10 @@ body:has(.home)::before {
   gap: 14px;
   margin: 16px 0 20px;
 }
-/* Each trip is a deck of cards, like the logo: two tilted cards peek out behind it. */
+/* Each trip is a deck of cards, like the logo: two tilted cards peek out behind it.
+   The tilt is set by how far a corner moves, not by an angle, so a wide tile's deck stays clear of the next one. */
 .trip-deck {
+  container-type: inline-size;
   position: relative;
 }
 .trip-deck::before,
@@ -235,11 +237,11 @@ body:has(.home)::before {
   background: var(--surface);
 }
 .trip-deck::before {
-  transform: rotate(-2.5deg) translate(-2px, 3px);
+  transform: translate(-2px, 2px) rotate(atan2(-6px, 50cqw));
   opacity: 0.55;
 }
 .trip-deck::after {
-  transform: rotate(-1.2deg) translate(-1px, 1px);
+  transform: translate(-1px, 1px) rotate(atan2(-3px, 50cqw));
   opacity: 0.8;
 }
 .trip-tile {
