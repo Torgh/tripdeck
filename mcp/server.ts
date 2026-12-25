@@ -1709,7 +1709,7 @@ server.registerTool(
       `${s.days} days, ${s.nights} nights in ${s.stays} stays · ${s.places} places, meals and activities`,
       s.dives ? `${s.dives} dives on ${s.diveDays} days` : "",
       `${s.flights} flights, ${s.ferries} ferries / boats, ${s.trains} trains`,
-      km ? `Distance: ${km}${s.roadEstimated ? " (roads partly estimated)" : ""}` : "",
+      km ? `Distance: ${km}${s.estimated ? " (partly estimated)" : ""}` : "",
       s.countries.length ? `Countries: ${s.countries.join(", ")}` : "",
       s.highest ? `Highest point: ${s.highest.m} m (${s.highest.title})` : "",
       spending.planned || spending.spent ? `Money: spent ${m(spending.spent)} of ${m(spending.planned)} planned (expenses ${m(spending.expenses)})` : "",

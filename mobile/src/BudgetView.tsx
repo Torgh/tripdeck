@@ -43,11 +43,11 @@ export function BudgetView({
       </div>
 
       <section className="budget-total">
-        <div className="budget-amount">{m(onlySpent ? budget.expenses : total)}</div>
+        <div className="budget-amount">{m(used)}</div>
+        {budget.expenses > 0 && !onlySpent && <div className="muted small">{t("budgetDialog.plusExpenses", { bookings: m(total), amount: m(budget.expenses) })}</div>}
         <div className="muted small">
           {onlySpent ? t("budgetDialog.onlySpent") : t("budgetDialog.paidToPay", { paid: m(budget.paid), toPay: m(total - budget.paid) })}
         </div>
-        {budget.expenses > 0 && !onlySpent && <div className="muted small">{t("budgetDialog.plusExpenses", { amount: m(budget.expenses) })}</div>}
         {limit ? (
           <>
             <div className={`budget-bar${used > limit ? " over" : ""}`}>

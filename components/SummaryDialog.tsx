@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useRates } from "@/lib/hooks";
 import { LOCALE } from "@/lib/i18n";
 import { formatMoney, tripSpending, type Budget } from "@/lib/money";
-import { tripSummary } from "@/lib/summary";
+import { tripSummary, WAY_ICON } from "@/lib/summary";
 import type { DayTimeline } from "@/lib/timeline";
 import { EXPENSE_ICON, type ExpenseKind, type Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
@@ -28,14 +28,7 @@ export function SummaryDialog({
   const rates = useRates(budget?.currency ?? "EUR", !!budget && Object.keys(trip.expenses ?? {}).length > 0);
   const spending = budget && tripSpending(trip, budget, rates);
   const km = (n: number) => `${n.toLocaleString(LOCALE[lang])} km`;
-  const ways = (
-    [
-      ["✈️", s.km.flown],
-      ["🚗", s.km.road],
-      ["⛴️", s.km.sea],
-      ["🚆", s.km.rail],
-    ] as const
-  ).filter(([, n]) => n > 0);
+  const ways = (Object.keys(WAY_ICON) as (keyof typeof WAY_ICON)[]).map((way) => [WAY_ICON[way], s.km[way]] as const).filter(([, n]) => n > 0);
   const total = ways.reduce((sum, [, n]) => sum + n, 0);
 
   const tiles: [string, string, string?][] = [
@@ -43,7 +36,7 @@ export function SummaryDialog({
     ...(s.places ? [["📍", t("summary.places", { n: s.places })] as [string, string]] : []),
     ...(s.dives ? [["🤿", t("summary.dives", { n: s.dives }), t("summary.diveDays", { n: s.diveDays })] as [string, string, string]] : []),
     ...(total
-      ? [["🧭", km(total), `${ways.map(([icon, n]) => `${icon} ${km(n)}`).join(" · ")}${s.roadEstimated ? ` · ${t("summary.estimated")}` : ""}`] as [
+      ? [["🧭", km(total), `${ways.map(([icon, n]) => `${icon} ${km(n)}`).join(" · ")}${s.estimated ? ` · ${t("summary.estimated")}` : ""}`] as [
           string,
           string,
           string,

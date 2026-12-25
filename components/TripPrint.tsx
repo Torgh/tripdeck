@@ -38,10 +38,12 @@ export function TripPrint({ tripId }: { tripId: string | null }) {
   const rentals = useMemo(() => (trip ? rentalsOf(trip, lang) : []), [trip, lang]);
   const budget = useTripBudget(trip);
   const show = usePrintOptions();
+  // The ideas are on the map when they are in the itinerary too.
+  const mapDays = useMemo(() => (trip && !show.ideas ? trip.days.map((d) => d.id) : null), [trip, show.ideas]);
   const focus = useMemo(() => {
-    const items = trip ? focusItems(Object.values(trip.items)) : [];
+    const items = trip ? focusItems(Object.values(trip.items).filter((it) => show.ideas || !trip.ideas.includes(it.id))) : [];
     return { ids: new Set(items.map((it) => it.id)), aspect: mercatorAspect(items.map((it) => it.location!)) };
-  }, [trip]);
+  }, [trip, show.ideas]);
 
   useEffect(() => {
     if (!trip) return;
@@ -96,7 +98,7 @@ export function TripPrint({ tripId }: { tripId: string | null }) {
             <h2>{t("print.map")}</h2>
             {/* Tall trips get a tall map; the height stays within one page. */}
             <div className="print-map" style={{ height: Math.round(Math.min(640, Math.max(320, 680 * focus.aspect))) }}>
-              <TripMap trip={trip} days={null} onlyItemIds={focus.ids} staticView />
+              <TripMap trip={trip} days={mapDays} onlyItemIds={focus.ids} staticView />
             </div>
           </section>
         )}
