@@ -119,6 +119,18 @@ describe("computeDayTimeline", () => {
     const entry = computeDayTimeline(trip, 0).entries[2];
     expect(entry.issues[0]).toMatchObject({ level: "info", fix: { moveTo: { dayId: trip.days[1].id } } });
     expect(computeDayTimeline(trip, 0).entries[1].issues).toEqual([]);
+    // One with a time is the next morning's, not ten hours late.
+    walk.startTime = "10:00";
+    const timed = computeDayTimeline(trip, 0).entries[2];
+    expect(timed.start).toBe(1440 + 600);
+    expect(timed.issues.map((i) => i.fix?.moveTo?.dayId)).toEqual([trip.days[1].id]);
+  });
+
+  it("has no way back after a night on the train", () => {
+    const train = (durationMin: number): Item => ({ id: "t", type: "transport", title: "T", startTime: "22:00", durationMin, location: at(0), transport: { kind: "train", toLocation: at(300) } });
+    const back = (durationMin: number) => computeDayTimeline(tripWith([[hotel({ stay: { nights: 2 } }), train(durationMin)], [], []]), 0).back;
+    expect(back(9 * 60)).toBeUndefined();
+    expect(back(60)).toBeDefined();
   });
 
   it("warns when a fixed time is outside the opening hours, unless there is a ticket for it", () => {
