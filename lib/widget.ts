@@ -2,7 +2,7 @@ import { translator, type Lang } from "./i18n";
 import { navigationUrl, tripDayLabel } from "./itinerary";
 import { wallTime } from "./reminders";
 import { formatHm, isoDate } from "./time";
-import { beThereBy, dueAt, computeTripTimeline, getLeg } from "./timeline";
+import { beThereBy, computeTripTimeline, getLeg } from "./timeline";
 import { headsFor, itemIcon, type Trip } from "./types";
 
 /**
@@ -40,7 +40,7 @@ export function widgetStops(trips: Trip[], lang: Lang = "en", now = new Date()):
       for (const entry of day.entries) {
         const item = trip.items[entry.itemId];
         if (!item) continue;
-        const by = beThereBy(item) ?? entry.start;
+        const by = beThereBy(item) !== undefined ? beThereBy(item)! + (entry.shift ?? 0) : entry.start;
         const at = wallTime(isoDate(day.date), by, item.location?.timeZone).getTime();
         if (at + LATE_MS <= now.getTime()) continue;
         const travel = Math.round(entry.legMin ?? 0);
@@ -52,7 +52,7 @@ export function widgetStops(trips: Trip[], lang: Lang = "en", now = new Date()):
           until: at + LATE_MS,
           title: `${itemIcon(item)} ${item.title}`,
           when: `${tripDayLabel(trip, day.dayIndex, lang)} · ${entry.fixed || item.meeting?.time ? "" : "~"}${formatHm(by)}`,
-          detail: [travel > 0 && t("reminders.leaveBy", { time: formatHm((dueAt(item, entry.fromId ? trip.items[entry.fromId] : undefined) ?? by) - travel) }), place].filter(Boolean).join(" · "),
+          detail: [travel > 0 && t("reminders.leaveBy", { time: formatHm((entry.due ?? by) - travel) }), place].filter(Boolean).join(" · "),
           navigate: navigationUrl(item, entry.fromId ? getLeg(trip, entry.fromId, item.id)?.mode : undefined),
         });
       }

@@ -111,3 +111,16 @@ describe("legs and the rental-aware default", () => {
     expect(getLeg(trip, "b", "c").mode).toBe("TWO_WHEELER");
   });
 });
+
+describe("the way back to a stay", () => {
+  it("uses what you rent on the day you come from, not on the day you checked in", () => {
+    const trip = tripWith([
+      [{ id: "stay", type: "stay", title: "Stay", stay: { nights: 3 } }],
+      [{ id: "bike", type: "rental", title: "Scooter", rental: { vehicle: "scooter", days: 1 } }, { id: "beach", type: "place", title: "Beach" }],
+      [],
+    ]);
+    trip.defaultMode = "TWO_WHEELER";
+    expect(defaultModeTo(trip, "stay")).toBe("DRIVE");
+    expect(defaultModeTo(trip, "stay", "beach")).toBe("TWO_WHEELER");
+  });
+});

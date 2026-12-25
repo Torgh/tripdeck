@@ -15,7 +15,7 @@ import { PRINT_PARTS, PRINT_PRESETS, presetOf, type PrintOptions, type PrintPres
 import { useTrip } from "@/lib/store";
 import { tripDates, tripDayLabel, tripDayTitle } from "@/lib/itinerary";
 import { formatDuration, formatHm } from "@/lib/time";
-import { computeTripTimeline, endText, getLeg, type Issue } from "@/lib/timeline";
+import { computeTripTimeline, endText, getLeg, leavesForGood, type Issue } from "@/lib/timeline";
 import type { T } from "@/lib/i18n";
 import { meetingText, DIVE_PREP_ICON, diveGas, itemIcon, type Item, titleSaysRoute } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
@@ -198,7 +198,12 @@ export function TripPrint({ tripId }: { tripId: string | null }) {
           return (
             <section key={d.id} className="print-day">
               <h3>{tripDayTitle(trip, i, lang)}</h3>
-              {tl?.base && <p className="muted small">{t("print.wakeUp", { place: tl.base.title })}</p>}
+              {tl?.base && (
+                <p className="muted small">
+                  {t("print.wakeUp", { place: tl.base.title })}
+                  {tl.base.stay?.checkOut && leavesForGood(trip, i, tl.base) && ` · ${t("board.checkOutToday", { time: tl.base.stay.checkOut })}`}
+                </p>
+              )}
               {rentals[i]
                 ?.filter((r) => r.phase !== "pickup")
                 .map((r) => (
@@ -245,6 +250,12 @@ export function TripPrint({ tripId }: { tripId: string | null }) {
                 </ol>
               ) : (
                 <p className="muted small">{t("print.free")}</p>
+              )}
+              {show.legs && tl?.back?.fromId && (
+                <p className="muted small">
+                  ↓ {t(`mode.${getLeg(trip, tl.back.fromId, tl.back.itemId).mode}`)} {formatDuration(tl.back.legMin ?? 0, lang)}
+                  {tl.back.legEstimated ? t("print.estimate") : ""} · {t("board.backAtStay", { time: formatHm(tl.back.end) })}
+                </p>
               )}
               {nights[i] && nights[i].kind !== "end" && <p className="print-night">🌙 {nightLabel(nights[i], t)}</p>}
             </section>

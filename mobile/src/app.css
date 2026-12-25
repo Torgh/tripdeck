@@ -550,6 +550,9 @@ p {
   color: var(--muted);
   font-size: 13px;
 }
+.way-back {
+  margin: 0 0 10px 21px;
+}
 .leg .transit {
   margin: 4px 0 0;
   padding: 0;

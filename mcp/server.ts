@@ -443,7 +443,7 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
       const item = trip.items[e.itemId];
       if (e.fromId && e.legMin != null) {
         const leg = getLeg(trip, e.fromId, e.itemId);
-        lines.push(`   ↓ ${MODE_LABEL[leg.mode]} ${formatDuration(e.legMin)}${e.legEstimated ? " (estimate)" : ""}`);
+        lines.push(`   ↓ ${MODE_LABEL[leg.mode]} ${formatDuration(e.legMin)}${e.legEstimated ? " (estimate)" : ""}${e.exitMin ? ` · after ${e.exitMin} min to leave the airport` : ""}`);
         const from = trip.items[e.fromId];
         const rides = from && freshRoute(trip, from, item);
         if (rides?.transit?.length) {
@@ -461,7 +461,7 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
       }
     });
     if (tl.entries.length) {
-      lines.push(`${tl.travelMin >= 1 ? `Travel ${formatDuration(tl.travelMin)} · ` : ""}ends ~${formatHm(tl.endMin)}`);
+      lines.push(`${tl.travelMin >= 1 ? `Travel ${formatDuration(tl.travelMin)} · ` : ""}ends ~${formatHm(tl.endMin)}${tl.back ? ` · back at ${trip.items[tl.back.itemId]?.title} ~${formatHm(tl.back.end)}` : ""}`);
     }
     const night = nights[d];
     if (night?.kind === "stay") lines.push(`Night: ${night.stay.title} [${night.stay.id}] (night ${night.night} of ${night.nights})`);
@@ -551,6 +551,7 @@ const cardFields = {
       to: z.string().max(80).optional(),
       number: z.string().max(40).optional(),
       airport_min: z.number().int().min(0).max(600).optional().describe("Flights: minutes to be at the airport before departure (120 when not set)"),
+      exit_min: z.number().int().min(0).max(600).optional().describe("Flights: minutes from landing to leaving the airport – passports, bags (45 when not set)"),
       to_place_query: z
         .string()
         .max(200)
@@ -690,7 +691,7 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
     };
   } else if (item.type === "dive" && !item.dive) item.dive = { dives: 2, gas: "air" };
   if (a.transport) {
-    const { to_place_query, to_lat, to_lng, arrival_time, arrival_next_day, airport_min, ...details } = a.transport;
+    const { to_place_query, to_lat, to_lng, arrival_time, arrival_next_day, airport_min, exit_min, ...details } = a.transport;
     let toLocation: Location | undefined = item.transport?.toLocation;
     if (to_place_query) {
       const [place] = await searchPlaces(to_place_query, { bias: tripCenter(trip), maxResults: 1 });
@@ -703,6 +704,7 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
       to: keepText(details.to, item.transport?.to),
       number: keepText(details.number, item.transport?.number),
       airportMin: keep(airport_min, item.transport?.airportMin),
+      exitMin: keep(exit_min, item.transport?.exitMin),
       toLocation,
     };
     if (arrival_time) {

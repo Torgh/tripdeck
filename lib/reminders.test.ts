@@ -91,9 +91,27 @@ describe("tripReminders", () => {
     expect(entry[0].at.getDate()).toBe(29);
   });
 
+  it("says when to leave for a flight and for what is booked, not for a plain visit", () => {
+    const place = { lat: 41.9, lng: 12.5 };
+    const day = tripWith([
+      [
+        { id: "museum", type: "place", title: "Museum", startTime: "10:00", durationMin: 60, location: place },
+        { id: "tour", type: "activity", title: "Tour", startTime: "13:00", durationMin: 60, location: place, booking: { status: "confirmed" } },
+        { id: "fly", type: "transport", title: "Flight", startTime: "20:00", location: place, transport: { kind: "flight" } },
+      ],
+    ]);
+    day.startDate = "2026-06-05";
+    const leave = tripReminders(day, computeTripTimeline(day), "en", new Date(2026, 5, 1)).filter((r) => r.kind === "leave");
+    // The flight: two hours at the airport, and half an hour's notice.
+    expect(leave.map((r) => [r.itemId, r.at.getHours(), r.at.getMinutes()])).toEqual([
+      ["tour", 12, 30],
+      ["fly", 17, 30],
+    ]);
+  });
+
   it("keeps only what is still to come, soonest first", () => {
     const later = tripReminders(plan, computeTripTimeline(plan), "en", new Date(2026, 5, 2, 12));
-    expect(later.map((r) => r.kind)).toEqual(["tomorrow", "return"]);
+    expect(later.map((r) => r.kind)).toEqual(["tomorrow", "leave", "return"]);
     const times = reminders.map((r) => r.at.getTime());
     expect(times).toEqual([...times].sort((a, b) => a - b));
   });

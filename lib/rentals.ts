@@ -45,20 +45,27 @@ export const VEHICLE_MODE: Record<RentalVehicle, TravelMode> = {
  * How you get to card `toId` unless a leg says otherwise. The trip's default mode – but when that is a
  * vehicle the trip rents (a scooter, a car, a bike), only while you have one: from the pick-up card on,
  * until the day it goes back. Before and after, it is a car (taxi or ride-hailing), so a scooter trip
- * doesn't ride a scooter from the airport you just landed at.
+ * doesn't ride a scooter from the airport you just landed at. With `fromId`, on the way back to a stay
+ * checked in on an earlier day, the card you come from says which vehicles you have.
  */
-export function defaultModeTo(trip: Trip, toId: string): TravelMode {
+export function defaultModeTo(trip: Trip, toId: string, fromId?: string): TravelMode {
   const rented = new Set<TravelMode>();
   const active: TravelMode[] = [];
-  const dayOf = trip.days.findIndex((d) => d.itemIds.includes(toId));
+  const dayWith = (id?: string) => trip.days.findIndex((d) => !!id && d.itemIds.includes(id));
+  const place = (id?: string) => ({ day: dayWith(id), position: trip.days[dayWith(id)]?.itemIds.indexOf(id ?? "") ?? -1 });
+  const to = place(toId);
+  const from = place(fromId);
+  const back = from.day > to.day || (from.day === to.day && from.position > to.position);
+  // On the way back the card you come from counts itself: it may be the pick-up.
+  const at = back ? { day: from.day, position: from.position + 1 } : to;
   trip.days.forEach((day, start) => {
     day.itemIds.forEach((id, position) => {
       const vehicle = trip.items[id]?.type === "rental" ? trip.items[id].rental?.vehicle : undefined;
       if (!vehicle) return;
       rented.add(VEHICLE_MODE[vehicle]);
       const end = start + Math.max(1, trip.items[id].rental?.days ?? 1);
-      const pickedUp = dayOf > start || (dayOf === start && day.itemIds.indexOf(toId) > position);
-      if (pickedUp && dayOf <= end) active.push(VEHICLE_MODE[vehicle]);
+      const pickedUp = at.day > start || (at.day === start && at.position > position);
+      if (pickedUp && at.day <= end) active.push(VEHICLE_MODE[vehicle]);
     });
   });
   if (!rented.has(trip.defaultMode)) return trip.defaultMode;

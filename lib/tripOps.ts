@@ -217,7 +217,7 @@ export function reorderDay(trip: Trip, dayId: string, itemIds: string[]): Trip {
  */
 export function pruneLegs(trip: Trip): Trip {
   const used = new Set(
-    computeTripTimeline(trip).flatMap((tl) => tl.entries.flatMap((e) => (e.fromId ? [`${e.fromId}>${e.itemId}`] : []))),
+    computeTripTimeline(trip).flatMap((tl) => [...tl.entries, ...(tl.back ? [tl.back] : [])].flatMap((e) => (e.fromId ? [`${e.fromId}>${e.itemId}`] : []))),
   );
   let changed = false;
   const legs: Trip["legs"] = {};

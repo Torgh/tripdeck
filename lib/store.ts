@@ -185,7 +185,7 @@ export const useStore = create<State>()(
           mutate(tripId, (t) => ({ ...t, days: t.days.map((d) => (d.id === dayId ? { ...d, ...patch } : d)) })),
         setLeg: (tripId, key, patch) =>
           mutate(tripId, (t) => {
-            const current = t.legs[key] ?? { mode: defaultModeTo(t, key.split(">")[1]) };
+            const current = t.legs[key] ?? { mode: defaultModeTo(t, key.split(">")[1], key.split(">")[0]) };
             return { ...t, legs: { ...t.legs, [key]: { ...current, ...patch } } };
           }),
 

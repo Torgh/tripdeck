@@ -45,7 +45,7 @@ import { nightsOf, stayColorIndex, type Night } from "@/lib/stays";
 import { containersOf, useStore } from "@/lib/store";
 import { undoable } from "@/lib/undo";
 import { formatDayLabel, formatDecimal, formatDistance, formatDuration, formatHm } from "@/lib/time";
-import { endText, freshRoute, getLeg, leaveByText, type DayTimeline, type Issue, type IssueFix, type TimelineEntry, fixedDayStart } from "@/lib/timeline";
+import { endText, freshRoute, getLeg, leaveByText, leavesForGood, type DayTimeline, type Issue, type IssueFix, type TimelineEntry, fixedDayStart } from "@/lib/timeline";
 import { transitStepLine, vehicleIcon } from "@/lib/transit";
 import {
   diveGas,
@@ -597,6 +597,7 @@ function DayColumn(
             {/* The spaces between are where a narrow column breaks the line. */}
             {travel && <> <span>· {t("board.onRoad", { duration: travel })}</span></>}
             {tl && tl.entries.length > 0 && <> <span>· {t("board.ends", { time: formatHm(tl.endMin) })}</span></>}
+            {tl?.back && <> <span>· {t("board.backAtStay", { time: formatHm(tl.back.end) })}</span></>}
           </div>
           <div className="day-sub">
             <DayWeather forecast={props.forecast.get(day.id)} />
@@ -650,7 +651,10 @@ function DayColumn(
       ))}
       <ColumnBody {...props} empty={t(trip.ideas.length ? "board.dayEmptyIdeas" : "board.dayEmpty")}>
         {tl?.base && props.itemIds.length > 0 && (
-          <div className="start-from" style={hidden}>{t("board.from", { place: tl.base.title })}</div>
+          <div className="start-from" style={hidden}>
+            {t("board.from", { place: tl.base.title })}
+            {tl.base.stay?.checkOut && leavesForGood(trip, dayIndex, tl.base) && ` · ${t("board.checkOutToday", { time: tl.base.stay.checkOut })}`}
+          </div>
         )}
         <SortableContext items={props.itemIds} strategy={verticalListSortingStrategy}>
           {props.itemIds.map((id) => {
@@ -669,6 +673,12 @@ function DayColumn(
             );
           })}
         </SortableContext>
+        {tl?.back && (
+          <div className="way-back" style={hidden}>
+            <LegRow {...legView(trip, tl.back)} />
+            <div className="start-from">{t("board.backTo", { place: trip.items[tl.back.itemId]?.title ?? "" })}</div>
+          </div>
+        )}
       </ColumnBody>
       {props.freeDay && !props.dragging && <IdeasNearby trip={trip} free={props.freeDay} dayId={day.id} />}
       {props.night && <NightStrip night={props.night} color={props.nightColor} dayId={day.id} dated={!!trip.startDate} {...props} />}
@@ -1146,6 +1156,7 @@ function legView(trip: Trip, entry: TimelineEntry) {
     failed,
     legMin: entry.legMin,
     leaveBy: entry.leaveBy,
+    exitMin: entry.exitMin,
     directions:
       origin && target && GMAPS_MODE[leg.mode]
         ? `https://www.google.com/maps/dir/?api=1&origin=${origin.lat},${origin.lng}&destination=${target.lat},${target.lng}&travelmode=${GMAPS_MODE[leg.mode]}`
@@ -1163,6 +1174,7 @@ const LegRow = memo(function LegRow({
   failed,
   legMin,
   leaveBy,
+  exitMin,
   directions,
 }: {
   tripId: string;
@@ -1174,6 +1186,7 @@ const LegRow = memo(function LegRow({
   failed?: boolean;
   legMin?: number;
   leaveBy?: number;
+  exitMin?: number;
   directions?: string;
 }) {
   const t = useT();
@@ -1221,6 +1234,7 @@ const LegRow = memo(function LegRow({
       ) : (
         <span>{t("board.addLocations")}</span>
       )}
+      {exitMin !== undefined && <span>· {t("board.exitAirport", { duration: formatDuration(exitMin, lang) })}</span>}
       {leaveBy !== undefined && <span>· {leaveByText(leaveBy, lang)}</span>}
       {directions && (
         <a className="leg-route" href={directions} target="_blank" rel="noreferrer" title={t("board.directions")}>
