@@ -44,8 +44,9 @@ import { defaultModeTo, rentalsOf, type RentalDay } from "@/lib/rentals";
 import { nightsOf, stayColorIndex, type Night } from "@/lib/stays";
 import { containersOf, useStore } from "@/lib/store";
 import { undoable } from "@/lib/undo";
+import { LeaveBy } from "./LeaveBy";
 import { formatDayLabel, formatDecimal, formatDistance, formatDuration, formatHm } from "@/lib/time";
-import { endText, freshRoute, getLeg, leaveByText, leavesForGood, type DayTimeline, type Issue, type IssueFix, type TimelineEntry, fixedDayStart } from "@/lib/timeline";
+import { endText, freshRoute, getLeg, leavesForGood, type DayTimeline, type Issue, type IssueFix, type TimelineEntry, fixedDayStart } from "@/lib/timeline";
 import { transitStepLine, vehicleIcon } from "@/lib/transit";
 import {
   diveGas,
@@ -584,7 +585,6 @@ function DayColumn(
             {fixed ? (
               <span title={t("board.startsFixed")}>
                 {t("board.starts")} {formatHm(fixed.start)}
-                {fixed.leaveBy !== undefined && ` · ${leaveByText(fixed.leaveBy, lang)}`}
               </span>
             ) : (
               <label title={t("board.dayStarts")}>
@@ -1256,7 +1256,7 @@ const LegRow = memo(function LegRow({
         <span>{t("board.addLocations")}</span>
       )}
       {exitMin !== undefined && <span>· {t("board.exitAirport", { duration: formatDuration(exitMin, lang) })}</span>}
-      {leaveBy !== undefined && <span>· {leaveByText(leaveBy, lang)}</span>}
+      {leaveBy !== undefined && <LeaveBy at={leaveBy} />}
       {directions && (
         <a className="leg-route" href={directions} target="_blank" rel="noreferrer" title={t("board.directions")}>
           {t("board.routeLink")} ↗

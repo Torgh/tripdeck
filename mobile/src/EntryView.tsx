@@ -8,7 +8,7 @@ import { useLang, useT } from "@/lib/useLang";
 
 
 /** Visas, passport rules and arrival forms as checked on the desktop (Claude via MCP). */
-export function EntryView({ trip, entry, onEdit }: { trip: Trip; entry?: EntryCheck; onEdit: () => void }) {
+export function EntryView({ trip, entry, onEdit, onAsk }: { trip: Trip; entry?: EntryCheck; onEdit: () => void; onAsk: (question: string) => void }) {
   const t = useT();
   const lang = useLang();
   const day = (iso: string) => formatDayLabel(dayDate(iso, 0), lang);
@@ -18,6 +18,21 @@ export function EntryView({ trip, entry, onEdit }: { trip: Trip; entry?: EntryCh
       {t("phone.editEntry")}
     </button>
   );
+  const passports = trip.passports ?? [];
+  const ask = (
+    <button
+      className="btn primary entry-edit"
+      onClick={() =>
+        onAsk(
+          t("phoneEntry.question", { destination: trip.destination }) +
+            (passports.length ? t("phoneEntry.questionPassports", { passports: passports.join(", ") }) : ""),
+        )
+      }
+    >
+      <Icon name="chat" />
+      {t("ask.menu")}
+    </button>
+  );
   if (!entry) {
     return (
       <>
@@ -25,6 +40,7 @@ export function EntryView({ trip, entry, onEdit }: { trip: Trip; entry?: EntryCh
           <h2>{t("phone.entry")}</h2>
         </div>
         <p className="empty muted">{t("phoneEntry.notChecked", { name: trip.name })}</p>
+        {ask}
         {edit}
       </>
     );
@@ -46,6 +62,7 @@ export function EntryView({ trip, entry, onEdit }: { trip: Trip; entry?: EntryCh
       {state.kind === "stale" && (
         <div className="issue warn"><Icon name="warn" size={14} /> {t("phoneEntry.stale", { reasons: state.reasons.join(t("entry.and")) })}</div>
       )}
+      {state.kind === "stale" && ask}
 
       {todo.length > 0 && (
         <>

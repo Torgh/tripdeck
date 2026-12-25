@@ -2,6 +2,7 @@ import { StatusChip } from "@/components/StatusChip";
 import { useState } from "react";
 import { DayWeather, WeatherAlert } from "@/components/DayWeather";
 import { Icon } from "@/components/Icon";
+import { LeaveBy } from "@/components/LeaveBy";
 import type { DayForecast } from "@/lib/forecast";
 import type { FreeDay } from "@/lib/ideaFit";
 import { navigationUrl, placeUrl } from "@/lib/itinerary";
@@ -12,7 +13,7 @@ import type { Night } from "@/lib/stays";
 import { useStore } from "@/lib/store";
 import { undoable } from "@/lib/undo";
 import { formatDayLabel, formatDuration, formatHm } from "@/lib/time";
-import { beThereBy, endText, fixedDayStart, freshRoute, getLeg, leaveByText, leavesForGood, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
+import { beThereBy, endText, fixedDayStart, freshRoute, getLeg, leavesForGood, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
 import { vehicleIcon } from "@/lib/transit";
 import {
   meetingText,
@@ -154,7 +155,6 @@ export function DayView({
         {fixed ? (
           <span className="muted small">
             {t("board.starts")} {formatHm(fixed.start)}
-            {fixed.leaveBy !== undefined && ` · ${leaveByText(fixed.leaveBy, lang)}`}
           </span>
         ) : (
         <label className="day-start muted small">
@@ -170,9 +170,6 @@ export function DayView({
         <span className="small">
           <DayWeather forecast={forecast} />
         </span>
-        {timeline.travelMin > 0 && (
-          <span className="muted small">{t("phoneDay.onTheRoad", { duration: formatDuration(timeline.travelMin, lang) })}</span>
-        )}
         {timeline.back && <span className="muted small">{t("board.backAtStay", { time: formatHm(timeline.back.end) })}</span>}
         {spent && <span className="muted small"><Icon name="wallet" size={13} /> {spent}</span>}
         {cash && <span className="small"><Icon name="wallet" size={13} /> {t("phoneDay.cash", { amount: cash })}</span>}
@@ -222,7 +219,7 @@ export function DayView({
                 <>
               {/* Under a minute there is nothing to say; without a time there is something to fill in. */}
               {entry.fromId && (entry.legMin == null || entry.legMin >= 1) && (
-                <LegRow trip={trip} entry={entry} from={entry.fromId === base?.id ? base.title : undefined} />
+                <LegRow trip={trip} entry={entry} />
               )}
               <ItemCard
                 handle={handle}
@@ -345,7 +342,7 @@ function nightLabel(night: Night, t: T): string {
   }
 }
 
-function LegRow({ trip, entry, from }: { trip: Trip; entry: TimelineEntry; from?: string }) {
+function LegRow({ trip, entry }: { trip: Trip; entry: TimelineEntry }) {
   const t = useT();
   const lang = useLang();
   const setLeg = useStore((s) => s.setLeg);
@@ -391,8 +388,12 @@ function LegRow({ trip, entry, from }: { trip: Trip; entry: TimelineEntry; from?
         t("board.addLocations")
       )}
       {entry.exitMin !== undefined && ` · ${t("board.exitAirport", { duration: formatDuration(entry.exitMin, lang) })}`}
-      {from && t("phoneDay.from", { place: from })}
-      {entry.leaveBy !== undefined && ` · ${leaveByText(entry.leaveBy, lang)}`}
+      {entry.leaveBy !== undefined && (
+        <>
+          {" "}
+          <LeaveBy at={entry.leaveBy} />
+        </>
+      )}
       {transit?.length ? (
         <ol className="transit">
           {transit.map((s, i) => (
@@ -589,7 +590,7 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
           {voucher && (
             <button className="btn" onClick={() => voucher.open(item.id)} aria-label={t("attachments.button", { title: item.title, n: attached })}>
               <Icon name="ticket" size={18} />
-              {t("phoneDay.voucher")}
+              {t(attached ? "phoneDay.voucher" : "phoneDay.addVoucher")}
               {attached > 0 && ` · ${attached}`}
             </button>
           )}
@@ -605,7 +606,7 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
             onClick={() => voucher.open(item.id)}
           >
             <Icon name="ticket" size={15} />
-            {t("phoneDay.voucher")}
+            {t(attached ? "phoneDay.voucher" : "phoneDay.addVoucher")}
             {attached > 0 && ` · ${attached}`}
           </button>
         </div>

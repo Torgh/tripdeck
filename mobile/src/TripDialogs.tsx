@@ -26,7 +26,9 @@ export type Dialog =
   | { kind: "suggest"; container: ContainerId; anchorItemId?: string }
   | { kind: "optimize"; dayId: string }
   | { kind: "budget"; atSplit?: boolean }
-  | { kind: "ask" | "journal"; day?: number }
+  | { kind: "journal"; day?: number }
+  /** `question`: already written, to send or change. */
+  | { kind: "ask"; day?: number; question?: string }
   /** A new one, or `id` to change. */
   | { kind: "expense"; day?: number; id?: string }
   | { kind: "settings" | "todo" | "entry" | "climate" | "summary" | "outline" | "share" | "packing" | "offlineMap" | "find" };
@@ -70,7 +72,7 @@ export function TripDialogs({
     case "optimize":
       return <OptimizeDialog trip={trip} dayId={dialog.dayId} ai={false} onClose={close} />;
     case "ask":
-      return <AskClaudeDialog trip={trip} timelines={timelines} day={dialog.day} onClose={close} />;
+      return <AskClaudeDialog trip={trip} timelines={timelines} day={dialog.day} initialQuestion={dialog.question} onClose={close} />;
     case "settings":
       return <TripSettings trip={trip} onDeleted={onDeleted} onClose={close} />;
     case "budget":
