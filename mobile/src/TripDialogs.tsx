@@ -76,7 +76,7 @@ export function TripDialogs({
     case "settings":
       return <TripSettings trip={trip} onDeleted={onDeleted} onClose={close} />;
     case "budget":
-      return budget ? <BudgetDialog trip={trip} budget={budget} atSplit={dialog.atSplit} onEdit={edit} onClose={close} /> : null;
+      return budget ? <BudgetDialog trip={trip} budget={budget} atSplit={dialog.atSplit} openSettings={!dialog.atSplit} onEdit={edit} onClose={close} /> : null;
     case "expense":
       return <ExpenseDialog trip={trip} currency={budget?.currency ?? "EUR"} day={dialog.day} expenseId={dialog.id} onClose={close} />;
     case "entry":

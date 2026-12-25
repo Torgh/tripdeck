@@ -580,6 +580,7 @@ export const es: Messages = {
       "O pega una confirmación en el chat. Cada reserva cae en el día correcto en unos segundos. Configura el servidor MCP de TripDeck en <a>Ajustes</a>; para importar en la app, añade allí una clave de API de Anthropic.",
   },
   budgetDialog: {
+    settings: "Moneda y límite",
     spent: "Gastado {spent}",
     onlySpent: "gastado por el camino; las tarjetas aún no tienen precios",
     plusExpenses: "reservas {bookings} + gastos por el camino {amount}",

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
+import { Modal } from "@/components/Modal";
 import { NewTripForm } from "@/components/NewTripForm";
 import { RemovedTripToast } from "@/components/RemovedTripToast";
 import { TripThumb } from "@/components/TripThumb";
@@ -12,7 +13,7 @@ import { SyncBadge } from "@/components/SyncAgent";
 import { SOURCE_URL } from "@/lib/about";
 import { demoTrip } from "@/lib/demo";
 import { useHydrated } from "@/lib/hooks";
-import { groupTrips, nextTripId, tripCountdown, tripDates } from "@/lib/itinerary";
+import { groupTrips, nextTripId, shortTripDates, tripCountdown } from "@/lib/itinerary";
 import { importOnPc } from "@/lib/roundTrip";
 import { useStore } from "@/lib/store";
 import type { Trip } from "@/lib/types";
@@ -26,7 +27,9 @@ export default function Home() {
   const saveTrip = useStore((s) => s.saveTrip);
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
-  const destinationRef = useRef<HTMLInputElement>(null);
+  const [adding, setAdding] = useState(false);
+  /** Something was entered in the new trip: closing it asks first. */
+  const [typed, setTyped] = useState(false);
   const demo = useMemo(() => demoTrip(), []);
   const [error, setError] = useState<string>();
 
@@ -60,8 +63,8 @@ export default function Home() {
     ] as const
   ).filter((s) => s.trips.length > 0);
   const toNewTrip = () => {
-    destinationRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    destinationRef.current?.focus({ preventScroll: true });
+    setTyped(false);
+    setAdding(true);
   };
   const tile = (trip: Trip) => {
     const countdown = tripCountdown(trip, now, lang);
@@ -73,7 +76,7 @@ export default function Home() {
           <span className="trip-text">
             <strong>{trip.name}</strong>
             <span className="muted small">
-              {trip.destination} · {tripDates(trip, lang)}
+              {trip.destination} · <span className="nowrap">{shortTripDates(trip, lang)}</span>
             </span>
             <span className="small">
               {trip.days.length > 0 && `${t("home.days", { n: trip.days.length })} · `}
@@ -109,7 +112,6 @@ export default function Home() {
       <section>
         <div className="row">
           <h2 className="grow">{t("home.yourTrips")}</h2>
-          {/* The form is under the trips: a long list pushes it out of sight. */}
           {hydrated && list.length > 0 && (
             <button className="btn primary" onClick={toNewTrip}>
               <Icon name="plus" size={15} />
@@ -179,17 +181,20 @@ export default function Home() {
         {list.length > 0 && <p className="muted small home-note">{t("home.importNote")}</p>}
       </section>
 
-      <section className="card">
-        <h2 style={{ marginBottom: 12 }}>{t("home.newTrip")}</h2>
-        <NewTripForm
-          note={t("home.syncNote")}
-          destinationRef={destinationRef}
-          onCreate={(trip) => {
-            saveTrip(trip);
-            open(trip.id);
-          }}
-        />
-      </section>
+      {adding && (
+        <Modal title={t("home.newTrip")} unsaved={typed} onClose={() => setAdding(false)}>
+          <div onChange={() => setTyped(true)}>
+            <NewTripForm
+              autoFocus
+              note={t("home.syncNote")}
+              onCreate={(trip) => {
+                saveTrip(trip);
+                open(trip.id);
+              }}
+            />
+          </div>
+        </Modal>
+      )}
 
       {hydrated && <RemovedTripToast />}
 

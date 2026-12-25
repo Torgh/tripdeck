@@ -69,7 +69,7 @@ describe("buildLayers", () => {
     expect(lines.find((l) => l.key === "1-f-t")?.path[0]).toEqual(landing);
   });
 
-  it("draws public-transport rides in their line colours over the day's route", () => {
+  it("draws public transport in the day's colour, not its lines' own", () => {
     const t = trip();
     const museum: Item = { id: "m", type: "place", title: "Museum", location: { lat: 21.2, lng: -86.8 } };
     t.items.m = museum;
@@ -88,9 +88,13 @@ describe("buildLayers", () => {
       },
     };
     const { lines } = buildLayers(t, "d2");
-    expect(lines.map((l) => [l.key, l.color, l.dashed])).toEqual([
-      ["1-h-m", "#c2410c", false],
-      ["1-h-m-0", "#00ff00", false], // the ride without a polyline has nothing to draw
+    expect(lines.map((l) => [l.key, l.color, l.dashed])).toEqual([["1-h-m", "#c2410c", false]]);
+
+    // Only the rides have a path: they are drawn; the ride without one has nothing to draw.
+    t.legs["h>m"].result!.polyline = undefined;
+    expect(buildLayers(t, "d2").lines.map((l) => [l.key, l.color, l.dashed])).toEqual([
+      ["1-h-m", "#c2410c", true],
+      ["1-h-m-0", "#c2410c", false],
     ]);
   });
 

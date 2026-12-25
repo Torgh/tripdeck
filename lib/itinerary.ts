@@ -1,4 +1,4 @@
-import { translator, type Lang } from "./i18n";
+import { LOCALE, translator, type Lang } from "./i18n";
 import { dayDate, daysBetween, formatDayLabel } from "./time";
 import type { Item, TravelMode, Trip } from "./types";
 import { headsFor } from "./types";
@@ -35,6 +35,17 @@ export function tripDates(trip: Pick<Trip, "startDate" | "timing" | "days">, lan
   const first = formatDayLabel(dayDate(trip.startDate, 0), lang);
   const last = formatDayLabel(dayDate(trip.startDate, Math.max(0, trip.days.length - 1)), lang);
   return `${first} – ${last}`;
+}
+
+/** The same for a list of trips: "23–31 Jan", "30 Jan – 3 Feb". */
+export function shortTripDates(trip: Pick<Trip, "startDate" | "timing" | "days">, lang: Lang = "en"): string {
+  if (!trip.startDate) return tripDates(trip, lang);
+  const range = new Intl.DateTimeFormat(LOCALE[lang], { day: "numeric", month: "short", timeZone: "UTC" }).formatRange(
+    dayDate(trip.startDate, 0),
+    dayDate(trip.startDate, Math.max(0, trip.days.length - 1)),
+  );
+  // Some browsers put (thin) spaces around the dash within a month, others do not.
+  return range.replace(/^(\d+)\s*–\s*(\d)/, "$1–$2");
 }
 
 /** Days from the trip's start to `now`: negative before it; undefined while the dates are open. */

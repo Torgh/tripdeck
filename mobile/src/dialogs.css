@@ -331,6 +331,21 @@
     flex: 1;
     min-width: 0;
   }
+  .budget-settings summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    cursor: pointer;
+    list-style: none;
+  }
+  .budget-settings summary::-webkit-details-marker {
+    display: none;
+  }
+  .budget-settings[open] summary svg {
+    transform: rotate(180deg);
+  }
   .todo-group {
     color: var(--muted);
   }

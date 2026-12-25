@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type RefObject } from "react";
+import { useRef, useState } from "react";
 import { createTrip } from "@/lib/store";
 import { dayDate, daysBetween, isoDate } from "@/lib/time";
 import { ROUTABLE_MODES, type TravelMode, type Trip } from "@/lib/types";
@@ -13,12 +13,12 @@ const MAX_DAYS = 60;
 /** A new trip, with its dates or still without them. */
 export function NewTripForm({
   note,
-  destinationRef,
+  autoFocus,
   onCreate,
 }: {
   /** Where the trip will be kept, beside the button. */
   note: string;
-  destinationRef?: RefObject<HTMLInputElement | null>;
+  autoFocus?: boolean;
   onCreate: (trip: Trip) => void;
 }) {
   const t = useT();
@@ -73,7 +73,7 @@ export function NewTripForm({
         <label>
           {t("home.destination")}
           <input
-            ref={destinationRef}
+            autoFocus={autoFocus}
             required
             placeholder={t("home.destinationPlaceholder")}
             value={form.destination}

@@ -4,7 +4,7 @@ import { Modal } from "@/components/Modal";
 import { NewTripForm } from "@/components/NewTripForm";
 import { TripThumb } from "@/components/TripThumb";
 import { demoTrip } from "@/lib/demo";
-import { groupTrips, nextTripId, tripCountdown, tripDates } from "@/lib/itinerary";
+import { groupTrips, nextTripId, tripCountdown, shortTripDates } from "@/lib/itinerary";
 import { rich } from "@/lib/i18n/rich";
 import type { Trip } from "@/lib/types";
 import { THEME_CHOICES } from "@/lib/theme";
@@ -62,7 +62,7 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
             <span className="trip-text">
               <span className="trip-name">{trip.name}</span>
               <span className="muted small">
-                {trip.destination} · {tripDates(trip, lang)}
+                {trip.destination} · {shortTripDates(trip, lang)}
                 {days > 0 && ` · ${t("home.days", { n: days })}`}
               </span>
             </span>

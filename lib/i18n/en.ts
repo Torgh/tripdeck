@@ -574,6 +574,7 @@ export const en = {
       "Or paste a confirmation into the chat. Each booking lands on the right day within a few seconds. Set up the TripDeck MCP server in <a>Settings</a>; for in-app import add an Anthropic API key there.",
   },
   budgetDialog: {
+    settings: "Currency and limit",
     spent: "Spent {spent}",
     onlySpent: "spent on the way; the cards have no prices yet",
     plusExpenses: "bookings {bookings} + expenses on the way {amount}",
