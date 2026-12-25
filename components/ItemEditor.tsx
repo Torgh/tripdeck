@@ -11,7 +11,7 @@ import { undoable } from "@/lib/undo";
 import { newId, useStore } from "@/lib/store";
 import { tripDayDate, tripDayLabel } from "@/lib/itinerary";
 import { formatDuration, formatHm, isoDate, parseHm } from "@/lib/time";
-import { AIRPORT_MIN, durationOf } from "@/lib/timeline";
+import { AIRPORT_EXIT_MIN, AIRPORT_MIN, durationOf } from "@/lib/timeline";
 import {
   DEFAULT_DURATION_MIN,
   IDEAS,
@@ -684,6 +684,7 @@ export function ItemEditor({
                   />
                 </label>
                 {(draft.transport?.kind ?? "flight") === "flight" && (
+                  <>
                   <label>
                     {t("editor.airportMin")}
                     <input
@@ -698,6 +699,21 @@ export function ItemEditor({
                       }
                     />
                   </label>
+                  <label>
+                    {t("editor.exitMin")}
+                    <input
+                      type="number"
+                      min={0}
+                      max={600}
+                      step={15}
+                      value={draft.transport?.exitMin ?? ""}
+                      placeholder={String(AIRPORT_EXIT_MIN)}
+                      onChange={(e) =>
+                        setTransport({ exitMin: e.target.value === "" ? undefined : Math.min(600, Math.max(0, Number(e.target.value))) })
+                      }
+                    />
+                  </label>
+                  </>
                 )}
               </div>
             </fieldset>

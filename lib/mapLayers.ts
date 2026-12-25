@@ -1,5 +1,5 @@
 import { decodePolyline, FOCUS_MAX_KM, haversineM } from "./geo";
-import { findBase, freshRoute } from "./timeline";
+import { computeDayTimeline, findBase, freshRoute } from "./timeline";
 import { headsFor, IDEAS, leavesFrom, meetingText, type Item, type LatLng, type Trip } from "./types";
 
 /** What the trip maps draw – shared by the desktop board and the phone app. */
@@ -149,6 +149,19 @@ function tourLayers(item: Item, pickUp: LatLng, label: string, color: string): {
   };
 }
 
+/** The way between two cards: its route, else the dashed `straight` line. */
+function legLines(trip: Trip, from: Item, to: Item, straight: LatLng[], d: number, color: string): Line[] {
+  const route = freshRoute(trip, from, to);
+  const legId = `${d}-${from.id}-${to.id}`;
+  return [
+    { key: legId, path: route?.polyline ? decodePolyline(route.polyline) : straight, color, dashed: !route?.polyline },
+    // Public-transport rides drawn over the day's line in their own line colours.
+    ...(route?.transit ?? []).flatMap((s, k) =>
+      s.polyline ? [{ key: `${legId}-${k}`, path: decodePolyline(s.polyline), color: s.color ?? color, dashed: false }] : [],
+    ),
+  ];
+}
+
 /**
  * The pins and lines of a map: of every day and the Ideas (`days` null), or of the days named, a day id
  * or a list of day ids – a list may name IDEAS for the unscheduled cards too.
@@ -185,27 +198,15 @@ export function buildLayers(trip: Trip, days: string | readonly string[] | null,
       }
       const origin = prev && leavesFrom(prev);
       if (prev && origin && prev.id !== item.id && visible(prev.id)) {
-        const route = freshRoute(trip, prev, item);
-        const legId = `${d}-${prev.id}-${item.id}`;
-        lines.push({
-          key: legId,
-          path: route?.polyline ? decodePolyline(route.polyline) : [origin, headsFor(item) ?? item.location],
-          color,
-          dashed: !route?.polyline,
-        });
-        // Public-transport rides drawn over the day's line in their own line colours.
-        route?.transit?.forEach((s, k) => {
-          if (s.polyline) {
-            lines.push({
-              key: `${legId}-${k}`,
-              path: decodePolyline(s.polyline),
-              color: s.color ?? color,
-              dashed: false,
-            });
-          }
-        });
+        lines.push(...legLines(trip, prev, item, [origin, headsFor(item) ?? item.location], d, color));
       }
       prev = item;
+    }
+    // Back to where you sleep, only where the way is known: a straight line home says nothing.
+    const back = computeDayTimeline(trip, d).back;
+    const [last, stay] = back?.fromId ? [trip.items[back.fromId], trip.items[back.itemId]] : [];
+    if (last && stay && visible(last.id) && visible(stay.id) && freshRoute(trip, last, stay)?.polyline) {
+      lines.push(...legLines(trip, last, stay, [], d, color));
     }
   });
 

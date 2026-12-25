@@ -58,8 +58,8 @@ describe("demo trip travel", () => {
   it("flies in from Kraków and drives on from where it lands", () => {
     const { item } = entryOf("Flight to Malta");
     expect(item.transport?.toLocation?.address).toBe("Malta International Airport");
-    // Collecting the car right after landing (11:35), not hours of driving from Kraków.
-    expect(entryOf("Rental car").entry.start).toBeLessThan(12 * 60);
+    // Collecting the car once out of the airport (landing 11:35), not hours of driving from Kraków.
+    expect(entryOf("Rental car").entry.start).toBeLessThan(12 * 60 + 45);
   });
 
   it("arrives at the hotel before check-in and says so", () => {

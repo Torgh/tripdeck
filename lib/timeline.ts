@@ -1,4 +1,4 @@
-import { estimateMinutes, routeKey } from "./geo";
+import { estimateMinutes, haversineM, routeKey } from "./geo";
 import { translator, type Lang } from "./i18n";
 import { defaultModeTo } from "./rentals";
 import { tripDayDate } from "./itinerary";
@@ -49,6 +49,12 @@ export interface TimelineEntry {
   end: number;
   /** A departure without its arrival time: `end` is only the usual length, not to be shown as a fact. */
   openEnd?: boolean;
+  /** Minutes spent getting out of the airport before the way here starts. */
+  exitMin?: number;
+  /** When to be there at the latest for a fixed time (`dueAt`), minutes after midnight of the day. */
+  due?: number;
+  /** Minutes added to the card's own times: 1440 for one meant after midnight ("01:00" at the end of the day). */
+  shift?: number;
   fixed: boolean;
   issues: Issue[];
 }
@@ -61,7 +67,11 @@ export interface DayTimeline {
   /** The stay you wake up in on this day, if any. */
   base?: Item;
   entries: TimelineEntry[];
+  /** The way back to the stay you sleep in, after the day's last card; its `itemId` is the stay. */
+  back?: TimelineEntry;
+  /** With the way back. */
   travelMin: number;
+  /** When the plan ends, before the way back. */
   endMin: number;
 }
 
@@ -89,6 +99,72 @@ export function beThereBy(item: Item): number | undefined {
 
 /** At the airport this long before a flight, unless its card says otherwise: bag drop, security, the gate. */
 export const AIRPORT_MIN = 120;
+
+/** From landing to leaving the airport: passports, bags, the way out – unless the flight's card says otherwise. */
+export const AIRPORT_EXIT_MIN = 45;
+
+/** Minutes between landing and setting off for `to`; none when changing planes. */
+function exitMinutes(from: Item, to: Item): number {
+  if (from.transport?.kind !== "flight" || to.transport?.kind === "flight") return 0;
+  return from.transport.exitMin ?? AIRPORT_EXIT_MIN;
+}
+
+/** Fixed times before this, on a card after the day's others, mean the small hours that follow the evening. */
+const SMALL_HOURS_MIN = 5 * 60;
+const NOON_MIN = 12 * 60;
+const DAY_MIN = 1440;
+
+/** 1440 for a fixed time meant after midnight: late at night after the evening, or once a journey landed past midnight. */
+function nightShift(due: number, cursor: number, crossedMidnight: boolean): number {
+  const night = due < SMALL_HOURS_MIN && cursor >= NOON_MIN;
+  const landed = cursor >= DAY_MIN && crossedMidnight;
+  return night || landed ? DAY_MIN : 0;
+}
+
+/** Leaving the stay you woke up in for good later than its check-out time. */
+function lateCheckOut(trip: Trip, dayIndex: number, base: Item | undefined, leaves: number, lang: Lang): Issue | undefined {
+  const by = parseHm(base?.stay?.checkOut);
+  if (!base || by === undefined || leaves <= by || !leavesForGood(trip, dayIndex, base)) return undefined;
+  return { level: "info", message: translator(lang)("issue.lateCheckOut", { title: base.title, by: formatHm(by), leaves: formatHm(leaves) }) };
+}
+
+/** Whether the stay you wake up in on `dayIndex` is not where you sleep that night. */
+export function leavesForGood(trip: Trip, dayIndex: number, base: Item): boolean {
+  const tonight = findBase(trip, dayIndex + 1);
+  // Two bookings in a row at one hotel: the bags stay.
+  return tonight?.title.trim().toLowerCase() !== base.title.trim().toLowerCase();
+}
+
+/** Closer than this the day ends where you sleep. */
+const AT_THE_STAY_M = 100;
+
+/** From the day's last card back to the stay you sleep in; none after a night journey, or when the day ends there. */
+function wayBack(trip: Trip, dayIndex: number, last: Item | undefined, endMin: number): TimelineEntry | undefined {
+  const stay = findBase(trip, dayIndex + 1);
+  if (!last || !stay || last.id === stay.id || last.type === "stay") return undefined;
+  // The night was spent on the way.
+  if (last.type === "transport" && endMin >= DAY_MIN + SMALL_HOURS_MIN) return undefined;
+  const origin = leavesFrom(last);
+  const target = headsFor(stay);
+  if (!origin || !target || haversineM(origin, target) < AT_THE_STAY_M) return undefined;
+  const { minutes, estimated } = legMinutes(trip, last, stay);
+  if (minutes === undefined) return undefined;
+  const exitMin = exitMinutes(last, stay);
+  const leaves = endMin + exitMin;
+  const at = leaves + minutes;
+  return {
+    itemId: stay.id,
+    fromId: last.id,
+    legMin: minutes,
+    legEstimated: estimated,
+    legAt: { min: leaves, arriveBy: false },
+    exitMin: exitMin || undefined,
+    start: at,
+    end: at,
+    fixed: false,
+    issues: [],
+  };
+}
 
 /**
  * When you have to be there to make it, minutes after midnight (negative: the evening before): the
@@ -118,7 +194,7 @@ export function durationOf(item: Item): number {
 export function getLeg(trip: Trip, fromId: string, toId: string): Leg {
   const leg = trip.legs[legKey(fromId, toId)];
   if (leg && !(leg.auto ?? leg.mode === trip.defaultMode)) return leg;
-  return { ...leg, mode: defaultModeTo(trip, toId), auto: true };
+  return { ...leg, mode: defaultModeTo(trip, toId, fromId), auto: true };
 }
 
 /**
@@ -174,6 +250,8 @@ export function findBase(trip: Trip, dayIndex: number): Item | undefined {
 }
 
 const WEEK = 7 * 1440;
+/** Their fixed time is a check-in, a pick-up or a departure, not a visit within the opening hours. */
+const TIMED_BY_DESK = new Set<Item["type"]>(["stay", "transport"]);
 
 /**
  * Whether [startMin, endMin] on `weekday` (0 = Sunday) falls inside an opening period.
@@ -258,6 +336,7 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
   let cursor = parseHm(day.startTime) ?? 9 * 60;
   let travelMin = 0;
   let prev: Item | undefined = base;
+  let crossedMidnight = false;
   const entries: TimelineEntry[] = [];
 
   for (const id of day.itemIds) {
@@ -267,6 +346,9 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
     let legMin: number | undefined;
     let legEstimated = false;
     let fromId: string | undefined;
+    const planned = cursor;
+    const exitMin = prev && prev.id !== item.id ? exitMinutes(prev, item) : 0;
+    cursor += exitMin;
     const leaveAt = cursor;
 
     if (prev && prev.id !== item.id) {
@@ -280,9 +362,13 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
       }
     }
 
-    const due = dueAt(item, prev);
+    const dueToday = dueAt(item, prev);
     // With only a meeting time, that is when it starts.
-    const fixedStart = parseHm(item.startTime) ?? due;
+    const startToday = parseHm(item.startTime) ?? dueToday;
+    // A stay's time is the earliest check-in, any time after it is fine.
+    const shift = startToday != null && entries.length > 0 && item.type !== "stay" ? nightShift(startToday, planned, crossedMidnight) : 0;
+    const due = dueToday != null ? dueToday + shift : undefined;
+    const fixedStart = startToday != null ? startToday + shift : undefined;
     let start = cursor;
     if (fixedStart != null && entries.length === 0) {
       // The first appointment of the day sets when you leave, whatever the usual start time.
@@ -329,18 +415,40 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
       });
     }
 
+    if (entries.length === 0 && legMin != null) {
+      const late = lateCheckOut(trip, dayIndex, base, Math.floor(((due ?? start) - legMin) / 5) * 5, lang);
+      if (late) issues.push(late);
+    }
+    // Landed after midnight with more to do: that belongs to the next day.
+    const tomorrow = trip.days[dayIndex + 1];
+    if (start >= DAY_MIN && tomorrow && crossedMidnight && item.type !== "stay" && item.type !== "transport") {
+      const name = tripDayDate(trip, dayIndex + 1);
+      issues.push({
+        level: "info",
+        message: t("issue.afterMidnight", { at: formatHm(start - DAY_MIN) }),
+        fix: { label: t("issue.fixMove", { day: name ? formatDayLabel(name, lang) : t("common.day", { day: dayIndex + 2 }) }), moveTo: { dayId: tomorrow.id } },
+      });
+    }
+    if (item.type === "transport" && end >= DAY_MIN) crossedMidnight = true;
+
     const periods = item.place?.openingPeriods;
+    // A ticket for an evening visit knows better than the usual hours; how long a visit takes is a guess until set.
+    const ticket = fixedStart != null && item.booking?.status === "confirmed";
+    const until = fixedStart != null && item.durationMin === undefined ? start : end;
     if (weekday === undefined) {
       // nothing to check against
-    } else if (opensOn(periods, weekday) === false) {
+    } else if (opensOn(periods, (weekday + Math.floor(start / DAY_MIN)) % 7) === false && !(start >= DAY_MIN && isOpenDuring(periods, weekday, start, until))) {
       const open = nearestOpenDay(trip, dayIndex, periods);
       const fix =
         open !== undefined
           ? { label: t("issue.fixMove", { day: formatDayLabel(tripDayDate(trip, open)!, lang) }), moveTo: { dayId: trip.days[open].id } }
           : undefined;
       issues.push({ level: "warn", message: t("issue.closedDay"), fix });
-    } else if (fixedStart == null && isOpenDuring(periods, weekday, start, end) === false) {
-      issues.push({ level: "warn", message: t("issue.mayBeClosed", { from: formatHm(start), to: formatHm(end) }) });
+    } else if (!ticket && (fixedStart == null || !TIMED_BY_DESK.has(item.type)) && isOpenDuring(periods, weekday, start, until) === false) {
+      issues.push({
+        level: "warn",
+        message: until > start ? t("issue.mayBeClosed", { from: formatHm(start), to: formatHm(until) }) : t("issue.mayBeClosedAt", { at: formatHm(start) }),
+      });
     }
 
     // The first appointment of the day is planned backwards: be there by its start.
@@ -350,12 +458,29 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
     const setOff = due != null && item.type !== "stay" && legMin != null && legMin >= 1 ? Math.floor((due - legMin) / 5) * 5 : undefined;
     // Only a flight in the small hours is worth leaving for the evening before.
     const leaveBy = setOff !== undefined && (setOff >= 0 || item.transport?.kind === "flight") ? setOff : undefined;
-    entries.push({ itemId: id, fromId, legMin, legEstimated, legAt, leaveBy, start, end, openEnd, fixed: fixedStart != null, issues });
+    entries.push({
+      itemId: id,
+      fromId,
+      legMin,
+      legEstimated,
+      legAt,
+      leaveBy,
+      exitMin: exitMin || undefined,
+      due,
+      shift: shift || undefined,
+      start,
+      end,
+      openEnd,
+      fixed: fixedStart != null,
+      issues,
+    });
     cursor = end;
     prev = item;
   }
 
-  return { dayId: day.id, dayIndex, date, base, entries, travelMin, endMin: cursor };
+  const back = wayBack(trip, dayIndex, prev, cursor);
+  if (back) travelMin += back.legMin ?? 0;
+  return { dayId: day.id, dayIndex, date, base, entries, back, travelMin, endMin: cursor };
 }
 
 export function computeTripTimeline(trip: Trip, lang: Lang = "en"): DayTimeline[] {

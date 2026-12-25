@@ -90,6 +90,80 @@ describe("computeDayTimeline", () => {
     ]);
   });
 
+  const at = (km: number) => ({ lat: 41.9 + km / 111.2, lng: 12.5 });
+  const hotel = (over: Partial<Item> = {}): Item => ({ id: "h", type: "stay", title: "Hotel", location: at(0), stay: { nights: 1, checkOut: "11:00" }, ...over });
+
+  it("leaves time to get out of the airport, except when changing planes", () => {
+    const land: Item = { id: "f", type: "transport", title: "F", startTime: "10:00", durationMin: 60, location: at(900), transport: { kind: "flight", toLocation: at(0) } };
+    const next: Item = { id: "n", type: "place", title: "N", location: at(0) };
+    expect(computeDayTimeline(tripWith([[land, next]]), 0).entries[1]).toMatchObject({ exitMin: 45, start: 11 * 60 + 45 });
+    land.transport!.exitMin = 20;
+    expect(computeDayTimeline(tripWith([[land, next]]), 0).entries[1].start).toBe(11 * 60 + 20);
+    const plane: Item = { ...next, type: "transport", transport: { kind: "flight" } };
+    expect(computeDayTimeline(tripWith([[land, plane]]), 0).entries[1].exitMin).toBeUndefined();
+  });
+
+  it("reads a small-hours time after the evening as the night that follows", () => {
+    const dinner: Item = { id: "d", type: "food", title: "D", startTime: "20:00", durationMin: 120 };
+    const bar: Item = { id: "b", type: "food", title: "Bar", startTime: "01:00", durationMin: 60 };
+    const [, late] = computeDayTimeline(tripWith([[dinner, bar], []]), 0).entries;
+    expect(late).toMatchObject({ start: 1500, end: 1560, issues: [] });
+    // First thing in the day it is the early morning.
+    expect(computeDayTimeline(tripWith([[bar, dinner]]), 0).entries[0].start).toBe(60);
+  });
+
+  it("offers the next day for what comes after a landing past midnight", () => {
+    const night: Item = { id: "f", type: "transport", title: "F", startTime: "22:00", durationMin: 240, transport: { kind: "flight" } };
+    const walk: Item = { id: "w", type: "place", title: "Walk" };
+    const trip = tripWith([[night, hotel(), walk], []]);
+    const entry = computeDayTimeline(trip, 0).entries[2];
+    expect(entry.issues[0]).toMatchObject({ level: "info", fix: { moveTo: { dayId: trip.days[1].id } } });
+    expect(computeDayTimeline(trip, 0).entries[1].issues).toEqual([]);
+    // One with a time is the next morning's, not ten hours late.
+    walk.startTime = "10:00";
+    const timed = computeDayTimeline(trip, 0).entries[2];
+    expect(timed.start).toBe(1440 + 600);
+    expect(timed.issues.map((i) => i.fix?.moveTo?.dayId)).toEqual([trip.days[1].id]);
+  });
+
+  it("has no way back after a night on the train", () => {
+    const train = (durationMin: number): Item => ({ id: "t", type: "transport", title: "T", startTime: "22:00", durationMin, location: at(0), transport: { kind: "train", toLocation: at(300) } });
+    const back = (durationMin: number) => computeDayTimeline(tripWith([[hotel({ stay: { nights: 2 } }), train(durationMin)], [], []]), 0).back;
+    expect(back(9 * 60)).toBeUndefined();
+    expect(back(60)).toBeDefined();
+  });
+
+  it("warns when a fixed time is outside the opening hours, unless there is a ticket for it", () => {
+    const openingPeriods = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ open: { day, hour: 9, minute: 0 }, close: { day, hour: 19, minute: 0 } }));
+    const castle: Item = { id: "c", type: "place", title: "Castle", startTime: "20:00", place: { openingPeriods } };
+    const issues = (item: Item) => computeDayTimeline(tripWith([[item]]), 0).entries[0].issues.map((i) => i.message);
+    expect(issues(castle)).toEqual(["May be closed at 20:00."]);
+    expect(issues({ ...castle, startTime: "18:30" })).toEqual([]);
+    expect(issues({ ...castle, startTime: "18:30", durationMin: 60 })).toEqual(["May be closed 18:30–19:30."]);
+    expect(issues({ ...castle, booking: { status: "confirmed" } })).toEqual([]);
+  });
+
+  it("ends the day with the way back to the stay", () => {
+    const sight: Item = { id: "s", type: "place", title: "S", location: at(10), durationMin: 60 };
+    const trip = tripWith([[hotel({ stay: { nights: 2 } }), sight], [sight], []]);
+    trip.defaultMode = "DRIVE";
+    const day = computeDayTimeline(trip, 0);
+    expect(day.back).toMatchObject({ itemId: "h", fromId: "s", start: day.endMin + day.back!.legMin! });
+    expect(day.travelMin).toBeCloseTo(day.back!.legMin! * 2);
+    // The last morning: no more nights there.
+    expect(computeDayTimeline(tripWith([[hotel()], [sight]]), 1).back).toBeUndefined();
+    // Ending at the stay itself, there is nowhere to go.
+    expect(computeDayTimeline(tripWith([[sight, hotel()], []]), 0).back).toBeUndefined();
+  });
+
+  it("notes leaving for good after the check-out time", () => {
+    const train: Item = { id: "t", type: "transport", title: "T", startTime: "12:00", location: at(2), transport: { kind: "train" } };
+    const messages = (stay: Item) => computeDayTimeline(tripWith([[stay], [train], []]), 1).entries[0].issues.filter((i) => i.message.includes("Check-out"));
+    expect(messages(hotel())).toHaveLength(1);
+    expect(messages(hotel({ stay: { nights: 2, checkOut: "11:00" } }))).toEqual([]);
+    expect(messages(hotel({ stay: { nights: 1, checkOut: "12:00" } }))).toEqual([]);
+  });
+
   it("routes onwards from where a flight lands", () => {
     const flight: Item = {
       id: "f",
@@ -104,14 +178,14 @@ describe("computeDayTimeline", () => {
     const trip = tripWith([[flight, hotel]]);
     const near = computeDayTimeline(trip, 0).entries[1];
     expect(near.start).toBeGreaterThan(14 * 60 + 40);
-    expect(near.start).toBeLessThan(15 * 60 + 40); // ~20 km across Bangkok, not ~550 km from Surat Thani
+    expect(near.start).toBeLessThan(16 * 60 + 25); // ~20 km across Bangkok, not ~550 km from Surat Thani
 
     // A routed result counts only for the leg from the arrival point.
     trip.legs[legKey("f", "h")] = {
       mode: "TWO_WHEELER",
       result: { key: routeKey("TWO_WHEELER", flight.transport!.toLocation!, hotel.location!), durationSec: 2400, distanceM: 22000 },
     };
-    expect(computeDayTimeline(trip, 0).entries[1]).toMatchObject({ start: 14 * 60 + 40 + 40, legEstimated: false });
+    expect(computeDayTimeline(trip, 0).entries[1]).toMatchObject({ start: 14 * 60 + 40 + 45 + 40, legEstimated: false });
   });
 
   it("records when each leg sets off, and plans the first appointment backwards", () => {

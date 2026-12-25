@@ -35,9 +35,21 @@ const FALLBACK_SPEED_KMH: Record<TravelMode, number> = {
   FLIGHT: 500,
 };
 
+/** Getting to the stop, waiting, and walking from the last one. */
+const TRANSIT_ACCESS_MIN = 15;
+/** Farther than this it is a suburban train rather than a city bus. */
+const TRANSIT_TOWN_KM = 8;
+const TRANSIT_FAR_KMH = 40;
+
 /** Straight-line distance x 1.3 detour factor at an average speed for the mode. */
 export function estimateMinutes(a: LatLng, b: LatLng, mode: TravelMode): number {
   const km = (haversineM(a, b) * 1.3) / 1000;
+  if (mode === "TRANSIT") {
+    // The walk to the stop and the wait count too, and nobody waits for a bus to go round the corner.
+    const inTown = Math.min(km, TRANSIT_TOWN_KM);
+    const ride = (inTown / FALLBACK_SPEED_KMH.TRANSIT + (km - inTown) / TRANSIT_FAR_KMH) * 60;
+    return Math.min(estimateMinutes(a, b, "WALK"), TRANSIT_ACCESS_MIN + ride);
+  }
   return (km / FALLBACK_SPEED_KMH[mode]) * 60;
 }
 

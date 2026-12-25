@@ -122,6 +122,8 @@ export interface TransportDetails {
   number?: string;
   /** Flights: minutes to be at the airport before departure; `AIRPORT_MIN` when not set. */
   airportMin?: number;
+  /** Flights: minutes from landing to leaving the airport; `AIRPORT_EXIT_MIN` when not set. */
+  exitMin?: number;
   /** Where it arrives (airport, port, station). The card's own location is the departure; travel to the next card starts here. */
   toLocation?: Location;
 }

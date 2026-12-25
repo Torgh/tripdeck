@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodePolyline, focusItems, haversineM, mercatorAspect, parseCoordinates, placesCenter, tripCenter } from "./geo";
+import { decodePolyline, estimateMinutes, focusItems, haversineM, mercatorAspect, parseCoordinates, placesCenter, tripCenter } from "./geo";
 import { tripWith } from "./testUtils";
 import type { Item } from "./types";
 
@@ -74,5 +74,15 @@ describe("tripCenter", () => {
     expect(tripCenter(tripWith([[flight]]))).toEqual({ lat: 38.8, lng: -9.1 });
     const hotel: Item = { id: "h", type: "stay", title: "Hotel", stay: { nights: 1 }, location: { lat: 38.7, lng: -9.2 } };
     expect(tripCenter(tripWith([[flight, hotel]]))).toEqual({ lat: 38.7, lng: -9.2 });
+  });
+});
+
+describe("estimateMinutes by public transport", () => {
+  const from = { lat: 41.9, lng: 12.5 };
+  const km = (n: number) => ({ lat: 41.9 + n / 111.2, lng: 12.5 });
+  it("counts the walk and the wait, and never beats walking round the corner", () => {
+    expect(estimateMinutes(from, km(0.3), "TRANSIT")).toBe(estimateMinutes(from, km(0.3), "WALK"));
+    expect(estimateMinutes(from, km(2), "TRANSIT")).toBeGreaterThan(20);
+    expect(estimateMinutes(from, km(24), "TRANSIT")).toBeLessThan(90);
   });
 });

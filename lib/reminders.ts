@@ -21,11 +21,11 @@ export interface Reminder {
   dayIndex?: number;
 }
 
-export type ReminderKind = "checkin" | "meeting" | "tomorrow" | "return" | "entry" | "booking";
+export type ReminderKind = "checkin" | "leave" | "meeting" | "tomorrow" | "return" | "entry" | "booking";
 
 /** Online check-in usually opens 24 h before a flight (some airlines 23 h, some 48 h). */
 export const CHECKIN_BEFORE_MIN = 24 * 60;
-/** Before it is time to leave for a meeting point. */
+/** Before it is time to leave for a meeting point, a departure or something booked. */
 export const MEETING_BEFORE_MIN = 30;
 /** The evening before a day with fixed times. */
 export const EVENING = "19:00";
@@ -50,6 +50,14 @@ export function wallTime(date: string, minutes: number, timeZone?: string | null
 }
 
 const shift = (date: string, days: number) => isoDate(dayDate(date, days));
+
+/** Something that does not wait: a flight or a train, or a tour, a table or a ticket booked for a time. */
+function mustBeOnTime(item: Item): boolean {
+  if (item.type === "stay") return false;
+  if (item.type === "transport" || item.type === "rental" || item.type === "dive") return true;
+  const b = item.booking;
+  return !!b && b.status !== "todo" && !!(b.status || b.reference?.trim() || b.provider?.trim() || b.price?.trim());
+}
 
 /** Cash only taken on site that day, by currency: "600 MXN". */
 function cashFor(items: Item[], lang: Lang): string[] {
@@ -95,17 +103,25 @@ export function tripReminders(trip: Trip, timelines: DayTimeline[], lang: Lang =
       });
     }
 
-    // Half an hour before leaving for a meeting point.
-    for (const { e, item } of items) {
-      const by = beThereBy(item);
-      if (!item.meeting?.time || by === undefined) continue;
-      const travel = Math.round(e.legMin ?? 0);
+    // Half an hour before leaving for a meeting point, a departure or something booked.
+    for (const { e, item: card } of items) {
+      const item = withSharedBooking(trip, card);
+      const meeting = !!item.meeting?.time;
+      const by = e.due;
+      if (!e.fixed || by === undefined || !(meeting || mustBeOnTime(item))) continue;
+      // Changing planes: you are at the airport already.
+      const from = e.fromId ? trip.items[e.fromId] : undefined;
+      if (!meeting && item.transport?.kind === "flight" && from?.transport?.kind === "flight") continue;
+      const leaves = e.leaveBy ?? by - Math.round(e.legMin ?? 0);
       out.push({
-        key: `meeting:${item.id}`,
-        kind: "meeting",
-        at: wallTime(dateOf(d), by - travel - MEETING_BEFORE_MIN, item.location?.timeZone),
+        key: `${meeting ? "meeting" : "leave"}:${item.id}`,
+        kind: meeting ? "meeting" : "leave",
+        at: wallTime(dateOf(d), leaves - MEETING_BEFORE_MIN, item.location?.timeZone),
         title: `${itemIcon(item)} ${item.title}`,
-        body: [`${t("meeting.title")}: ${meetingText(item)}`, travel > 0 && t("reminders.leaveBy", { time: formatHm(by - travel) })]
+        body: [
+          meeting ? `${t("meeting.title")}: ${meetingText(item)}` : t("reminders.startsAt", { time: formatHm(e.start) }),
+          leaves < by && t("reminders.leaveBy", { time: formatHm(leaves) }),
+        ]
           .filter(Boolean)
           .join(" · "),
         itemId: item.id,
@@ -117,7 +133,7 @@ export function tripReminders(trip: Trip, timelines: DayTimeline[], lang: Lang =
     const fixed = items.filter(({ e, item }) => e.fixed && item.type !== "stay");
     const cash = cashFor(items.map((x) => x.item), lang);
     if (fixed.length || cash.length) {
-      const first = fixed.slice(0, 3).map(({ e, item }) => `${formatHm(beThereBy(item) ?? e.start)} ${itemIcon(item)} ${item.title}`);
+      const first = fixed.slice(0, 3).map(({ e, item }) => `${formatHm(beThereBy(item) !== undefined ? beThereBy(item)! + (e.shift ?? 0) : e.start)} ${itemIcon(item)} ${item.title}`);
       out.push({
         key: `tomorrow:${tl.dayId}`,
         kind: "tomorrow",

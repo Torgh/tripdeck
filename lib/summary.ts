@@ -84,7 +84,7 @@ export function tripSummary(trip: Trip, timelines: DayTimeline[]): TripSummary {
 
   // Travel between the cards: the route when there is one, else a guess from the straight line.
   for (const tl of timelines) {
-    for (const e of tl.entries) {
+    for (const e of [...tl.entries, ...(tl.back ? [tl.back] : [])]) {
       const from = e.fromId ? trip.items[e.fromId] : undefined;
       const to = trip.items[e.itemId];
       const origin = from && leavesFrom(from);

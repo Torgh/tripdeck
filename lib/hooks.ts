@@ -61,13 +61,13 @@ export function retryLookups() {
 const isUnavailable = (err: unknown) => err instanceof ApiError && (err.status === 503 || err.status === 0);
 
 /**
- * Every consecutive pair on the board that needs a route, including the hop from the morning's stay,
+ * Every consecutive pair on the board that needs a route, including the hops from the morning's stay and back to it,
  * with when public transport should be planned for (the time in the plan, not right now).
  */
 function legsToRoute(trip: Trip, timelines: DayTimeline[]): { from: Item; to: Item; time?: RouteTime }[] {
   const today = isoDate(new Date());
   return timelines.flatMap((tl) =>
-    tl.entries.flatMap((e) => {
+    [...tl.entries, ...(tl.back ? [tl.back] : [])].flatMap((e) => {
       const from = e.fromId ? trip.items[e.fromId] : undefined;
       const to = trip.items[e.itemId];
       if (!from || !to) return [];

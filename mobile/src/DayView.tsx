@@ -12,7 +12,7 @@ import type { Night } from "@/lib/stays";
 import { useStore } from "@/lib/store";
 import { undoable } from "@/lib/undo";
 import { formatDayLabel, formatDuration, formatHm } from "@/lib/time";
-import { beThereBy, endText, fixedDayStart, freshRoute, getLeg, leaveByText, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
+import { beThereBy, endText, fixedDayStart, freshRoute, getLeg, leaveByText, leavesForGood, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
 import { vehicleIcon } from "@/lib/transit";
 import {
   meetingText,
@@ -107,7 +107,7 @@ export function DayView({
   const { dayIndex, base, entries } = timeline;
   // Rentals picked up today have their own card; the others are reminders.
   const ongoing = rentals.filter((r) => r.phase !== "pickup");
-  const leaving = base && !(night.kind === "stay" && night.stay.id === base.id);
+  const leaving = base && leavesForGood(trip, dayIndex, base);
   const first = tomorrow && trip.items[tomorrow.itemId];
   const day = trip.days[dayIndex];
   const fixed = fixedDayStart(timeline);
@@ -130,7 +130,7 @@ export function DayView({
               tomorrow.fromId &&
                 tomorrow.legMin != null &&
                 tomorrow.legMin >= 1 &&
-                t("phoneDay.tomorrowLeave", { time: formatHm((beThereBy(first) ?? tomorrow.start) - tomorrow.legMin) }),
+                t("phoneDay.tomorrowLeave", { time: formatHm((tomorrow.due ?? beThereBy(first) ?? tomorrow.start) - tomorrow.legMin) }),
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -173,6 +173,7 @@ export function DayView({
         {timeline.travelMin > 0 && (
           <span className="muted small">{t("phoneDay.onTheRoad", { duration: formatDuration(timeline.travelMin, lang) })}</span>
         )}
+        {timeline.back && <span className="muted small">{t("board.backAtStay", { time: formatHm(timeline.back.end) })}</span>}
         {spent && <span className="muted small"><Icon name="wallet" size={13} /> {spent}</span>}
         {cash && <span className="small"><Icon name="wallet" size={13} /> {t("phoneDay.cash", { amount: cash })}</span>}
       </div>
@@ -242,6 +243,12 @@ export function DayView({
           );
         })}
       </SortableList>
+      {timeline.back && (
+        <>
+          <LegRow trip={trip} entry={timeline.back} />
+          <p className="way-back muted small">{t("board.backTo", { place: trip.items[timeline.back.itemId]?.title ?? "" })}</p>
+        </>
+      )}
 
       {free && (
         <div className="strip free">
@@ -383,6 +390,7 @@ function LegRow({ trip, entry, from }: { trip: Trip; entry: TimelineEntry; from?
       ) : (
         t("board.addLocations")
       )}
+      {entry.exitMin !== undefined && ` · ${t("board.exitAirport", { duration: formatDuration(entry.exitMin, lang) })}`}
       {from && t("phoneDay.from", { place: from })}
       {entry.leaveBy !== undefined && ` · ${leaveByText(entry.leaveBy, lang)}`}
       {transit?.length ? (
