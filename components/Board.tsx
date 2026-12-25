@@ -580,31 +580,6 @@ function DayColumn(
             {tl?.date && <> <span className="nowrap">{formatDayLabel(tl.date, lang)}</span></>}
             {day.label && <span className="day-label"> · {day.label}</span>}
           </h2>
-          <div className="day-sub">
-            {props.isToday && <span className="today-badge">{t("board.today")}</span>}
-            {fixed ? (
-              <span title={t("board.startsFixed")}>
-                {t("board.starts")} {formatHm(fixed.start)}
-              </span>
-            ) : (
-              <label title={t("board.dayStarts")}>
-                {t("board.starts")}{" "}
-                <input
-                  type="time"
-                  className="quiet-time"
-                  value={day.startTime}
-                  onChange={(e) => updateDay(trip.id, day.id, { startTime: e.target.value || "09:00" })}
-                />
-              </label>
-            )}
-            {/* The spaces between are where a narrow column breaks the line. */}
-            {travel && <> <span>· {t("board.onRoad", { duration: travel })}</span></>}
-            {tl && tl.entries.length > 0 && <> <span>· {t("board.ends", { time: formatHm(tl.endMin) })}</span></>}
-            {tl?.back && <> <span>· {t("board.backAtStay", { time: formatHm(tl.back.end) })}</span></>}
-          </div>
-          <div className="day-sub">
-            <DayWeather forecast={props.forecast.get(day.id)} />
-          </div>
         </div>
         <button className="icon-btn accent" aria-label={t("board.addCard")} title={t("board.addCard")} onClick={() => props.onAdd(day.id)}>
           <Icon name="plus" />
@@ -638,6 +613,31 @@ function DayColumn(
             <Icon name="close" size={15} />
           </button>
         )}
+        {/* Under the buttons too: a narrow column needs its whole width. */}
+        <div className="day-sub">
+          {props.isToday && <span className="today-badge">{t("board.today")}</span>}
+          <div className="facts">
+            {fixed ? (
+              <span title={t("board.startsFixed")}>
+                {t("board.starts")} {formatHm(fixed.start)}
+              </span>
+            ) : (
+              <label title={t("board.dayStarts")}>
+                {t("board.starts")}{" "}
+                <input
+                  type="time"
+                  className="quiet-time"
+                  value={day.startTime}
+                  onChange={(e) => updateDay(trip.id, day.id, { startTime: e.target.value || "09:00" })}
+                />
+              </label>
+            )}
+            {travel && <span>{t("board.onRoad", { duration: travel })}</span>}
+            {tl && tl.entries.length > 0 && <span>{t("board.ends", { time: formatHm(tl.endMin) })}</span>}
+            {tl?.back && <span>{t("board.backAtStay", { time: formatHm(tl.back.end) })}</span>}
+          </div>
+          <DayWeather forecast={props.forecast.get(day.id)} />
+        </div>
       </div>
       {props.isToday && (
         <JournalPrompt
@@ -1255,7 +1255,7 @@ const LegRow = memo(function LegRow({
       ) : (
         <span>{t("board.addLocations")}</span>
       )}
-      {exitMin !== undefined && <span>· {t("board.exitAirport", { duration: formatDuration(exitMin, lang) })}</span>}
+      {exitMin !== undefined && <span>{t("board.exitAirport", { duration: formatDuration(exitMin, lang) })}</span>}
       {leaveBy !== undefined && <LeaveBy at={leaveBy} />}
       {directions && (
         <a className="leg-route" href={directions} target="_blank" rel="noreferrer" title={t("board.directions")}>

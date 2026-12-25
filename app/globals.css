@@ -840,8 +840,9 @@ body:has(.home)::before {
   padding: 10px 8px 10px 12px;
   border-bottom: 1px solid var(--border);
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: 6px;
+  gap: 2px 6px;
 }
 .column-head > .day-dot {
   margin-top: 7px;
@@ -871,15 +872,36 @@ body:has(.home)::before {
   font-size: 16px;
 }
 .day-title {
+  /* From nothing: a long heading breaks its line instead of pushing the buttons down. */
+  flex: 1 1 0;
   min-width: 0;
 }
 .day-sub {
+  flex: 1 0 100%;
+  min-width: 0;
+  padding-left: 16px;
   font-size: 12px;
   color: var(--muted);
 }
-.day-sub > span,
 .nowrap {
   white-space: nowrap;
+}
+/* Facts with a dot between them. A dot that would start a line falls outside the box and is cut off. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -12px;
+  clip-path: inset(-4px -4px -4px 12px);
+}
+.facts > * {
+  position: relative;
+  padding-left: 12px;
+  white-space: nowrap;
+}
+.facts > *::before {
+  content: "·";
+  position: absolute;
+  left: 4px;
 }
 /* The day's start time reads as text; a click edits it. */
 .day-sub label {
@@ -1213,6 +1235,21 @@ a.badge:hover {
   margin: 14px 0;
   display: grid;
   gap: 6px;
+}
+.budget-settings summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  cursor: pointer;
+  list-style: none;
+}
+.budget-settings summary::-webkit-details-marker {
+  display: none;
+}
+.budget-settings[open] summary svg {
+  transform: rotate(180deg);
 }
 .budget-amount {
   font-size: 28px;

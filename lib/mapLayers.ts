@@ -155,9 +155,9 @@ function legLines(trip: Trip, from: Item, to: Item, straight: LatLng[], d: numbe
   const legId = `${d}-${from.id}-${to.id}`;
   return [
     { key: legId, path: route?.polyline ? decodePolyline(route.polyline) : straight, color, dashed: !route?.polyline },
-    // Public-transport rides drawn over the day's line in their own line colours.
-    ...(route?.transit ?? []).flatMap((s, k) =>
-      s.polyline ? [{ key: `${legId}-${k}`, path: decodePolyline(s.polyline), color: s.color ?? color, dashed: false }] : [],
+    // The day's colour only: the lines' own colours are in the list, on the map they would look like other days.
+    ...(route?.polyline ? [] : (route?.transit ?? [])).flatMap((s, k) =>
+      s.polyline ? [{ key: `${legId}-${k}`, path: decodePolyline(s.polyline), color, dashed: false }] : [],
     ),
   ];
 }

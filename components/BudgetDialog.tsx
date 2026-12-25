@@ -7,6 +7,7 @@ import { useStore } from "@/lib/store";
 import { tripDayTitle } from "@/lib/itinerary";
 import { EXPENSE_ICON, ITEM_TYPE_ICON, itemIcon, type ItemType, type Traveller, type Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
+import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { mainPayerOf, travellersOf } from "@/lib/split";
 import { SplitSection } from "./SplitSection";
@@ -17,6 +18,7 @@ export function BudgetDialog({
   trip,
   budget,
   atSplit,
+  openSettings,
   onEdit,
   onClose,
 }: {
@@ -24,6 +26,8 @@ export function BudgetDialog({
   budget: Budget;
   /** Open it at who owes whom. */
   atSplit?: boolean;
+  /** With the currency and the limit in view: where they are what one came for. */
+  openSettings?: boolean;
   onEdit: (itemId: string) => void;
   onClose: () => void;
 }) {
@@ -49,42 +53,6 @@ export function BudgetDialog({
   return (
     <Modal title={t("budgetDialog.title")} onClose={onClose}>
       <div className="budget">
-        <div className="grid2">
-          <label>
-            {t("budgetDialog.currency")}
-            <select
-              value={budget.currency}
-              onChange={(e) => {
-                // The limit keeps its value: €1,500 becomes zł 6,390, not zł 1,500.
-                const currency = e.target.value;
-                const rate = rates?.rates[currency];
-                const converted = limit && rate ? Math.round(limit * rate) : limit;
-                updateTrip(trip.id, { budget: { ...trip.budget, currency, limit: converted } });
-              }}
-            >
-              {RATE_CURRENCIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t("budgetDialog.limit")}
-            <input
-              type="number"
-              min={0}
-              step="any"
-              value={limit ?? ""}
-              placeholder={t("budgetDialog.noLimit")}
-              onChange={(e) => {
-                const n = Number(e.target.value);
-                updateTrip(trip.id, { budget: { ...trip.budget, currency: budget.currency, limit: n > 0 ? n : undefined } });
-              }}
-            />
-          </label>
-        </div>
-
         <div className="budget-total">
           <div className="budget-amount">{m(used)}</div>
           {budget.expenses > 0 && !onlySpent && <div className="muted small">{t("budgetDialog.plusExpenses", { bookings: m(total), amount: m(budget.expenses) })}</div>}
@@ -104,6 +72,52 @@ export function BudgetDialog({
             </>
           ) : null}
         </div>
+
+        <details className="budget-settings" open={openSettings}>
+          <summary>
+            <Icon name="chevron" size={14} />
+            {t("budgetDialog.settings")}
+            <span className="muted">
+              {" "}
+              · {budget.currency} · {limit ? m(limit) : t("budgetDialog.noLimit")}
+            </span>
+          </summary>
+          <div className="grid2">
+            <label>
+              {t("budgetDialog.currency")}
+              <select
+                value={budget.currency}
+                onChange={(e) => {
+                  // The limit keeps its value: €1,500 becomes zł 6,390, not zł 1,500.
+                  const currency = e.target.value;
+                  const rate = rates?.rates[currency];
+                  const converted = limit && rate ? Math.round(limit * rate) : limit;
+                  updateTrip(trip.id, { budget: { ...trip.budget, currency, limit: converted } });
+                }}
+              >
+                {RATE_CURRENCIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t("budgetDialog.limit")}
+              <input
+                type="number"
+                min={0}
+                step="any"
+                value={limit ?? ""}
+                placeholder={t("budgetDialog.noLimit")}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  updateTrip(trip.id, { budget: { ...trip.budget, currency: budget.currency, limit: n > 0 ? n : undefined } });
+                }}
+              />
+            </label>
+          </div>
+        </details>
 
         {budget.unconverted.length > 0 && (
           <p className="issue warn">{t("budgetDialog.noRate", { currencies: budget.unconverted.join(", ") })}</p>
@@ -240,6 +254,8 @@ function ExpensesSection({ trip, spending }: { trip: Trip; spending: Spending })
   const updateTrip = useStore((s) => s.updateTrip);
   /** The expense in the form above the list. */
   const [editing, setEditing] = useState<string>();
+  /** The form for a new one stays open after adding: receipts come several at a time. */
+  const [adding, setAdding] = useState(false);
   const nameOf = (id: string) => trip.travellers?.[id]?.name;
   const m = (n: number) => formatMoney(n, spending.currency, lang);
   const dayIndex = new Map(trip.days.map((d, i) => [d.id, i]));
@@ -265,14 +281,28 @@ function ExpensesSection({ trip, spending }: { trip: Trip; spending: Spending })
           {t("budgetDialog.expenseNoCurrency", { items: spending.noCurrency.map((e) => e.amount).join(", ") })}
         </p>
       )}
-      <ExpenseForm
-        key={editing ?? "new"}
-        trip={trip}
-        currency={spending.currency}
-        expense={editing ? trip.expenses?.[editing] : undefined}
-        autoFocus={!!editing}
-        onAdded={() => setEditing(undefined)}
-      />
+      {editing || adding ? (
+        <>
+          <ExpenseForm
+            key={editing ?? "new"}
+            trip={trip}
+            currency={spending.currency}
+            expense={editing ? trip.expenses?.[editing] : undefined}
+            autoFocus
+            onAdded={() => setEditing(undefined)}
+          />
+          {!editing && (
+            <button className="btn small" onClick={() => setAdding(false)}>
+              {t("common.close")}
+            </button>
+          )}
+        </>
+      ) : (
+        <button className="btn" onClick={() => setAdding(true)}>
+          <Icon name="plus" size={15} />
+          {t("budgetDialog.newExpense")}
+        </button>
+      )}
       {spending.lines.length > 0 && (
         <ul className="todo-list">
           {spending.lines.map(({ expense, money: amount, converted, dayIndex: d }) => (

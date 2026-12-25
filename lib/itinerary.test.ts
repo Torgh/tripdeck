@@ -10,6 +10,7 @@ import {
   sortTrips,
   todayIndex,
   tripCountdown,
+  shortTripDates,
   tripDates,
   tripDayLabel,
   tripDayTitle,
@@ -173,6 +174,10 @@ describe("early plans with open dates", () => {
     expect(tripDates(open)).toBe("spring 2027");
     expect(tripDates({ ...open, timing: undefined })).toBe("Dates open");
     expect(tripDates(trip)).toBe("Mon 1 Jun – Wed 3 Jun");
+    expect(shortTripDates(open)).toBe("spring 2027");
+    expect(shortTripDates(trip)).toBe("1–3 Jun");
+    expect(shortTripDates(trip, "pl")).toBe("1–3 cze");
+    expect(shortTripDates({ ...trip, startDate: "2027-05-31" })).toMatch(/^31 May\s–\s2 Jun$/);
     expect(tripDayTitle(open, 1)).toBe("Day 2");
     expect(tripDayTitle(trip, 1)).toBe("Day 2 · Tue 2 Jun");
     expect(tripDayLabel(open, 0)).toBeUndefined();
