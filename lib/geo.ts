@@ -3,7 +3,14 @@ import type { Item, LatLng, TravelMode, Trip } from "./types";
 /** Where to look first: a point and, for a whole region, the box around it (south, west, north, east). */
 export interface SearchBias extends LatLng {
   box?: [number, number, number, number];
+  /** How far from the point suggestions may be, for a trip that covers a lot of ground. */
+  reachM?: number;
 }
+
+/** Suggestions while typing stay this close to the trip: Czech namesakes are no help in Rome. */
+export const SUGGEST_REACH_M = 500_000;
+/** … or this far beyond its farthest place. */
+const BEYOND_TRIP_M = 200_000;
 
 /** A trip's destination on the map. */
 export interface DestinationArea extends SearchBias {
@@ -140,6 +147,14 @@ export function mercatorAspect(points: LatLng[]): number {
 /** The middle of the places on the trip; journeys don't count, as they also start at home. */
 export function placesCenter(trip: Trip): LatLng | undefined {
   return centroid(Object.values(trip.items).flatMap((i) => (i.location && i.type !== "transport" ? [i.location] : [])));
+}
+
+/** The middle of the trip's places, and how far around it to suggest more. */
+export function tripBias(trip: Trip): SearchBias | undefined {
+  const center = placesCenter(trip);
+  if (!center) return undefined;
+  const far = Object.values(trip.items).map((i) => (i.location && i.type !== "transport" ? haversineM(center, i.location) : 0));
+  return { ...center, reachM: Math.max(SUGGEST_REACH_M, Math.max(...far) + BEYOND_TRIP_M) };
 }
 
 /** Where the trip's first journey arrives: the best guess at where the trip is until it has a place. */

@@ -1,6 +1,7 @@
 import { BudgetDialog } from "@/components/BudgetDialog";
 import { ClimateDialog } from "@/components/ClimateDialog";
 import { EntryDialog } from "@/components/EntryDialog";
+import { FindDialog } from "@/components/FindDialog";
 import { ItemEditor, type EditorTarget } from "@/components/ItemEditor";
 import { OptimizeDialog } from "@/components/OptimizeDialog";
 import { OutlineDialog } from "@/components/OutlineDialog";
@@ -28,7 +29,7 @@ export type Dialog =
   | { kind: "ask" | "journal"; day?: number }
   /** A new one, or `id` to change. */
   | { kind: "expense"; day?: number; id?: string }
-  | { kind: "settings" | "todo" | "entry" | "climate" | "summary" | "outline" | "share" | "packing" | "offlineMap" };
+  | { kind: "settings" | "todo" | "entry" | "climate" | "summary" | "outline" | "share" | "packing" | "offlineMap" | "find" };
 
 /**
  * The desktop app's own dialogs (components/), full screen on the phone (dialogs.css). In-app AI needs
@@ -92,6 +93,17 @@ export function TripDialogs({
       return <ClimateDialog trip={trip} onClose={close} />;
     case "summary":
       return <SummaryDialog trip={trip} timelines={timelines} budget={budget} onClose={close} />;
+    case "find":
+      return (
+        <FindDialog
+          trip={trip}
+          onReveal={(itemId) => {
+            close();
+            onReveal(itemId);
+          }}
+          onClose={close}
+        />
+      );
     case "todo":
       return (
         <TodoDialog

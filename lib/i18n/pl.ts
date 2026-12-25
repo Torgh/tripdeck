@@ -7,6 +7,8 @@ export const pl: Messages = {
     expenseChanged: "Zmieniono wydatek",
     expenseRemoved: "Usunięto wydatek",
     button: "Cofnij",
+    edited: "Zmieniono „{title}”",
+    copied: "Skopiowano „{title}”",
     moved: "Przeniesiono „{title}”",
     deleted: "Usunięto „{title}”",
     dayAdded: "Dodano dzień {day}",
@@ -168,6 +170,9 @@ export const pl: Messages = {
     settings: "Ustawienia zapisu i synchronizacji",
   },
   trip: {
+    find: "Znajdź w podróży",
+    findPlaceholder: "Nazwa, miejsce, notatka lub numer rezerwacji",
+    findNone: "Żadna karta nie pasuje.",
     sortOut: "Do załatwienia",
     more: "Więcej",
     shownDays: "Dni na tablicy",
@@ -205,6 +210,7 @@ export const pl: Messages = {
     cancelled: "„{what}” wraca na miejsce.",
   },
   board: {
+    copyToDay: "Kopiuj do dnia…",
     toDay: "Przenieś do dnia…",
     railTitle: "Dni",
     railHint: "Ctrl-klik: dodaj · Shift-klik: zakres",
@@ -732,6 +738,7 @@ export const pl: Messages = {
     none: "Nie znaleziono miejsc.",
     search: "Szukaj",
     useCoords: "Użyj współrzędnych {lat}, {lng}",
+    suggestFailed: "Podpowiedzi chwilowo nie działają. Naciśnij „Szukaj”.",
     noneNear: "Nic o tej nazwie w okolicy podróży. „Szukaj” sprawdzi wszędzie.",
   },
   map: {

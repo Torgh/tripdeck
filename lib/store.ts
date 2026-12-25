@@ -44,6 +44,8 @@ interface State {
   setContainers: (tripId: string, containers: Record<ContainerId, string[]>) => void;
   /** Moves a card to a day or Ideas, at the end unless `index` is given. */
   moveItem: (tripId: string, itemId: string, container: ContainerId, index?: number) => void;
+  /** Puts a copy of a card, without its booking, on a day or in Ideas. */
+  copyItem: (tripId: string, itemId: string, container: ContainerId) => void;
   /** Reorders one container (used by "apply optimised order"). */
   setContainerOrder: (tripId: string, container: ContainerId, itemIds: string[]) => void;
   moveDay: (tripId: string, from: number, to: number) => void;
@@ -174,6 +176,7 @@ export const useStore = create<State>()(
           reorder(tripId, (t) => ops.withContainers(t, { [container]: itemIds })),
         moveDay: (tripId, from, to) => reorder(tripId, (t) => ops.moveDay(t, from, to)),
         moveItem: (tripId, itemId, container, index) => reorder(tripId, (t) => ops.moveItem(t, itemId, container, index)),
+        copyItem: (tripId, itemId, container) => reorder(tripId, (t) => ops.copyItem(t, itemId, container)),
         addDay: (tripId) => mutate(tripId, (t) => ({ ...t, days: [...t.days, ops.newDay()] })),
         removeDay: (tripId, dayId) =>
           reorder(tripId, (t) => {

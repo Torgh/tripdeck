@@ -3,13 +3,14 @@
 import { useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { hasServer, postJSON } from "@/lib/api";
-import { placesCenter, tripCenter } from "@/lib/geo";
+import { tripBias, tripCenter } from "@/lib/geo";
+import { endLabel, journeyTitle, retitle } from "@/lib/journey";
 import { budgetCurrency, formatMoney, parsePrice, withCurrency } from "@/lib/money";
 import { rentalSummary } from "@/lib/rentals";
 import { guessType, itemFieldsFromPlace } from "@/lib/places";
 import { undoable } from "@/lib/undo";
 import { newId, useStore } from "@/lib/store";
-import { tripDayDate, tripDayLabel } from "@/lib/itinerary";
+import { tripDayDate, tripDayLabel, tripDayTitle } from "@/lib/itinerary";
 import { formatDuration, formatHm, isoDate, parseHm } from "@/lib/time";
 import { AIRPORT_EXIT_MIN, AIRPORT_MIN, durationOf } from "@/lib/timeline";
 import {
@@ -118,7 +119,7 @@ export function ItemEditor({
   const [needsName, setNeedsName] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
   const destination = useDestination(trip);
-  const near = placesCenter(trip) ?? destination ?? tripCenter(trip);
+  const near = tripBias(trip) ?? destination ?? tripCenter(trip);
   const [container, setContainer] = useState<ContainerId>(target.kind === "new" ? target.container : IDEAS);
   const [tab, setTab] = useState<"details" | "tips">(target.kind === "edit" && ai ? (target.tab ?? "details") : "details");
   const [tipsState, setTipsState] = useState<{ loading: boolean; error?: string }>({ loading: false });
@@ -144,13 +145,15 @@ export function ItemEditor({
   const pickPlace = (p: PlaceResult) =>
     setDraft((d) => {
       const type = d.title || preset || d.type !== "place" ? d.type : guessType(p);
+      const transport =
+        type === "transport" ? { kind: "flight" as const, ...d.transport, from: endLabel(d.transport?.from, d.location, p) } : d.transport;
       return {
         ...d,
         ...itemFieldsFromPlace(p),
         // A rental is named after the vehicle, not the shop it is picked up from.
         // … and a journey after where it goes, once saved.
-        title: d.title || (type === "rental" || type === "transport" ? "" : p.name),
-        transport: type === "transport" ? { kind: "flight" as const, ...d.transport, from: d.transport?.from || shortName(p.name) } : d.transport,
+        title: type === "transport" ? retitle(d.title, d.transport, transport) : d.title || (type === "rental" ? "" : p.name),
+        transport,
         type,
         stay: type === "stay" ? (d.stay ?? { nights: 1 }) : d.stay,
         dive: type === "dive" ? (d.dive ?? { dives: 2, gas: "air" }) : d.dive,
@@ -167,7 +170,10 @@ export function ItemEditor({
       rental: type === "rental" ? (d.rental ?? NEW_RENTAL) : d.rental,
     }));
   const setTransport = (patch: Partial<TransportDetails>) =>
-    setDraft((d) => ({ ...d, transport: { kind: "other", ...d.transport, ...patch } }));
+    setDraft((d) => {
+      const transport = { kind: "other" as const, ...d.transport, ...patch };
+      return { ...d, transport, title: retitle(d.title, d.transport, transport) };
+    });
   const setRental = (patch: Partial<RentalDetails>) => set({ rental: { ...NEW_RENTAL, ...draft.rental, ...patch } });
   const [meetingOpen, setMeetingOpen] = useState(false);
   const setMeeting = (patch: Partial<Meeting>) => {
@@ -217,7 +223,7 @@ export function ItemEditor({
     const title =
       draft.title.trim() ||
       (draft.type === "rental" && t("editor.rentalTitle", { vehicle: t(`vehicle.${draft.rental?.vehicle ?? "car"}`) })) ||
-      (journey && [journey.from, journey.to].filter(Boolean).join(" → ")) ||
+      (journey && journeyTitle(journey)) ||
       typed;
     if (!title) {
       setNeedsName(true);
@@ -236,7 +242,7 @@ export function ItemEditor({
       }),
     };
     // Already there after a try whose files did not all get through.
-    if (existing || trip.items[item.id]) updateItem(trip.id, item.id, item);
+    if (existing || trip.items[item.id]) undoable(trip.id, t("undo.edited", { title }), () => updateItem(trip.id, item.id, item));
     else addItem(trip.id, item, container);
     if (files.length) {
       setSaving(true);
@@ -325,7 +331,7 @@ export function ItemEditor({
                   <option value={IDEAS}>{t("editor.ideas")}</option>
                   {trip.days.map((d, i) => (
                     <option key={d.id} value={d.id}>
-                      {t("common.day", { day: i + 1 })}
+                      {tripDayTitle(trip, i, lang)}
                     </option>
                   ))}
                 </select>
@@ -355,7 +361,13 @@ export function ItemEditor({
                     Google Maps ↗
                   </a>
                 )}
-                <button className="btn small ghost" onClick={() => set({ location: undefined, place: undefined })}>
+                <button
+                  className="btn small ghost"
+                  onClick={() => {
+                    set({ location: undefined, place: undefined });
+                    if (draft.type === "transport") setTransport({ from: undefined });
+                  }}
+                >
                   {t("editor.clear")}
                 </button>
               </div>
@@ -382,7 +394,7 @@ export function ItemEditor({
                 onText={setTypedTo}
                 onPick={(p) =>
                   setTransport({
-                    to: draft.transport?.to || shortName(p.name),
+                    to: endLabel(draft.transport?.to, draft.transport?.toLocation, p),
                     toLocation: { lat: p.lat, lng: p.lng, address: p.address, placeId: p.placeId },
                   })
                 }
@@ -395,7 +407,7 @@ export function ItemEditor({
                     {draft.transport.toLocation.address ??
                       `${draft.transport.toLocation.lat.toFixed(5)}, ${draft.transport.toLocation.lng.toFixed(5)}`}
                   </span>
-                  <button className="btn small ghost" onClick={() => setTransport({ toLocation: undefined })}>
+                  <button className="btn small ghost" onClick={() => setTransport({ toLocation: undefined, to: undefined })}>
                     {t("editor.clear")}
                   </button>
                 </div>
@@ -898,7 +910,6 @@ export function ItemEditor({
 }
 
 /** "Lotnisko Chopina (WAW)" is WAW on a card, as on the ticket. */
-const shortName = (name: string) => name.match(/\(([A-Z]{3})\)$/)?.[1] ?? name;
 
 /**
  * The local arrival time as printed on the ticket. It sets the card's length (local clock, departure to

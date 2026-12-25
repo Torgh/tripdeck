@@ -183,6 +183,19 @@ export function moveItem(trip: Trip, itemId: string, container: ContainerId, ind
   return withContainers(detached, { [target]: insertAt(containers[target], itemId, index) });
 }
 
+/**
+ * Puts a copy of a card in `container`: the same café on another day. The place, times and notes come
+ * along; the booking and the dive's preparation belong to the original.
+ */
+export function copyItem(trip: Trip, itemId: string, container: ContainerId): Trip {
+  const original = trip.items[itemId];
+  if (!original) return trip;
+  const { booking: _b, aiReason: _a, ...rest } = structuredClone(original);
+  const copy: Item = { ...rest, id: newId(), ...(rest.dive && { dive: { ...rest.dive, prep: undefined } }) };
+  const beside = containerOfItem(trip, itemId) === container ? containersOf(trip)[container].indexOf(itemId) + 1 : undefined;
+  return addItem(trip, copy, container, beside);
+}
+
 export function removeItem(before: Trip, itemId: string): Trip {
   const trip = handOverBooking(before, itemId);
   const { [itemId]: _removed, ...items } = trip.items;

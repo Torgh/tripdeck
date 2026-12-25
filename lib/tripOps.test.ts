@@ -4,6 +4,7 @@ import {
   addItem,
   clearDates,
   containerOfItem,
+  copyItem,
   createTrip,
   moveDay,
   moveItem,
@@ -246,5 +247,21 @@ describe("copyTrip", () => {
     expect(copy.items.d.booking).toBeUndefined();
     expect(copy.items.d.dive).toEqual({ dives: 2, gas: "air" });
     expect(trip.items.h.booking?.reference).toBe("123");
+  });
+});
+
+describe("copyItem", () => {
+  it("copies the card without its booking, beside itself on the same day", () => {
+    const cafe: Item = { id: "c", type: "food", title: "Café", startTime: "08:00", notes: "n", booking: { reference: "X", price: "10 EUR" } };
+    const trip = tripWith([[cafe, { id: "z", type: "place", title: "Z" }], []]);
+    const other = copyItem(trip, "c", trip.days[1].id);
+    const copy = other.items[other.days[1].itemIds[0]];
+    expect(copy).toMatchObject({ title: "Café", startTime: "08:00", notes: "n" });
+    expect(copy.id).not.toBe("c");
+    expect(copy.booking).toBeUndefined();
+    expect(other.items.c).toEqual(cafe);
+    const same = copyItem(trip, "c", trip.days[0].id).days[0].itemIds;
+    expect([same[0], same[2]]).toEqual(["c", "z"]);
+    expect(copyItem(trip, "nope", trip.days[0].id)).toBe(trip);
   });
 });
