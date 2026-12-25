@@ -363,9 +363,9 @@ export const isOverLimit = (b: Budget): boolean => !!b.limit && limitUsed(b) > b
 export function budgetSummary(b: Budget, lang: Lang = "en"): string {
   const t = translator(lang);
   const m = (n: number) => formatMoney(n, b.currency, lang);
-  const bits = [m(b.total)];
-  if (b.paid > 0) bits.push(t("budget.paid", { amount: m(b.paid) }), t("budget.toPay", { amount: m(b.total - b.paid) }));
+  const bits = [m(limitUsed(b))];
   if (b.expenses > 0) bits.push(t("budget.expenses", { amount: m(b.expenses) }));
+  if (b.paid > 0) bits.push(t("budget.paid", { amount: m(b.paid) }), t("budget.toPay", { amount: m(b.total - b.paid) }));
   if (b.limit) {
     const limit = m(b.limit);
     const left = b.limit - limitUsed(b);

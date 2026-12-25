@@ -1,10 +1,26 @@
 import { countryOf } from "./entry";
 import { haversineM } from "./geo";
 import { freshRoute, getLeg, type DayTimeline } from "./timeline";
-import { headsFor, leavesFrom, type Item, type TransportKind, type Trip } from "./types";
+import { headsFor, isRoutable, leavesFrom, type Item, type TransportKind, type TravelMode, type Trip } from "./types";
 
 /** Roads wind: a straight line times this is a fair guess of the distance driven. */
 const ROAD_FACTOR = 1.3;
+
+type Way = "flown" | "sea" | "rail" | "road" | "transit" | "walk" | "bike";
+
+/** How each way of travel is shown, in this order. */
+export const WAY_ICON: Record<Way, string> = { flown: "✈️", road: "🚗", transit: "🚌", rail: "🚆", sea: "⛴️", bike: "🚲", walk: "🚶" };
+
+const LEG_WAY: Record<TravelMode, Way> = {
+  DRIVE: "road",
+  TWO_WHEELER: "road",
+  TRANSIT: "transit",
+  WALK: "walk",
+  BICYCLE: "bike",
+  FERRY: "sea",
+  BOAT: "sea",
+  FLIGHT: "flown",
+};
 
 export interface TripSummary {
   days: number;
@@ -18,20 +34,20 @@ export interface TripSummary {
   flights: number;
   ferries: number;
   trains: number;
-  /** Kilometres by way of travel; `roadEstimated` when some road legs have no route yet. */
-  km: { flown: number; sea: number; rail: number; road: number };
-  roadEstimated: boolean;
+  /** Kilometres by way of travel (`road` by car or scooter); `estimated` when some legs have no route yet. */
+  km: Record<Way, number>;
+  estimated: boolean;
   /** Countries the cards are in (from the entry check, else from addresses), in trip order. */
   countries: string[];
   highest?: { m: number; title: string };
 }
 
-const TRANSPORT_WAY: Partial<Record<TransportKind, keyof TripSummary["km"]>> = {
+const TRANSPORT_WAY: Partial<Record<TransportKind, Way>> = {
   flight: "flown",
   ferry: "sea",
   boat: "sea",
   train: "rail",
-  bus: "road",
+  bus: "transit",
   car_rental: "road",
 };
 
@@ -47,8 +63,8 @@ export function tripSummary(trip: Trip, timelines: DayTimeline[]): TripSummary {
     flights: 0,
     ferries: 0,
     trains: 0,
-    km: { flown: 0, sea: 0, rail: 0, road: 0 },
-    roadEstimated: false,
+    km: { flown: 0, sea: 0, rail: 0, road: 0, transit: 0, walk: 0, bike: 0 },
+    estimated: false,
     countries: [],
   };
   const countries = new Set<string>();
@@ -92,19 +108,19 @@ export function tripSummary(trip: Trip, timelines: DayTimeline[]): TripSummary {
       if (!from || !target || !origin) continue;
       const mode = getLeg(trip, from.id, to.id).mode;
       const straightKm = haversineM(origin, target) / 1000;
-      if (mode === "FLIGHT") out.km.flown += straightKm;
-      else if (mode === "FERRY" || mode === "BOAT") out.km.sea += straightKm;
+      const way = LEG_WAY[mode];
+      if (!isRoutable(mode)) out.km[way] += straightKm;
       else {
         const route = freshRoute(trip, from, to);
-        if (route) out.km.road += route.distanceM / 1000;
+        if (route) out.km[way] += route.distanceM / 1000;
         else if (straightKm > 0.05) {
-          out.km.road += straightKm * ROAD_FACTOR;
-          out.roadEstimated = true;
+          out.km[way] += straightKm * ROAD_FACTOR;
+          out.estimated = true;
         }
       }
     }
   }
-  for (const way of Object.keys(out.km) as (keyof TripSummary["km"])[]) out.km[way] = Math.round(out.km[way]);
+  for (const way of Object.keys(out.km) as Way[]) out.km[way] = Math.round(out.km[way]);
 
   const checked = trip.entry?.countries.filter((c) => !c.transit).map((c) => c.name);
   out.countries = checked?.length ? checked : [...countries];

@@ -28,9 +28,15 @@ describe("tripSummary", () => {
     expect(s.km.flown).toBeGreaterThan(8000);
     expect(s.km.flown).toBeLessThan(8500);
     // No routes fetched: road legs are estimated from the straight line.
-    expect(s.roadEstimated).toBe(true);
+    expect(s.estimated).toBe(true);
     expect(s.km.road).toBeGreaterThan(0);
     expect(s.highest).toEqual({ m: 12, title: "temple" });
+  });
+
+  it("keeps kilometres on foot and by public transport apart from the car's", () => {
+    const trip = tripWith([[at("a", "place", 41.9, 12.5), at("b", "place", 41.95, 12.5), at("c", "place", 42.0, 12.5), at("d", "place", 42.1, 12.5)]]);
+    trip.legs = { "a>b": { mode: "WALK" }, "b>c": { mode: "TRANSIT" }, "c>d": { mode: "DRIVE" } };
+    expect(tripSummary(trip, computeTripTimeline(trip)).km).toMatchObject({ walk: 7, transit: 7, road: 14, bike: 0 });
   });
 
   it("prefers the countries of the entry check", () => {

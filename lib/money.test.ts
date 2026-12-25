@@ -232,6 +232,6 @@ describe("the limit", () => {
     const budget = tripBudget(trip);
     expect(limitUsed(budget)).toBe(1050);
     expect(isOverLimit(budget)).toBe(true);
-    expect(budgetSummary(budget)).toBe("€900 · €150 of expenses · €50 over €1,000");
+    expect(budgetSummary(budget)).toBe("€1,050 · including €150 of expenses · €50 over €1,000");
   });
 });

@@ -40,7 +40,7 @@ export function AfterTrip({
   const spending = budget && tripSpending(trip, budget, rates);
   const split = budget && spending && tripSplit(trip, budget, spending);
   const { written, next } = journalDays(trip, hasPhotos);
-  const km = s.km.flown + s.km.road + s.km.sea + s.km.rail;
+  const km = Object.values(s.km).reduce((sum, n) => sum + n, 0);
 
   const numbers = [
     t("summary.days", { n: s.days }),
