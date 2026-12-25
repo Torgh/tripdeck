@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { osmArea, osmSearch, osmSuggest } from "./osm";
+import { osmArea, osmNearby, osmSearch, osmSuggest } from "./osm";
 
 const feature = (name: string, key: string, lat = 39.2) => ({
   geometry: { coordinates: [9.1, lat] },
@@ -104,5 +104,16 @@ describe("osmArea", () => {
   it("is undefined for a destination no map knows", async () => {
     answer(() => []);
     expect(await osmArea("Somewhere warm")).toBeUndefined();
+  });
+});
+
+describe("osmNearby in the app's language", () => {
+  const museum = { type: "node", id: 1, lat: 38.7, lon: -9.2, tags: { name: "Museu", "name:pl": "Muzeum", tourism: "museum", description: "Um museu", wikipedia: "pt:Museu da Marioneta" } };
+  const ask = (lang?: "pl") => osmNearby({ center: { lat: 38.7, lng: -9.2 }, radiusM: 1000, lang });
+  it("leaves out a description in another language; Claude still gets it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ elements: [museum] })));
+    expect((await ask("pl"))[0]).toMatchObject({ name: "Muzeum", editorialSummary: "Wikipedia: Museu da Marioneta" });
+    expect((await ask())[0]).toMatchObject({ name: "Museu", editorialSummary: "Um museu" });
+    vi.unstubAllGlobals();
   });
 });

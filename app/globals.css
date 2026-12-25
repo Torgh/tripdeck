@@ -1784,7 +1784,7 @@ legend {
 }
 .print-entry {
   display: grid;
-  grid-template-columns: 104px 1fr;
+  grid-template-columns: 132px 1fr;
   gap: 8px;
   padding: 4px 0;
 }
@@ -1794,7 +1794,7 @@ legend {
   color: var(--muted);
 }
 .print-leg {
-  margin-left: 112px;
+  margin-left: 140px;
   font-size: 11px;
   color: var(--muted);
 }
@@ -1825,6 +1825,9 @@ legend {
   }
   .print-entry {
     grid-template-columns: 72px 1fr;
+  }
+  .print-time {
+    white-space: normal;
   }
   .print-leg {
     margin-left: 80px;

@@ -2,7 +2,10 @@
 
 import { Icon } from "@/components/Icon";
 import { useMemo, useState } from "react";
-import { postJSON } from "@/lib/api";
+import { hasServer, postJSON } from "@/lib/api";
+import { tripCenter } from "@/lib/geo";
+import { localHours } from "@/lib/osmHours";
+import { placeKindLabel } from "@/lib/placeKind";
 import { guessType, itemFieldsFromPlace } from "@/lib/places";
 import { newId, useStore } from "@/lib/store";
 import { tripDayDate } from "@/lib/itinerary";
@@ -11,7 +14,6 @@ import { findBase } from "@/lib/timeline";
 import { IDEAS, type ContainerId, type Item, type LatLng, type Trip } from "@/lib/types";
 import type { PlaceResult } from "@/lib/server/google";
 import { useLang, useT } from "@/lib/useLang";
-import { tripCenter } from "./ItemEditor";
 import { Modal, Spinner } from "./Modal";
 import { PlaceSearch } from "./PlaceSearch";
 
@@ -87,6 +89,7 @@ export function SuggestDialog({
           center: { lat: anchor.lat, lng: anchor.lng },
           radiusKm: Math.min(radiusKm, 30),
           categories,
+          lang,
         });
         const suggestions = places
           .filter((p) => !existing.has(p.placeId))
@@ -95,7 +98,7 @@ export function SuggestDialog({
             reason: p.editorialSummary ?? "",
             suggestedDurationMin: 60,
             bestTime: "",
-            category: (p.primaryType ?? "place").replace(/_/g, " "),
+            category: placeKindLabel(p.primaryType, lang),
           }));
         setResult({ summary: t("suggest.notable", { n: suggestions.length, place: anchor.name }), suggestions });
         if (!suggestions.length) setError(t("suggest.nothing"));
@@ -228,7 +231,7 @@ export function SuggestDialog({
       )}
       <div className="row">
         <span className="grow small muted">
-          {t(ai ? "suggest.aiHint" : "suggest.osmHint")}
+          {t(ai ? "suggest.aiHint" : hasServer() ? "suggest.osmHint" : "suggest.phoneHint")}
         </span>
         <button className="btn ai" onClick={run} disabled={loading || !anchor || (!ai && !categories.length)}>
           {loading ? <Spinner /> : <Icon name={ai ? "spark" : "search"} />} {t(result ? "suggest.searchAgain" : "suggest.find")}
@@ -262,7 +265,7 @@ export function SuggestDialog({
               <div key={s.place.placeId} className={`suggestion${isAdded ? " added" : ""}`}>
                 <div className="row">
                   <strong className="grow">{s.place.name}</strong>
-                  <span className="badge">{s.category}</span>
+                  {s.category && <span className="badge">{s.category}</span>}
                   {s.place.rating && (
                     <span className="small muted">
                       ★ {formatDecimal(s.place.rating, lang)} ({s.place.userRatingCount ?? 0})
@@ -275,7 +278,7 @@ export function SuggestDialog({
                     ai && formatDuration(s.suggestedDurationMin, lang),
                     s.bestTime && s.bestTime,
                     s.place.address,
-                    s.place.weekdayHours?.length === 1 && t("suggest.hours", { hours: s.place.weekdayHours[0] }),
+                    s.place.weekdayHours?.length === 1 && t("suggest.hours", { hours: localHours(s.place.weekdayHours[0], lang) }),
                   ]
                     .filter(Boolean)
                     .join(" · ")}

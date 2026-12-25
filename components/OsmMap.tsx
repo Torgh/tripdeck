@@ -5,6 +5,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import type { SearchBias } from "@/lib/geo";
 import type { LatLng } from "@/lib/types";
+import { nameInLanguage } from "@/lib/mapLabels";
+import { useLang } from "@/lib/useLang";
 import { fitPoints, pinClass, screenShifts, syncPins, type MapLayers, type Marker } from "@/lib/mapLayers";
 
 /** Free vector tiles, no key needed. */
@@ -51,6 +53,7 @@ export function OsmMap({
     const shifts = screenShifts(pins, (p) => map.project(toLngLat(p.data.position)));
     for (const p of pins) p.marker.setOffset([shifts.get(p) ?? 0, 0]);
   };
+  const langRef = useRef(useLang());
   const spreadRef = useRef(spreadPins);
   useEffect(() => {
     spreadRef.current = spreadPins;
@@ -76,6 +79,7 @@ export function OsmMap({
     map.on("zoom", () => spreadRef.current());
     if (!staticView) map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     map.on("load", () => {
+      nameInLanguage(map, langRef.current);
       map.addSource("legs", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       const paint: maplibregl.LineLayerSpecification["paint"] = {
         "line-color": ["get", "color"],

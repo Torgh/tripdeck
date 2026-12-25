@@ -1,5 +1,6 @@
 import type { SearchOptions } from "../googlePlaces";
 import { searchOrOpenLink } from "../placeSearch";
+import type { Lang } from "../i18n";
 import type { LatLng, RoutableMode, RouteTime } from "../types";
 import { readConfig } from "./config";
 import { HttpError } from "./errors";
@@ -59,7 +60,7 @@ const GOOGLE_TYPES: Record<string, string[]> = {
   diving: ["tourist_attraction"],
 };
 
-export function nearbyPlaces(opts: { center: LatLng; radiusM: number; categories?: string[]; maxResults?: number }) {
+export function nearbyPlaces(opts: { center: LatLng; radiusM: number; categories?: string[]; maxResults?: number; lang?: Lang }) {
   const cats = opts.categories?.length ? opts.categories : ["sights", "nature"];
   return withFallback(
     () =>

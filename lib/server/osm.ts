@@ -1,5 +1,6 @@
 import { haversineM, WITHIN_REACH_M, type DestinationArea, type SearchBias } from "../geo";
 import type { SearchOptions } from "../googlePlaces";
+import type { Lang } from "../i18n";
 import type { LatLng, RoutableMode } from "../types";
 import { HttpError } from "./errors";
 import type { PlaceResult, RouteOut } from "./google";
@@ -256,11 +257,23 @@ interface OverpassElement {
   tags?: Record<string, string>;
 }
 
-function overpassToPlace(e: OverpassElement): PlaceResult | undefined {
+/**
+ * What a place says about itself. In the app (`lang`) only in the reader's language: a plain
+ * `description` is written in the local one. Claude (no `lang`) reads any.
+ */
+function aboutPlace(t: Record<string, string>, lang?: Lang): string | undefined {
+  const own = lang && t[`description:${lang}`];
+  if (own) return own;
+  if (t.description && (!lang || lang === "en")) return t.description;
+  if (!t.wikipedia) return undefined;
+  return `Wikipedia: ${lang ? t.wikipedia.replace(/^[a-z-]+:/, "") : t.wikipedia}`;
+}
+
+function overpassToPlace(e: OverpassElement, lang?: Lang): PlaceResult | undefined {
   const t = e.tags ?? {};
   const lat = e.lat ?? e.center?.lat;
   const lng = e.lon ?? e.center?.lon;
-  const name = t["name:en"] ?? t.name;
+  const name = (lang && t[`name:${lang}`]) ?? t["name:en"] ?? t.name;
   if (lat == null || lng == null || !name) return undefined;
   const kind = t.tourism ?? t.historic ?? t.natural ?? t.leisure ?? t.amenity ?? t.sport ?? t.shop;
   const address = [t["addr:street"], t["addr:housenumber"], t["addr:city"]].filter(Boolean).join(" ");
@@ -275,7 +288,7 @@ function overpassToPlace(e: OverpassElement): PlaceResult | undefined {
     weekdayHours: t.opening_hours ? [t.opening_hours] : undefined,
     websiteUri: t.website ?? t["contact:website"],
     googleMapsUri: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
-    editorialSummary: t.description ?? (t.wikipedia ? `Wikipedia: ${t.wikipedia}` : undefined),
+    editorialSummary: aboutPlace(t, lang),
   };
 }
 
@@ -327,6 +340,7 @@ export async function osmNearby(opts: {
   radiusM: number;
   categories?: string[];
   maxResults?: number;
+  lang?: Lang;
 }): Promise<PlaceResult[]> {
   const cats = (opts.categories?.length ? opts.categories : ["sights", "nature"]).filter((c) => OSM_CATEGORIES[c]);
   const r = Math.min(opts.radiusM, 30_000);
@@ -344,7 +358,7 @@ export async function osmNearby(opts: {
   const seen = new Set<string>();
   return (data.elements ?? [])
     .sort((a, b) => notability(b) - notability(a))
-    .map(overpassToPlace)
+    .map((e) => overpassToPlace(e, opts.lang))
     .filter((p): p is PlaceResult => !!p && !seen.has(p.name) && !!seen.add(p.name))
     .slice(0, opts.maxResults ?? 20);
 }

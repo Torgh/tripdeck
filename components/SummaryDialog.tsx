@@ -76,7 +76,7 @@ export function SummaryDialog({
         <section>
           <h3>{t("summary.money")}</h3>
           <p>
-            {t("budgetDialog.spentOf", {
+            {t(spending.planned > 0 ? "budgetDialog.spentOf" : "budgetDialog.spent", {
               spent: formatMoney(spending.spent, spending.currency, lang),
               planned: formatMoney(spending.planned, spending.currency, lang),
             })}

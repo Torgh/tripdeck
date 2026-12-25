@@ -1,5 +1,6 @@
 import { closestCenter, DndContext, MouseSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useDragSpeech } from "@/lib/useDragSpeech";
 import type { HTMLAttributes, ReactNode } from "react";
 
 /** Goes on the part of a card that is held to drag it. */
@@ -10,18 +11,22 @@ export function SortableList({
   ids,
   onStart,
   onMove,
+  nameOf,
   children,
 }: {
   ids: string[];
   onStart: () => void;
   /** `id` was dropped; `order` is the whole list as it is now. */
   onMove: (id: string, order: string[]) => void;
+  /** What a row is called, for screen readers. */
+  nameOf: (id: string) => string;
   children: ReactNode;
 }) {
   const sensors = useSensors(
     useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
   );
+  const speech = useDragSpeech(nameOf);
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     const from = ids.indexOf(String(active.id));
     const to = over ? ids.indexOf(String(over.id)) : -1;
@@ -29,6 +34,7 @@ export function SortableList({
   };
   return (
     <DndContext
+      accessibility={speech}
       sensors={sensors}
       collisionDetection={closestCenter}
       onDragStart={() => {

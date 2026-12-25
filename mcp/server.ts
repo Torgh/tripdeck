@@ -28,7 +28,7 @@ import {
   normalizeCountries,
   setRequirementDone,
 } from "../lib/entry";
-import { centroid } from "../lib/geo";
+import { tripCenter } from "../lib/geo";
 import { bestOrder, evaluate, travelMatrix, type OptInput } from "../lib/optimize";
 import { guessType, itemFieldsFromPlace } from "../lib/places";
 import { defaultModeTo, rentalsOf, VEHICLE_MODE } from "../lib/rentals";
@@ -185,10 +185,6 @@ function requireItem(trip: Trip, itemId: string): Item {
   const item = trip.items[itemId];
   if (!item) throw new HttpError(404, `No card with id "${itemId}" in this trip.`);
   return item;
-}
-
-function tripCenter(trip: Trip): LatLng | undefined {
-  return centroid(Object.values(trip.items).flatMap((i) => (i.location ? [i.location] : [])));
 }
 
 // ---------- Rendering ----------

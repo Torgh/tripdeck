@@ -81,7 +81,7 @@ describe("demo trip to-do list", () => {
     const trip = demoTrip();
     // A week before the trip, before the card's deadline (the demo starts yesterday, so it is overdue today).
     const weekBefore = new Date(`${isoDate(dayDate(trip.startDate!, -7))}T12:00`);
-    expect(tripTodos(trip).map((x) => todoLabel(x, "en", weekBefore))).toEqual([
+    expect(tripTodos(trip, weekBefore).map((x) => todoLabel(x, "en", weekBefore))).toEqual([
       `Malta: European Health Insurance Card (EKUZ) – by ${isoDate(dayDate(trip.startDate!, -3))}`,
       "Cirkewwa – Rozi & P29 wrecks (day 3): waiting for confirmation",
       "Wied iż-Żurrieq shore dives (day 6): to book",

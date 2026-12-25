@@ -5,7 +5,7 @@ import { useLang, useT } from "@/lib/useLang";
 import { notifyPermission, setRemindersEnabled, useRemindersEnabled } from "./notify";
 
 /** The trip's reminders still to come, and the switch that sets them as notifications on this phone. */
-export function RemindersView({ reminders, onDay }: { reminders: Reminder[]; onDay: (dayIndex: number) => void }) {
+export function RemindersView({ dated, reminders, onDay }: { dated: boolean; reminders: Reminder[]; onDay: (dayIndex: number) => void }) {
   const t = useT();
   const lang = useLang();
   const enabled = useRemindersEnabled();
@@ -35,7 +35,7 @@ export function RemindersView({ reminders, onDay }: { reminders: Reminder[]; onD
       {denied && <div className="issue warn">{t("reminders.denied")}</div>}
       {!enabled && !denied && <p className="muted small">{t("reminders.off")}</p>}
       {reminders.length === 0 ? (
-        <p className="empty muted">{t("reminders.none")}</p>
+        <p className="empty muted">{t(dated ? "reminders.none" : "reminders.noDates")}</p>
       ) : (
         <ul className="reminder-list">
           {reminders.map((r) => (

@@ -3,7 +3,7 @@ import { tripDates, tripDayTitle } from "./itinerary";
 import { nightsOf } from "./stays";
 import { formatHm } from "./time";
 import { endText, type DayTimeline } from "./timeline";
-import { meetingText, itemIcon, type Item, type Trip } from "./types";
+import { meetingText, itemIcon, type Item, type Trip, titleSaysRoute } from "./types";
 import { withSharedBooking } from "./sharedBooking";
 
 /**
@@ -46,7 +46,7 @@ time{grid-row:span 5;font-variant-numeric:tabular-nums;color:var(--muted);font-s
 export function itemSubtitle(item: Item): string | undefined {
   if (item.type === "transport") {
     const tr = item.transport;
-    return [[tr?.from, tr?.to].filter(Boolean).join(" → "), tr?.number].filter(Boolean).join(" · ") || item.location?.address;
+    return [titleSaysRoute(item) ? "" : [tr?.from, tr?.to].filter(Boolean).join(" → "), tr?.number].filter(Boolean).join(" · ") || item.location?.address;
   }
   if (item.tour?.stops.length) return `${item.location?.address ? `${item.location.address} · ` : ""}${item.tour.stops.map((s) => s.name).join(" → ")}`;
   return item.location?.address;

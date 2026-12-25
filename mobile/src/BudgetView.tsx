@@ -27,6 +27,8 @@ export function BudgetView({
   const m = (n: number) => formatMoney(n, budget.currency, lang);
   const { limit, total } = budget;
   const used = limitUsed(budget);
+  /** No prices on the cards, only what was spent on the way: that is the total then. */
+  const onlySpent = total === 0 && budget.expenses > 0;
   const rates = useRates(budget.currency, foreignCurrencies(trip, budget.currency).length > 0);
   const spending = tripSpending(trip, budget, rates);
   const split = tripSplit(trip, budget, spending);
@@ -41,11 +43,11 @@ export function BudgetView({
       </div>
 
       <section className="budget-total">
-        <div className="budget-amount">{m(total)}</div>
+        <div className="budget-amount">{m(onlySpent ? budget.expenses : total)}</div>
         <div className="muted small">
-          {t("budgetDialog.paidToPay", { paid: m(budget.paid), toPay: m(total - budget.paid) })}
+          {onlySpent ? t("budgetDialog.onlySpent") : t("budgetDialog.paidToPay", { paid: m(budget.paid), toPay: m(total - budget.paid) })}
         </div>
-        {budget.expenses > 0 && <div className="muted small">{t("budgetDialog.plusExpenses", { amount: m(budget.expenses) })}</div>}
+        {budget.expenses > 0 && !onlySpent && <div className="muted small">{t("budgetDialog.plusExpenses", { amount: m(budget.expenses) })}</div>}
         {limit ? (
           <>
             <div className={`budget-bar${used > limit ? " over" : ""}`}>

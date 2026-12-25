@@ -51,3 +51,17 @@ describe("the packing list", () => {
     expect(Object.keys(merged)).toEqual(["a", "b", "c"]);
   });
 });
+
+describe("the plug adapter", () => {
+  const flightTo = (address: string) =>
+    tripWith([[{ id: "f", type: "transport", title: "Flight", transport: { kind: "flight", toLocation: { lat: 0, lng: 0, address } } }]]);
+  it.each([
+    ["Lisboa, Portugalia", ["PL"], false],
+    ["Lisbon, Portugal", ["PL"], false],
+    ["Valletta, Malta", ["PL"], true],
+    ["Lisbon, Portugal", ["GB"], true],
+    ["Lisbon, Portugal", undefined, true],
+  ])("%s with passports %j: %s", (address, passports, wanted) => {
+    expect(packingSuggestions({ ...flightTo(address), passports }).includes("adapter")).toBe(wanted);
+  });
+});
