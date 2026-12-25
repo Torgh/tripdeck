@@ -37,6 +37,8 @@ export function BudgetDialog({
   const day = (i: number) => tripDayTitle(trip, i, lang);
   const { limit, total } = budget;
   const used = limitUsed(budget);
+  /** No prices on the cards, only what was spent on the way: that is the total then. */
+  const onlySpent = total === 0 && budget.expenses > 0;
   const spending = tripSpending(trip, budget, rates);
   const travellers = travellersOf(trip);
   const byType = (Object.entries(budget.byType) as [ItemType, number][]).sort((a, b) => b[1] - a[1]);
@@ -84,11 +86,11 @@ export function BudgetDialog({
         </div>
 
         <div className="budget-total">
-          <div className="budget-amount">{m(total)}</div>
+          <div className="budget-amount">{m(onlySpent ? budget.expenses : total)}</div>
           <div className="muted small">
-            {t("budgetDialog.paidToPay", { paid: m(budget.paid), toPay: m(total - budget.paid) })}
+            {onlySpent ? t("budgetDialog.onlySpent") : t("budgetDialog.paidToPay", { paid: m(budget.paid), toPay: m(total - budget.paid) })}
           </div>
-          {budget.expenses > 0 && <div className="muted small">{t("budgetDialog.plusExpenses", { amount: m(budget.expenses) })}</div>}
+          {budget.expenses > 0 && !onlySpent && <div className="muted small">{t("budgetDialog.plusExpenses", { amount: m(budget.expenses) })}</div>}
           {limit ? (
             <>
               <div className={`budget-bar${used > limit ? " over" : ""}`}>
@@ -252,7 +254,7 @@ function ExpensesSection({ trip, spending }: { trip: Trip; spending: Spending })
     <section>
       <h3>{t("budgetDialog.expenses")}</h3>
       <p className="small">
-        {t("budgetDialog.spentOf", { spent: m(spending.spent), planned: m(spending.planned) })}
+        {t(spending.planned > 0 ? "budgetDialog.spentOf" : "budgetDialog.spent", { spent: m(spending.spent), planned: m(spending.planned) })}
         <span className="muted"> · {t("budgetDialog.spentParts", { paid: m(spending.spent - spending.expenses), expenses: m(spending.expenses) })}</span>
       </p>
       {spending.unconverted.length > 0 && (

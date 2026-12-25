@@ -1219,7 +1219,8 @@ p {
   border-radius: var(--radius);
   font-weight: 600;
 }
-.switch-row input {
+.switch-row input[type="checkbox"] {
+  flex: none;
   width: 22px;
   height: 22px;
 }

@@ -1,9 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { climateLine, monthlyClimate, regionLabels, regionsOf, tripMonths } from "./climate";
 import { climateUrl } from "./server/climate";
 import { tripWith } from "./testUtils";
 import { tripTodos } from "./todo";
 import type { Item } from "./types";
+
+// Before the test trips (tripWith starts on 2026-06-01): on the way, days that are over drop out.
+beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 4, 1, 12) }));
+afterEach(() => void vi.useRealTimers());
 
 const place = (id: string, lat: number, lng: number, type: Item["type"] = "place"): Item => ({ id, type, title: id, location: { lat, lng } });
 

@@ -11,6 +11,7 @@ import { searchOrOpenLink } from "@/lib/placeSearch";
 import { HttpError } from "@/lib/server/errors";
 import type { PlaceResult } from "@/lib/server/google";
 import { osmArea, osmElevations, osmMatrix, osmNearby, osmRoute, osmSearch, osmSuggest } from "@/lib/server/osm";
+import type { Lang } from "@/lib/i18n";
 import type { LatLng, RoutableMode } from "@/lib/types";
 import { readLang } from "@/lib/useLang";
 import { GOOGLE_KEY } from "./googleKey";
@@ -26,8 +27,8 @@ const routes: Record<string, (body: never) => Promise<unknown>> = {
   }),
   "/api/places/suggest": async ({ query, ...opts }: Search) => ({ places: await osmSuggest(query.trim(), { ...opts, maxResults: 5 }) }),
   "/api/places/area": async ({ query }: { query: string }) => ({ area: (await osmArea(query)) ?? null }),
-  "/api/places/nearby": async ({ center, radiusKm, categories }: { center: LatLng; radiusKm: number; categories?: string[] }) => ({
-    places: await osmNearby({ center, radiusM: radiusKm * 1000, categories, maxResults: 20 }),
+  "/api/places/nearby": async ({ center, radiusKm, categories, lang }: { center: LatLng; radiusKm: number; categories?: string[]; lang?: Lang }) => ({
+    places: await osmNearby({ center, radiusM: radiusKm * 1000, categories, lang, maxResults: 20 }),
   }),
   "/api/route": async ({ origin, destination, mode }: { origin: LatLng; destination: LatLng; mode: RoutableMode }) => {
     // Not "no such route" (404): that would wipe the timetable route the PC saved with the trip.

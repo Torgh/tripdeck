@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { onDark } from "@/lib/colors";
 import { fitPoints, pinClass, screenShifts, syncPins, type MapLayers, type Marker } from "@/lib/mapLayers";
 import type { LatLng } from "@/lib/types";
+import { nameInLanguage } from "@/lib/mapLabels";
+import { useLang } from "@/lib/useLang";
 import { chooseBasemap, isDark, keptBasemap, offlineStyle, type Basemap } from "./basemap";
 import { PROTOCOL, readKept } from "./offlineMap";
 
@@ -43,6 +45,7 @@ export function MapView({ tripId, layers, fitKey, highlightId, onPinTap }: Props
     const shifts = screenShifts(pins, (p) => map.project(toLngLat(p.data.position)));
     for (const p of pins) p.marker.setOffset([shifts.get(p) ?? 0, 0]);
   };
+  const langRef = useRef(useLang());
   const spreadRef = useRef(spreadPins);
   useEffect(() => {
     spreadRef.current = spreadPins;
@@ -86,6 +89,7 @@ export function MapView({ tripId, layers, fitKey, highlightId, onPinTap }: Props
     let waiting = false;
     map.on("style.load", () => {
       waiting = false;
+      nameInLanguage(map, langRef.current);
       addLegLayers(map);
       setLegs(map, layersRef.current);
     });

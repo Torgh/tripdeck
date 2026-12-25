@@ -1,4 +1,4 @@
-import type { Item, LatLng, TravelMode } from "./types";
+import type { Item, LatLng, TravelMode, Trip } from "./types";
 
 /** Where to look first: a point and, for a whole region, the box around it (south, west, north, east). */
 export interface SearchBias extends LatLng {
@@ -123,6 +123,22 @@ export function mercatorAspect(points: LatLng[]): number {
   const height = y(Math.max(...lats)) - y(Math.min(...lats));
   const width = ((Math.max(...lngs) - Math.min(...lngs)) * Math.PI) / 180;
   return width > 0 ? height / width : 1.5;
+}
+
+/** The middle of the places on the trip; journeys don't count, as they also start at home. */
+export function placesCenter(trip: Trip): LatLng | undefined {
+  return centroid(Object.values(trip.items).flatMap((i) => (i.location && i.type !== "transport" ? [i.location] : [])));
+}
+
+/** Where the trip's first journey arrives: the best guess at where the trip is until it has a place. */
+export function firstArrival(trip: Trip): LatLng | undefined {
+  const journeys = trip.days.flatMap((d) => d.itemIds).map((id) => trip.items[id]);
+  return journeys.find((i) => i?.transport?.toLocation)?.transport?.toLocation;
+}
+
+/** Where to look for more places of a trip. */
+export function tripCenter(trip: Trip): LatLng | undefined {
+  return placesCenter(trip) ?? firstArrival(trip) ?? centroid(Object.values(trip.items).flatMap((i) => (i.location ? [i.location] : [])));
 }
 
 export function centroid(points: LatLng[]): LatLng | undefined {

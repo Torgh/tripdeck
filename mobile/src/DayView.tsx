@@ -34,6 +34,7 @@ import type { Lang, T } from "@/lib/i18n";
 import { useAttach } from "./attachments";
 import { SortableList, SortableRow, type DragHandle } from "./Sortable";
 import { bookingHolder, withSharedBooking } from "@/lib/sharedBooking";
+import { titleSaysRoute } from "@/lib/types";
 import { hasWidget } from "./widget";
 import { Hint } from "./Hint";
 
@@ -210,7 +211,7 @@ export function DayView({
         </p>
       )}
 
-      <SortableList ids={day.itemIds} onStart={actions.onDragStart} onMove={reorder}>
+      <SortableList ids={day.itemIds} nameOf={(id) => trip.items[id]?.title ?? ""} onStart={actions.onDragStart} onMove={reorder}>
         {entries.map((entry) => {
           const item = trip.items[entry.itemId];
           if (!item) return null;
@@ -298,7 +299,7 @@ export function IdeasView({
         <span className="muted small">{t("phoneDay.notScheduled")}</span>
       </div>
       {trip.ideas.length === 0 && <p className="empty muted">{t("phoneDay.ideasEmpty")}</p>}
-      <SortableList ids={trip.ideas} onStart={actions.onDragStart} onMove={reorder}>
+      <SortableList ids={trip.ideas} nameOf={(id) => trip.items[id]?.title ?? ""} onStart={actions.onDragStart} onMove={reorder}>
         {trip.ideas.map((id) => {
           const item = trip.items[id];
           return item ? (
@@ -411,7 +412,7 @@ function subtitle(trip: Trip, item: Item, dayIndex: number, t: T, lang: Lang): s
   switch (item.type) {
     case "transport": {
       const tr = item.transport;
-      const route = [tr?.from, tr?.to].filter(Boolean).join(" → ");
+      const route = titleSaysRoute(item) ? "" : [tr?.from, tr?.to].filter(Boolean).join(" → ");
       return [route, tr?.number].filter(Boolean).join(" · ") || undefined;
     }
     case "stay": {

@@ -48,6 +48,11 @@ export function todayIndex(trip: Trip, now: Date): number | undefined {
   return i !== undefined && i >= 0 && i < trip.days.length ? i : undefined;
 }
 
+/** The first day that is not over yet: 0 before the trip and while its dates are open. */
+export function firstDayAhead(trip: Trip, now: Date): number {
+  return Math.max(0, dayOfTrip(trip, now) ?? 0);
+}
+
 /** The day to open a trip on: today during the trip, else the first day (before or undated) or the last (after). */
 export function defaultDayIndex(trip: Trip, now: Date): number {
   const i = dayOfTrip(trip, now) ?? 0;

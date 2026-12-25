@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { hasServer, postJSON } from "@/lib/api";
-import { centroid } from "@/lib/geo";
+import { placesCenter, tripCenter } from "@/lib/geo";
 import { budgetCurrency, formatMoney, parsePrice, withCurrency } from "@/lib/money";
 import { rentalSummary } from "@/lib/rentals";
 import { guessType, itemFieldsFromPlace } from "@/lib/places";
@@ -73,14 +73,6 @@ function dayDateIso(trip: Trip, dayIndex: number): string | undefined {
   return date && isoDate(date);
 }
 
-export function tripCenter(trip: Trip) {
-  return centroid(
-    Object.values(trip.items)
-      .map((i) => i.location)
-      .filter((l): l is NonNullable<typeof l> => !!l),
-  );
-}
-
 export function ItemEditor({
   trip,
   target,
@@ -126,7 +118,7 @@ export function ItemEditor({
   const [needsName, setNeedsName] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
   const destination = useDestination(trip);
-  const near = tripCenter(trip) ?? destination;
+  const near = placesCenter(trip) ?? destination ?? tripCenter(trip);
   const [container, setContainer] = useState<ContainerId>(target.kind === "new" ? target.container : IDEAS);
   const [tab, setTab] = useState<"details" | "tips">(target.kind === "edit" && ai ? (target.tab ?? "details") : "details");
   const [tipsState, setTipsState] = useState<{ loading: boolean; error?: string }>({ loading: false });

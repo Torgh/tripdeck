@@ -178,6 +178,8 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
     () => (dayId ? buildLayers(trip, dayId) : buildLayers(trip, null, new Set(trip.ideas))),
     [trip, dayId],
   );
+  // A card added, moved away or given a place changes what the map has to show; their order does not.
+  const pinsKey = layers.markers.map((m) => `${m.position.lat},${m.position.lng}`).sort().join(";");
   const hasMap = selected >= IDEAS_TAB && layers.markers.length > 0;
   const stops = layers.markers.filter((m) => !m.stop && m.label !== "🏨").length;
   const mapSummary = [
@@ -443,7 +445,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
           <section className={`map-pane ${mapMode}`} aria-label={t("phone.mapOfDay")}>
             <div className="map-frame">
               <Suspense fallback={<div className="map" />}>
-                <MapView tripId={trip.id} layers={layers} fitKey={`${selected}|${mapMode}|${landscape}`} highlightId={highlightId} onPinTap={onPinTap} />
+                <MapView tripId={trip.id} layers={layers} fitKey={`${selected}|${mapMode}|${landscape}|${pinsKey}`} highlightId={highlightId} onPinTap={onPinTap} />
               </Suspense>
             </div>
             {mapMode === "full" && pinned && (
@@ -502,7 +504,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
             </p>
           )}
           {selected === REMINDERS_TAB ? (
-            <RemindersView reminders={reminders} onDay={select} />
+            <RemindersView dated={!!trip.startDate} reminders={reminders} onDay={select} />
           ) : selected === ENTRY_TAB ? (
             <EntryView trip={trip} entry={trip.entry} onEdit={() => setDialog({ kind: "entry" })} />
           ) : selected === BUDGET_TAB && budget ? (

@@ -1,5 +1,6 @@
 import type { MonthClimate } from "./climate";
-import { translator, type Lang } from "./i18n";
+import { countryName, countryOf } from "./entry";
+import { LANGS, translator, type Lang } from "./i18n";
 import type { PackGroup, PackItem, Trip } from "./types";
 
 export const PACK_GROUPS: PackGroup[] = ["documents", "clothes", "health", "tech", "dive", "other"];
@@ -38,6 +39,21 @@ const HOT_C = 26;
 const COLD_C = 8;
 const WET_DAYS = 8;
 
+/** Countries whose sockets all take the same plugs (types C, E and F). */
+const EURO_PLUGS = "AD AL AT BA BE BG CZ DE EE ES FI FR GR HR HU IS LT LU LV MC ME MK NL NO PL PT RO RS SE SI SK TR UA XK".split(" ");
+let euroNames: Set<string> | undefined;
+
+/** Whether the plugs from home fit everywhere on the trip; false while its countries or the home are not known. */
+function samePlugs(trip: Trip): boolean {
+  const home = trip.passports ?? [];
+  if (!home.length || !home.every((code) => EURO_PLUGS.includes(code))) return false;
+  // Addresses name the country in the language they were searched in.
+  euroNames ??= new Set(LANGS.flatMap((lang) => EURO_PLUGS.map((code) => countryName(code, lang).toLowerCase())));
+  const places = trip.days.flatMap((d) => d.itemIds).map((id) => trip.items[id]?.type === "transport" ? trip.items[id].transport?.toLocation : trip.items[id]?.location);
+  const countries = places.flatMap((p) => (p ? [countryOf(p.address)?.toLowerCase()] : []));
+  return countries.length > 0 && countries.every((c) => !!c && euroNames!.has(c));
+}
+
 /**
  * What this trip calls for, from its plan – a licence for a rental, a diver's card for dives – and,
  * once it is known, the usual weather of its months.
@@ -70,7 +86,7 @@ export function packingSuggestions(trip: Trip, climate: MonthClimate[] = []): Su
     seasickness: boat,
     chargers: true,
     powerBank: true,
-    adapter: flight,
+    adapter: flight && !samePlugs(trip),
     divingCard: dives,
     diveInsurance: dives,
     diveComputer: dives,

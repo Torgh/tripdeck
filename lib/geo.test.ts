@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { decodePolyline, focusItems, haversineM, mercatorAspect, parseCoordinates } from "./geo";
+import { decodePolyline, focusItems, haversineM, mercatorAspect, parseCoordinates, placesCenter, tripCenter } from "./geo";
+import { tripWith } from "./testUtils";
 import type { Item } from "./types";
 
 describe("decodePolyline", () => {
@@ -63,5 +64,15 @@ describe("focusItems", () => {
   it("measures tall and wide areas", () => {
     expect(mercatorAspect([bangkokHotel.location!, { lat: 18.76, lng: 99.0 }])).toBeGreaterThan(2);
     expect(mercatorAspect([{ lat: 0, lng: 0 }, { lat: 1, lng: 10 }])).toBeLessThan(0.2);
+  });
+});
+
+describe("tripCenter", () => {
+  it("looks where the trip goes, not between it and home", () => {
+    const flight: Item = { id: "f", type: "transport", title: "KRK → LIS", location: { lat: 50, lng: 20 }, transport: { kind: "flight", toLocation: { lat: 38.8, lng: -9.1 } } };
+    expect(placesCenter(tripWith([[flight]]))).toBeUndefined();
+    expect(tripCenter(tripWith([[flight]]))).toEqual({ lat: 38.8, lng: -9.1 });
+    const hotel: Item = { id: "h", type: "stay", title: "Hotel", stay: { nights: 1 }, location: { lat: 38.7, lng: -9.2 } };
+    expect(tripCenter(tripWith([[flight, hotel]]))).toEqual({ lat: 38.7, lng: -9.2 });
   });
 });

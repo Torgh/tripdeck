@@ -385,6 +385,12 @@ export interface EntryCountry {
   sources: EntrySource[];
 }
 
+/** Whether a journey's title already reads "KRK → LIS", so the route needs no line of its own. */
+export function titleSaysRoute(item: Item): boolean {
+  const { from, to } = item.transport ?? {};
+  return !!from && !!to && item.title.trim() === `${from} → ${to}`;
+}
+
 /** What it takes to enter the countries on the route, researched on the web for the trip's passports. */
 export interface EntryCheck {
   /** The passports and route (`entryRouteKey`) it was checked for: a change makes it out of date. */

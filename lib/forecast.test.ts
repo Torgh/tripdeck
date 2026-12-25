@@ -87,3 +87,13 @@ describe("fetchForecast", () => {
     await expect(fetchForecast(at(1, 2))).rejects.toMatchObject({ status: 502 });
   });
 });
+
+describe("the way home", () => {
+  it("shows the weather where one leaves from, not at home", () => {
+    const back = tripWith([
+      [{ id: "h", type: "stay", title: "Hotel", stay: { nights: 1 }, location: at(36, 14) }],
+      [{ id: "f", type: "transport", title: "Home", location: at(35.86, 14.48), transport: { kind: "flight", toLocation: at(50, 20) } }],
+    ]);
+    expect(forecastPoints(back, new Date(2026, 5, 2)).map((p) => p.at)).toEqual([at(36, 14)]);
+  });
+});

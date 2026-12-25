@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tripWith } from "./testUtils";
 import { isOverdue, todoLabel, tripTodos } from "./todo";
 import type { Item } from "./types";
+
+// Before the test trips (tripWith starts on 2026-06-01): on the way, days that are over drop out.
+beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 4, 1, 12) }));
+afterEach(() => void vi.useRealTimers());
 
 const card = (id: string, status?: "confirmed" | "pending" | "todo"): Item => ({
   id,
@@ -80,5 +84,15 @@ describe("tripTodos", () => {
       "Nights after days 1–2: nowhere to sleep yet",
       "Night after day 4: nowhere to sleep yet",
     ]);
+  });
+});
+
+describe("during the trip", () => {
+  it("leaves out the days that are over, but keeps a stay until its check-out", () => {
+    const trip = tripWith([[{ ...stay("hotel", 2), booking: { status: "pending" } }, card("tour", "todo")], [], [card("ferry", "todo")], []]);
+    const on = (day: number) => tripTodos(trip, new Date(2026, 5, day, 9)).map((x) => (x.kind === "booking" ? x.item.id : x.kind));
+    expect(on(1)).toEqual(["hotel", "tour", "ferry", "night"]);
+    expect(on(3)).toEqual(["hotel", "ferry", "night"]);
+    expect(on(4)).toEqual([]);
   });
 });

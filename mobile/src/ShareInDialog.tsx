@@ -1,6 +1,6 @@
 import { Icon } from "@/components/Icon";
 import { useEffect, useMemo, useState } from "react";
-import { tripCenter } from "@/components/ItemEditor";
+import { tripCenter } from "@/lib/geo";
 import { Modal, Spinner } from "@/components/Modal";
 import { postJSON } from "@/lib/api";
 import { PlaceSearch } from "@/components/PlaceSearch";

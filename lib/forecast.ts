@@ -34,13 +34,14 @@ const round = (n: number) => Math.round(n * 100) / 100;
 
 const located = (item: Item | undefined): item is Item & { location: LatLng } => !!item?.location;
 
-/** Where a day is spent: its first place that is no journey, else where a journey arrives, else the stay. */
+/** Where a day is spent: its first place that is no journey, else where a journey arrives (not the one home), else the stay. */
 function placeOfDay(trip: Trip, dayIndex: number): LatLng | undefined {
   const items = trip.days[dayIndex].itemIds.map((id) => trip.items[id]).filter((i): i is Item => !!i);
   const place = items.find((i) => i.type !== "transport" && i.type !== "rental" && located(i));
   if (place) return place.location;
   const arrival = [...items].reverse().find((i) => i.transport?.toLocation);
-  if (arrival) return leavesFrom(arrival);
+  const goingHome = dayIndex > 0 && dayIndex === trip.days.length - 1;
+  if (arrival && !goingHome) return leavesFrom(arrival);
   const nights = nightsOf(trip);
   for (const night of [nights[dayIndex], nights[dayIndex - 1]]) if (night?.kind === "stay" && night.stay.location) return night.stay.location;
   return items.find(located)?.location;

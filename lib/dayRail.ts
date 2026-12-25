@@ -1,4 +1,5 @@
 import { translator, type Lang } from "./i18n";
+import { firstDayAhead } from "./itinerary";
 import { formatDuration } from "./time";
 import type { DayTimeline, Issue } from "./timeline";
 import type { Item, Trip } from "./types";
@@ -12,11 +13,13 @@ export interface DayWarning {
 
 /**
  * Every warning on the trip's days, in trip order: the timeline's own (opening hours, fixed times) and
- * the extra ones (dives, clocks) by card. Info notes are left out.
+ * the extra ones (dives, clocks) by card. Info notes and days that are over are left out.
  */
-export function dayWarnings(trip: Trip, timelines: DayTimeline[], extra: Map<string, Issue[]>): DayWarning[] {
+export function dayWarnings(trip: Trip, timelines: DayTimeline[], extra: Map<string, Issue[]>, now: Date = new Date()): DayWarning[] {
   const out: DayWarning[] = [];
+  const ahead = firstDayAhead(trip, now);
   trip.days.forEach((day, dayIndex) => {
+    if (dayIndex < ahead) return;
     const entries = new Map(timelines[dayIndex]?.entries.map((e) => [e.itemId, e]));
     for (const id of day.itemIds) {
       const item = trip.items[id];

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { postJSON } from "./api";
-import type { DestinationArea, SearchBias } from "./geo";
+import { placesCenter, type DestinationArea, type SearchBias } from "./geo";
 import type { Trip } from "./types";
 
 const KEY = "tripdeck.areas";
@@ -38,7 +38,7 @@ export async function lookUpDestination(destination: string): Promise<Destinatio
  * better. Undefined while it is looked up, offline, or when the destination is not on the map.
  */
 export function useDestination(trip: Trip): SearchBias | undefined {
-  const needed = trip.destination.trim().length >= 2 && !Object.values(trip.items).some((i) => i.location);
+  const needed = trip.destination.trim().length >= 2 && !placesCenter(trip);
   const key = needed ? keyOf(trip.destination) : "";
   const [found, setFound] = useState<{ key: string; area: SearchBias | null }>();
   useEffect(() => {

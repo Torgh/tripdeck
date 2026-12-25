@@ -17,7 +17,7 @@ import { tripDates, tripDayLabel, tripDayTitle } from "@/lib/itinerary";
 import { formatDuration, formatHm } from "@/lib/time";
 import { computeTripTimeline, endText, getLeg, type Issue } from "@/lib/timeline";
 import type { T } from "@/lib/i18n";
-import { meetingText, DIVE_PREP_ICON, diveGas, itemIcon, type Item } from "@/lib/types";
+import { meetingText, DIVE_PREP_ICON, diveGas, itemIcon, type Item, titleSaysRoute } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import { setPrintOptions, usePrintOptions } from "@/lib/usePrintOptions";
 import { TripMap } from "./TripMap";
@@ -311,7 +311,7 @@ function ItemDetails({ item, show }: { item: Item; show: PrintOptions }) {
   const bits: string[] = [];
   if (item.transport) {
     const tr = item.transport;
-    bits.push([tr.number, tr.from && tr.to ? `${tr.from} → ${tr.to}` : (tr.from ?? tr.to)].filter(Boolean).join(" · "));
+    bits.push([tr.number, titleSaysRoute(item) ? undefined : tr.from && tr.to ? `${tr.from} → ${tr.to}` : (tr.from ?? tr.to)].filter(Boolean).join(" · "));
   }
   if (item.stay) {
     bits.push(t("board.nights", { n: item.stay.nights }));

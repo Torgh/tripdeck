@@ -1,5 +1,5 @@
 import { entryActions } from "./entry";
-import { localIsoDate } from "./itinerary";
+import { firstDayAhead, localIsoDate } from "./itinerary";
 import { translator, type Lang } from "./i18n";
 import { nightsOf } from "./stays";
 import type { BookingStatus, EntryCountry, EntryRequirement, Item, ItemType, Trip } from "./types";
@@ -43,15 +43,22 @@ export function isOverdue(dueBy: string | undefined, now: Date = new Date()): bo
 /**
  * What has a deadline first, earliest first (entry formalities, bookings with a book-by date); then
  * the other entry formalities, and in trip order: bookings to make or confirm (Ideas last), booking
- * numbers still to fill in, and nights with nowhere to sleep.
+ * numbers still to fill in, and nights with nowhere to sleep. Days that are over are left out.
  */
-export function tripTodos(trip: Trip): Todo[] {
-  const todos = unsortedTodos(trip);
+export function tripTodos(trip: Trip, now: Date = new Date()): Todo[] {
+  const todos = unsortedTodos(trip, firstDayAhead(trip, now));
   // Array.sort is stable: what has no deadline keeps its order.
   return todos.sort((a, b) => (todoDueBy(a) ?? "9999").localeCompare(todoDueBy(b) ?? "9999"));
 }
 
-function unsortedTodos(trip: Trip): Todo[] {
+/** The last day a card is about: a stay until its check-out, a rental until it goes back. */
+function lastDay(item: Item, dayIndex: number): number {
+  if (item.stay) return dayIndex + Math.max(1, item.stay.nights);
+  if (item.rental) return dayIndex + Math.max(1, item.rental.days) - 1;
+  return dayIndex;
+}
+
+function unsortedTodos(trip: Trip, ahead: number): Todo[] {
   const out: Todo[] = entryActions(trip).map((a) => ({ kind: "entry", ...a }));
   const nights = nightsOf(trip);
   const booking = (id: string, dayIndex?: number) => {
@@ -61,13 +68,14 @@ function unsortedTodos(trip: Trip): Todo[] {
   };
   trip.days.forEach((day, i) => {
     day.itemIds.forEach((id) => {
-      booking(id, i);
       const item = trip.items[id];
+      if (item && lastDay(item, i) < ahead) return;
+      booking(id, i);
       if (item && missingReference(item)) out.push({ kind: "reference", item, dayIndex: i });
     });
     // An early plan's undated days don't need a bed booked yet.
     // One entry for nights in a row: a new trip has all of them open.
-    if (trip.startDate && nights[i]?.kind === "none" && nights[i - 1]?.kind !== "none") {
+    if (trip.startDate && i >= ahead && nights[i]?.kind === "none" && (i === ahead || nights[i - 1]?.kind !== "none")) {
       const until = nights.findIndex((n, j) => j > i && n.kind !== "none");
       out.push({ kind: "night", dayIndex: i, nights: (until < 0 ? nights.length : until) - i });
     }

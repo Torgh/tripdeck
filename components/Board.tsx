@@ -30,6 +30,8 @@ import { memo, useMemo, useRef, useState, type CSSProperties, type ReactNode } f
 import { DivePrepBadge } from "@/components/DivePrep";
 import { daySummary } from "@/lib/dayRail";
 import { routeKey } from "@/lib/geo";
+import { titleSaysRoute } from "@/lib/types";
+import { useDragSpeech } from "@/lib/useDragSpeech";
 import { themed } from "@/lib/colors";
 import { LOCALE } from "@/lib/i18n";
 import { ideasForFreeDays, type FreeDay } from "@/lib/ideaFit";
@@ -180,6 +182,11 @@ export function Board(props: BoardProps) {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
+  const speech = useDragSpeech((id) => {
+    const day = trip.days.findIndex((d) => id === d.id || id === RAIL + d.id || id === COL + d.id);
+    return trip.items[id]?.title ?? (day >= 0 ? tripDayTitle(trip, day, lang) : t("common.ideas"));
+  });
+
   const updateDrag = (next: Containers | null) => {
     dragRef.current = next;
     setDrag(next);
@@ -277,6 +284,7 @@ export function Board(props: BoardProps) {
 
   return (
     <DndContext
+      accessibility={speech}
       sensors={sensors}
       collisionDetection={collision}
       onDragStart={onDragStart}
@@ -552,6 +560,8 @@ function DayColumn(
   const fixed = fixedDayStart(tl);
   const travel = tl && Math.round(tl.travelMin) > 0 ? formatDuration(tl.travelMin, lang) : "";
 
+  // Kept in place while a card is dragged: without them the list would jump up and leave the card behind the cursor.
+  const hidden = props.dragging ? ({ visibility: "hidden" } as const) : undefined;
   return (
     <section ref={setNodeRef} className={`column${props.isToday ? " today" : ""}`}>
       <div className="column-head">
@@ -639,8 +649,8 @@ function DayColumn(
         <RentalStrip key={r.rental.id} rental={r} color={props.rentalColors.get(r.rental.id)} onReveal={props.onReveal} />
       ))}
       <ColumnBody {...props} empty={t(trip.ideas.length ? "board.dayEmptyIdeas" : "board.dayEmpty")}>
-        {!props.dragging && tl?.base && props.itemIds.length > 0 && (
-          <div className="start-from">{t("board.from", { place: tl.base.title })}</div>
+        {tl?.base && props.itemIds.length > 0 && (
+          <div className="start-from" style={hidden}>{t("board.from", { place: tl.base.title })}</div>
         )}
         <SortableContext items={props.itemIds} strategy={verticalListSortingStrategy}>
           {props.itemIds.map((id) => {
@@ -649,8 +659,12 @@ function DayColumn(
             const entry = entries.get(id);
             return (
               <div key={id}>
-                {!props.dragging && entry?.fromId && <LegRow {...legView(trip, entry)} />}
-                <SortableItem item={item} entry={props.dragging ? undefined : entry} {...props} />
+                {entry?.fromId && (
+                  <div style={hidden}>
+                    <LegRow {...legView(trip, entry)} />
+                  </div>
+                )}
+                <SortableItem item={item} entry={entry} {...props} />
               </div>
             );
           })}
@@ -1039,9 +1053,9 @@ const ItemCard = memo(function ItemCard({
             <Icon name="map" size={13} /> {item.tour.stops.map((s) => s.name).join(" → ")}
           </span>
         ) : null}
-        {item.transport && (item.transport.from || item.transport.to) && (
+        {item.transport && (item.transport.from || item.transport.to) && !titleSaysRoute(item) && (
           <span title={item.transport.toLocation?.address && t("board.arrivesAt", { place: item.transport.toLocation.address })}>
-            {item.transport.from || "?"} → {item.transport.to || "?"}
+            {`${item.transport.from || "?"} → ${item.transport.to || "?"}`}
           </span>
         )}
         {item.transport?.number && <span>{item.transport.number}</span>}
