@@ -173,7 +173,7 @@ describe("computeDayTimeline", () => {
       mode: "TWO_WHEELER",
       result: { key: routeKey("TWO_WHEELER", flight.transport!.toLocation!, hotel.location!), durationSec: 2400, distanceM: 22000 },
     };
-    expect(computeDayTimeline(trip, 0).entries[1]).toMatchObject({ start: 14 * 60 + 40 + 40, legEstimated: false });
+    expect(computeDayTimeline(trip, 0).entries[1]).toMatchObject({ start: 14 * 60 + 40 + 45 + 40, legEstimated: false });
   });
 
   it("records when each leg sets off, and plans the first appointment backwards", () => {
