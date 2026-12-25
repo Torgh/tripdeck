@@ -1,4 +1,4 @@
-import { haversineM, WITHIN_REACH_M, type DestinationArea, type SearchBias } from "../geo";
+import { haversineM, SUGGEST_REACH_M, type DestinationArea, type SearchBias } from "../geo";
 import type { SearchOptions } from "../googlePlaces";
 import type { Lang } from "../i18n";
 import type { LatLng, RoutableMode } from "../types";
@@ -76,11 +76,12 @@ function photonToPlace(f: PhotonFeature, lang: string): PlaceResult {
   };
 }
 
-async function photonIn(names: "default" | "en", query: string, limit: number, bias?: SearchBias, onlyInBox = false): Promise<PhotonFeature[]> {
+async function photonIn(names: "default" | "en", query: string, limit: number, bias?: SearchBias, onlyInBox = false, tag?: string): Promise<PhotonFeature[]> {
   const url = new URL("https://photon.komoot.io/api/");
   url.searchParams.set("q", query);
   url.searchParams.set("limit", String(limit));
   url.searchParams.set("lang", names);
+  if (tag) url.searchParams.set("osm_tag", tag);
   if (bias) {
     url.searchParams.set("lat", String(bias.lat));
     url.searchParams.set("lon", String(bias.lng));
@@ -96,11 +97,11 @@ async function photonIn(names: "default" | "en", query: string, limit: number, b
 const FOREIGN = /(?!\p{Script=Latin})\p{L}/u;
 
 /** By the names on the signs there ("Torre de Belém"), as Google has them; in English where few could read those. */
-async function photon(query: string, limit: number, lang: string, bias?: SearchBias, onlyInBox = false): Promise<PhotonFeature[]> {
-  if (lang === "en") return photonIn("en", query, limit, bias, onlyInBox);
-  const found = await photonIn("default", query, limit, bias, onlyInBox);
+async function photon(query: string, limit: number, lang: string, bias?: SearchBias, onlyInBox = false, tag?: string): Promise<PhotonFeature[]> {
+  if (lang === "en") return photonIn("en", query, limit, bias, onlyInBox, tag);
+  const found = await photonIn("default", query, limit, bias, onlyInBox, tag);
   const readable = found.every(({ properties: p }) => ![p.name, p.street, p.city].some((x) => x && FOREIGN.test(x)));
-  return readable ? found : photonIn("en", query, limit, bias, onlyInBox);
+  return readable ? found : photonIn("en", query, limit, bias, onlyInBox, tag);
 }
 
 /** Streets named after a sight come before the sight itself; they are rarely what one looks for. */
@@ -125,15 +126,40 @@ async function byName(query: string, opts: SearchOptions): Promise<PlaceResult[]
  * end of the world is noise here, and the full search still finds it.
  */
 export async function osmSuggest(query: string, opts: SearchOptions = {}): Promise<PlaceResult[]> {
-  if (opts.anywhere) {
-    // The map does not know airports by their codes, and offers villages that sound alike.
-    const airports = AIRPORT_CODE.test(query) ? await airportsByCode(query, opts.lang).catch(() => []) : [];
-    if (airports.length) return airports;
-    return byName(query, { ...opts, bias: opts.bias && { lat: opts.bias.lat, lng: opts.bias.lng } });
-  }
-  const places = await byName(query, opts);
   const { bias } = opts;
-  return bias ? places.filter((p) => haversineM(bias, p) <= WITHIN_REACH_M) : places;
+  if (opts.anywhere) {
+    const airports = await airportsFor(query, opts);
+    if (airports.length) return airports;
+    const places = await byName(query, { ...opts, bias: bias && { lat: bias.lat, lng: bias.lng } });
+    // "Fiumicino" typed for a journey is more likely the airport than the town.
+    return [...places.filter(isAirport), ...places.filter((p) => !isAirport(p))];
+  }
+  const near = (p: PlaceResult) => !bias || inBox(bias, p) || haversineM(bias, p) <= (bias.reachM ?? SUGGEST_REACH_M);
+  const airports = AIRPORT_WORD.test(query) ? (await airportsFor(query, opts)).filter(near) : [];
+  return airports.length ? airports : (await byName(query, opts)).filter(near);
+}
+
+const isAirport = (p: PlaceResult) => p.types?.[1] === "aerodrome";
+
+function inBox({ box }: SearchBias, p: LatLng): boolean {
+  return !!box && p.lat >= box[0] && p.lat <= box[2] && p.lng >= box[1] && p.lng <= box[3];
+}
+
+/** "lotnisko Fiumicino": the map has it under its name in Italian, so only the rest is looked for. */
+const AIRPORT_WORD = /(^|\s)(lotnisk\p{L}*|port lotniczy|airport|aeropuerto|aeroporto|aéroport|flughafen)(?=\s|$)/iu;
+
+/** Airports by the code on the ticket, or by name when the query says it is an airport; none when it does not. */
+async function airportsFor(query: string, opts: SearchOptions): Promise<PlaceResult[]> {
+  const name = query.replace(AIRPORT_WORD, " ").trim();
+  // The map does not know airports by their codes, and offers villages that sound alike.
+  if (AIRPORT_CODE.test(name)) {
+    const byCode = await airportsByCode(name, opts.lang).catch(() => []);
+    if (byCode.length) return byCode;
+  }
+  if (name === query.trim() || name.length < 2) return [];
+  const lang = opts.lang ?? "en";
+  const found = await photon(name, opts.maxResults ?? 8, lang, opts.bias, false, "aeroway:aerodrome").catch(() => []);
+  return found.map((f) => photonToPlace(f, lang));
 }
 
 /** "WAW", as on the ticket. */
@@ -206,7 +232,7 @@ async function wikipediaSearch(query: string, bias?: SearchBias): Promise<PlaceR
 const WIKI_NEAR_M = 500_000;
 
 export async function osmSearch(query: string, opts: SearchOptions = {}): Promise<PlaceResult[]> {
-  const airports = AIRPORT_CODE.test(query) ? await airportsByCode(query, opts.lang).catch(() => []) : [];
+  const airports = await airportsFor(query, opts);
   if (airports.length) return airports;
   const [places, sights] = await Promise.all([byName(query, opts), wikipediaSearch(query, opts.bias).catch(() => [])]);
   // Already on the map under the same name: once is enough.

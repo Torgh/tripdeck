@@ -7,6 +7,8 @@ export const es: Messages = {
     expenseChanged: "Gasto cambiado",
     expenseRemoved: "Gasto eliminado",
     button: "Deshacer",
+    edited: "«{title}» cambiada",
+    copied: "«{title}» copiada",
     moved: "«{title}» movida",
     deleted: "«{title}» eliminada",
     dayAdded: "Día {day} añadido",
@@ -163,6 +165,9 @@ export const es: Messages = {
     settings: "Ajustes de almacenamiento y sincronización",
   },
   trip: {
+    find: "Buscar en el viaje",
+    findPlaceholder: "Nombre, lugar, nota o número de reserva",
+    findNone: "Ninguna tarjeta coincide.",
     sortOut: "Por resolver",
     more: "Más",
     shownDays: "Días en el tablero",
@@ -200,6 +205,7 @@ export const es: Messages = {
     cancelled: "«{what}» vuelve a su sitio.",
   },
   board: {
+    copyToDay: "Copiar a un día…",
     toDay: "Mover a un día…",
     railTitle: "Días",
     railHint: "Ctrl-clic: añadir · Mayús-clic: un rango",
@@ -697,6 +703,7 @@ export const es: Messages = {
     none: "No se encontraron lugares.",
     search: "Buscar",
     useCoords: "Usar las coordenadas {lat}, {lng}",
+    suggestFailed: "Ahora no hay sugerencias. Pulsa Buscar.",
     noneNear: "Nada con ese nombre cerca del viaje. Buscar mira en todas partes.",
   },
   map: {

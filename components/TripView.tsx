@@ -52,6 +52,7 @@ const dialogs = {
   journal: () => import("./WebJournal").then((m) => m.WebJournal),
   outline: () => import("./OutlineDialog").then((m) => m.OutlineDialog),
   share: () => import("./ShareDialog").then((m) => m.ShareDialog),
+  find: () => import("./FindDialog").then((m) => m.FindDialog),
 };
 const ItemEditor = dynamic(dialogs.editor, { ssr: false });
 const SuggestDialog = dynamic(dialogs.suggest, { ssr: false });
@@ -67,6 +68,7 @@ const PackingDialog = dynamic(dialogs.packing, { ssr: false });
 const WebJournal = dynamic(dialogs.journal, { ssr: false });
 const OutlineDialog = dynamic(dialogs.outline, { ssr: false });
 const ShareDialog = dynamic(dialogs.share, { ssr: false });
+const FindDialog = dynamic(dialogs.find, { ssr: false });
 
 /**
  * With the offline service worker running, fetch the dialogs once the board is idle: it keeps what
@@ -98,7 +100,7 @@ type Dialog =
   | { kind: "journal"; day?: number }
   | { kind: "summary" | "packing" }
   | { kind: "outline" }
-  | { kind: "share" };
+  | { kind: "share" | "find" };
 
 export function TripView({ tripId }: { tripId: string | null }) {
   const hydrated = useHydrated();
@@ -108,6 +110,16 @@ export function TripView({ tripId }: { tripId: string | null }) {
   const router = useRouter();
   const [highlightId, setHighlightId] = useState<string>();
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "k") return;
+      e.preventDefault();
+      // An open dialog may hold something typed.
+      setDialog((open) => open ?? { kind: "find" });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const [tab, setTab] = useState<"board" | "map">("board");
   const mapWidth = useMapWidth();
   const ai = useConfig()?.ai ?? false;
@@ -337,6 +349,9 @@ export function TripView({ tripId }: { tripId: string | null }) {
         </div>
         <div className="actions">
           <SyncBadge />
+          <button className="btn icon-only" onClick={() => setDialog({ kind: "find" })} aria-label={t("trip.find")} title={`${t("trip.find")} (Ctrl+K)`}>
+            <Icon name="search" />
+          </button>
           {sortOut > 0 && (
             <button className="btn sort-out" onClick={() => setDialog({ kind: "todo" })} title={t("trip.sortOut")}>
               <Icon name="warn" />
@@ -449,6 +464,16 @@ export function TripView({ tripId }: { tripId: string | null }) {
       {dialog?.kind === "journal" && <WebJournal trip={trip} day={dialog.day} onClose={close} />}
       {dialog?.kind === "climate" && <ClimateDialog trip={trip} onClose={close} />}
       {dialog?.kind === "summary" && <SummaryDialog trip={trip} timelines={timelines} budget={budget} onClose={close} />}
+      {dialog?.kind === "find" && (
+        <FindDialog
+          trip={trip}
+          onReveal={(itemId) => {
+            close();
+            onReveal(itemId);
+          }}
+          onClose={close}
+        />
+      )}
       {dialog?.kind === "todo" && (
         <TodoDialog
           trip={trip}

@@ -38,6 +38,13 @@ describe("osmSuggest away from the trip", () => {
     expect(await osmSearch("Oceanarium", { bias })).toHaveLength(1);
   });
 
+  it("reaches farther for a trip that covers more ground", async () => {
+    answer(() => ({ features: [feature("Koloseum", "leisure", 48)] })); // ~800 km north of Rome
+    const rome = { lat: 41.9, lng: 12.5 };
+    expect(await osmSuggest("Koloseum", { bias: rome })).toEqual([]);
+    expect(await osmSuggest("Koloseum", { bias: { ...rome, reachM: 900_000 } })).toHaveLength(1);
+  });
+
   it("uses the names on the signs, and English ones where the alphabet is another", async () => {
     const fetch = answer((url) => ({ features: [feature(url.searchParams.get("lang") === "en" ? "Wat Pho" : "วัดโพธิ์", "tourism")] }));
     expect((await osmSuggest("Wat Pho", { lang: "pl" }))[0].name).toBe("Wat Pho");
@@ -62,6 +69,17 @@ describe("airports", () => {
     const places = await osmSuggest("WAW", { bias: vietnam, lang: "pl", anywhere: true });
     expect(places).toMatchObject([{ name: "Lotnisko Chopina (WAW)", address: "Polska", lat: 52.166, lng: 20.967 }]);
     expect((await osmSearch("WAW", { bias: vietnam })).map((p) => p.name)).toEqual(["Lotnisko Chopina (WAW)"]);
+  });
+
+  it("are found by name when the query says it is an airport, in any of the app's languages", async () => {
+    const field = (name: string) => ({ ...feature(name, "aeroway", 41.8), properties: { ...feature(name, "aeroway").properties, osm_value: "aerodrome" } });
+    const fetch = answer((url) => ({ features: url.searchParams.get("osm_tag") === "aeroway:aerodrome" ? [field("Aeroporto di Fiumicino")] : [] }));
+    for (const query of ["lotnisko Fiumicino", "Fiumicino airport", "aeropuerto Fiumicino"]) {
+      expect((await osmSuggest(query, { lang: "pl", anywhere: true })).map((p) => p.name)).toEqual(["Aeroporto di Fiumicino"]);
+    }
+    expect(new URL(fetch.mock.calls[0][0]).searchParams.get("q")).toBe("Fiumicino");
+    answer(() => ({ features: [feature("Fiumicino", "place"), field("Aeroporto di Fiumicino")] }));
+    expect((await osmSuggest("Fiumicino", { anywhere: true })).map((p) => p.name)[0]).toBe("Aeroporto di Fiumicino");
   });
 
   it("fall back to names when the code is unknown", async () => {

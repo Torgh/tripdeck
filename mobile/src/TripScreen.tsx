@@ -53,7 +53,7 @@ const REMINDERS_TAB = -4;
 const AFTER_TAB = -5;
 
 /** Which menu is open: the trip's, the day's, a card's, or the days a card can be moved to. */
-type Sheet = { kind: "trip" | "day" | "add" } | { kind: "card" | "move"; itemId: string };
+type Sheet = { kind: "trip" | "day" | "add" } | { kind: "card" | "move" | "copy"; itemId: string };
 
 /**
  * Open: the map above the plan (beside it, held sideways). Collapsed: a "Show map" bar. Full: the
@@ -569,6 +569,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
             onClose={() => setSheet(undefined)}
             actions={[
               { icon: "warn", label: t("trip.sortOut"), count: sortOut, onSelect: () => setDialog({ kind: "todo" }) },
+              { icon: "search", label: t("trip.find"), onSelect: () => setDialog({ kind: "find" }) },
               { icon: "chat", label: t("ask.menu"), hint: t("ask.menuHint"), onSelect: () => setDialog({ kind: "ask" }) },
             ]}
             groups={[
@@ -662,8 +663,8 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
             openDialog={setDialog}
           />
         )}
-        {sheet?.kind === "move" && trip.items[sheet.itemId] && (
-          <MoveSheet trip={trip} itemId={sheet.itemId} onClose={() => setSheet(undefined)} />
+        {(sheet?.kind === "move" || sheet?.kind === "copy") && trip.items[sheet.itemId] && (
+          <MoveSheet trip={trip} itemId={sheet.itemId} copy={sheet.kind === "copy"} onClose={() => setSheet(undefined)} />
         )}
         {dialog && (
           <Suspense fallback={null}>
@@ -733,6 +734,7 @@ function CardSheet({
           onSelect: onVoucher,
         },
         { icon: "open", label: t("board.toDay"), onSelect: () => open({ kind: "move", itemId }) },
+        { icon: "copy", label: t("board.copyToDay"), onSelect: () => open({ kind: "copy", itemId }) },
         at > 0 && { icon: "up", label: t("phone.moveUp"), onSelect: () => moveTo(at - 1) },
         at < list.length - 1 && { icon: "chevron", label: t("phone.moveDown"), onSelect: () => moveTo(at + 1) },
         !!item.location && {
@@ -752,17 +754,18 @@ function CardSheet({
   );
 }
 
-/** The days (and Ideas) a card can be moved to. */
-function MoveSheet({ trip, itemId, onClose }: { trip: Trip; itemId: string; onClose: () => void }) {
+/** The days (and Ideas) a card, or a `copy` of it, can be moved to. */
+function MoveSheet({ trip, itemId, copy, onClose }: { trip: Trip; itemId: string; copy?: boolean; onClose: () => void }) {
   const t = useT();
   const lang = useLang();
-  const { moveItem } = useStore.getState();
-  const from = containerOfItem(trip, itemId);
+  const { moveItem, copyItem } = useStore.getState();
+  const from = copy ? undefined : containerOfItem(trip, itemId);
   const { title } = trip.items[itemId];
-  const target = (id: ContainerId) => () => undoable(trip.id, t("undo.moved", { title }), () => moveItem(trip.id, itemId, id));
+  const target = (id: ContainerId) => () => 
+    undoable(trip.id, t(copy ? "undo.copied" : "undo.moved", { title }), () => (copy ? copyItem : moveItem)(trip.id, itemId, id));
   return (
     <ActionSheet
-      title={`${t("board.toDay")} ${title}`}
+      title={`${t(copy ? "board.copyToDay" : "board.toDay")} ${title}`}
       onClose={onClose}
       actions={[
         from !== IDEAS && { icon: "bulb", label: t("common.ideas"), onSelect: target(IDEAS) },

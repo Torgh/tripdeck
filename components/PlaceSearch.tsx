@@ -12,6 +12,8 @@ import { Spinner } from "./Modal";
 /** Suggestions wait for a pause in typing, so a word is one question and not eight. */
 const SUGGEST_AFTER_MS = 350;
 const SUGGEST_FROM = 3;
+/** Later than this they are given up on, though they still show if they come. */
+const SUGGEST_LATE_MS = 6000;
 /** A search result this close to a picked suggestion is the same place, with more known about it. */
 const SAME_PLACE_M = 250;
 
@@ -44,6 +46,8 @@ export function PlaceSearch({
   const [suggested, setSuggested] = useState(false);
   /** Nothing to suggest around the trip: the full search looks further. */
   const [noneNear, setNoneNear] = useState(false);
+  /** The suggestions did not come: say so, or it looks like there are none. */
+  const [suggestFailed, setSuggestFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
   const list = useRef<HTMLDivElement>(null);
@@ -61,6 +65,7 @@ export function PlaceSearch({
     setQuery(text);
     setError(undefined);
     setNoneNear(false);
+    setSuggestFailed(false);
     onText?.(isLink(text) || parseCoordinates(text) ? "" : text.trim());
     stopSuggesting();
     if (text.trim().length < SUGGEST_FROM || isLink(text) || parseCoordinates(text)) {
@@ -70,14 +75,20 @@ export function PlaceSearch({
     waiting.current.timer = setTimeout(async () => {
       const ask = new AbortController();
       waiting.current.ask = ask;
+      const late = setTimeout(() => !ask.signal.aborted && setSuggestFailed(true), SUGGEST_LATE_MS);
       try {
         const { places } = await postJSON<{ places: PlaceResult[] }>("/api/places/suggest", { query: text.trim().slice(0, 200), bias, lang, anywhere }, ask.signal);
         if (ask.signal.aborted) return;
+        setSuggestFailed(false);
         setSuggested(true);
         setResults(places);
         setNoneNear(!anywhere && !places.length);
       } catch {
-        // Only a convenience: Search says what is wrong.
+        if (ask.signal.aborted) return;
+        setResults([]);
+        setSuggestFailed(true);
+      } finally {
+        clearTimeout(late);
       }
     }, SUGGEST_AFTER_MS);
   };
@@ -88,6 +99,7 @@ export function PlaceSearch({
     setLoading(true);
     setError(undefined);
     setNoneNear(false);
+    setSuggestFailed(false);
     try {
       const { places } = await postJSON<{ places: PlaceResult[] }>("/api/places/search", { query, bias, lang });
       setSuggested(false);
@@ -104,6 +116,7 @@ export function PlaceSearch({
     stopSuggesting();
     setResults([]);
     setNoneNear(false);
+    setSuggestFailed(false);
     setQuery("");
     onText?.("");
   };
@@ -177,6 +190,7 @@ export function PlaceSearch({
         </button>
       )}
       {error && <div className="small muted">{error}</div>}
+      {suggestFailed && <div className="small muted">{t("placeSearch.suggestFailed")}</div>}
       {noneNear && <div className="small muted">{t("placeSearch.noneNear")}</div>}
       {results.length > 0 && (
         <div className="results" ref={list}>

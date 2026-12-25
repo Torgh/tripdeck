@@ -7,6 +7,8 @@ export const en = {
     expenseChanged: "Expense changed",
     expenseRemoved: "Expense removed",
     button: "Undo",
+    edited: "Changed \"{title}\"",
+    copied: "Copied \"{title}\"",
     moved: "Moved \"{title}\"",
     deleted: "Deleted \"{title}\"",
     dayAdded: "Added day {day}",
@@ -162,6 +164,9 @@ export const en = {
     settings: "Storage & sync settings",
   },
   trip: {
+    find: "Find in the trip",
+    findPlaceholder: "Name, place, note or booking number",
+    findNone: "No card matches.",
     sortOut: "To sort out",
     more: "More",
     shownDays: "Days on the board",
@@ -199,6 +204,7 @@ export const en = {
     cancelled: "“{what}” put back.",
   },
   board: {
+    copyToDay: "Copy to a day…",
     toDay: "Move to a day…",
     railTitle: "Days",
     railHint: "Ctrl-click: add · Shift-click: a range",
@@ -688,6 +694,7 @@ export const en = {
     none: "No places found.",
     search: "Search",
     useCoords: "Use coordinates {lat}, {lng}",
+    suggestFailed: "No suggestions right now. Press Search to look for it.",
     noneNear: "Nothing by this name near the trip. Search looks everywhere.",
   },
   map: {

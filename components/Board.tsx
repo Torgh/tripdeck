@@ -279,6 +279,13 @@ export function Board(props: BoardProps) {
     setActive(null);
   };
 
+  // Where a card can go without dragging it across the board.
+  const { days, startDate } = trip;
+  const choices = useMemo(
+    () => days.map((d, i) => ({ id: d.id, label: tripDayTitle({ startDate, days }, i, lang) })),
+    [days, startDate, lang],
+  );
+
   const activeItem = active?.type === "item" ? trip.items[active.id] : undefined;
   const activeDayIndex = active?.type === "column" ? trip.days.findIndex((d) => RAIL + d.id === active.id) : -1;
 
@@ -297,7 +304,7 @@ export function Board(props: BoardProps) {
         <div className="board-days" data-count={props.shown.length}>
           {props.lead}
           {props.shown.map((id) => {
-            if (id === IDEAS) return <IdeasColumn key={id} {...props} itemIds={containers[IDEAS]} dragging={!!drag} />;
+            if (id === IDEAS) return <IdeasColumn key={id} {...props} choices={choices} itemIds={containers[IDEAS]} dragging={!!drag} />;
             const i = trip.days.findIndex((d) => d.id === id);
             if (i < 0) return null;
             const day = trip.days[i];
@@ -305,6 +312,7 @@ export function Board(props: BoardProps) {
               <DayColumn
                 key={day.id}
                 {...props}
+                choices={choices}
                 dayIndex={i}
                 isToday={i === today}
                 itemIds={containers[day.id] ?? []}
@@ -489,16 +497,10 @@ function RailIdeas({ shown, onShow, ideasCount }: BoardProps & { ideasCount: num
   );
 }
 
-function IdeasColumn(props: BoardProps & { itemIds: string[]; dragging: boolean }) {
+function IdeasColumn(props: BoardProps & { itemIds: string[]; dragging: boolean; choices: DayChoice[] }) {
   const t = useT();
-  const lang = useLang();
   const { setNodeRef } = useDroppable({ id: COL + IDEAS, data: { type: "container" } });
-  const { days, startDate } = props.trip;
-  // Where an idea can go without dragging it across the board.
-  const toDays = useMemo(
-    () => days.map((d, i) => ({ id: d.id, label: tripDayTitle({ startDate, days }, i, lang) })),
-    [days, startDate, lang],
-  );
+  const { days } = props.trip;
   return (
     <section ref={setNodeRef} className="column">
       <div className="column-head">
@@ -520,7 +522,7 @@ function IdeasColumn(props: BoardProps & { itemIds: string[]; dragging: boolean 
       <ColumnBody {...props} empty={days.length ? t("board.ideasEmpty") : <EmptyTrip {...props} />}>
         <SortableContext items={props.itemIds} strategy={verticalListSortingStrategy}>
           {props.itemIds.map((id) =>
-            props.trip.items[id] ? <SortableItem key={id} item={props.trip.items[id]} {...props} toDays={toDays} /> : null,
+            props.trip.items[id] ? <SortableItem key={id} item={props.trip.items[id]} {...props} toDays={props.choices} /> : null,
           )}
         </SortableContext>
       </ColumnBody>
@@ -534,6 +536,7 @@ function DayColumn(
     isToday: boolean;
     itemIds: string[];
     dragging: boolean;
+    choices: DayChoice[];
     night?: Night;
     nightColor?: string;
     rentals?: RentalDay[];
@@ -827,6 +830,7 @@ function SortableItem(
     highlightId?: string;
     ai: boolean;
     toDays?: DayChoice[];
+    choices: DayChoice[];
   },
 ) {
   const { item, entry, warnings, trip } = props;
@@ -856,6 +860,7 @@ function SortableItem(
         ghost={isDragging}
         ai={props.ai}
         toDays={props.toDays}
+        choices={props.choices}
         onHighlight={props.onHighlight}
         onEdit={props.onEdit}
         onSuggest={props.onSuggest}
@@ -885,6 +890,8 @@ interface CardProps extends Pick<BoardHandlers, "onHighlight" | "onEdit" | "onSu
   ai: boolean;
   /** On an idea: the days it can be moved to from its menu. */
   toDays?: DayChoice[];
+  /** The days a copy of the card can go to. */
+  choices: DayChoice[];
 }
 
 const sameIssues = (a: Issue[], b: Issue[]) =>
@@ -907,6 +914,7 @@ function sameCard(a: CardProps, b: CardProps) {
     a.ghost === b.ghost &&
     a.ai === b.ai &&
     a.toDays === b.toDays &&
+    a.choices === b.choices &&
     a.onHighlight === b.onHighlight &&
     a.onEdit === b.onEdit &&
     a.onSuggest === b.onSuggest &&
@@ -929,6 +937,7 @@ const ItemCard = memo(function ItemCard({
   ghost,
   ai,
   toDays,
+  choices,
   onHighlight,
   onEdit,
   onSuggest,
@@ -939,6 +948,7 @@ const ItemCard = memo(function ItemCard({
   // Shared: the provider and the status come from the card that holds the booking.
   const shared = holder?.booking ?? item.booking;
   const moveItem = useStore((s) => s.moveItem);
+  const copyItem = useStore((s) => s.copyItem);
   const updateDay = useStore((s) => s.updateDay);
   const applyFix = (fix: IssueFix) =>
     undoable(tripId, fix.label, () => {
@@ -984,6 +994,17 @@ const ItemCard = memo(function ItemCard({
               />
             </span>
           )}
+          <span onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+            <Menu
+              label={t("board.copyToDay")}
+              className="icon-btn"
+              button={<Icon name="copy" size={15} />}
+              entries={[...choices, { id: IDEAS, label: t("common.ideas") }].map((d) => ({
+                label: d.label,
+                onSelect: () => undoable(tripId, t("undo.copied", { title: item.title }), () => copyItem(tripId, item.id, d.id)),
+              }))}
+            />
+          </span>
           {item.location && (
             <button
               className="icon-btn"

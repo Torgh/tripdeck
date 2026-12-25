@@ -1550,6 +1550,10 @@ legend {
   max-height: 220px;
   overflow-y: auto;
 }
+.find-results {
+  max-height: none;
+  margin-top: 10px;
+}
 .result {
   text-align: left;
   border: 1px solid var(--border);
