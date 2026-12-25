@@ -115,9 +115,9 @@ const NOON_MIN = 12 * 60;
 const DAY_MIN = 1440;
 
 /** 1440 for a fixed time meant after midnight: late at night after the evening, or once a journey landed past midnight. */
-function nightShift(due: number, cursor: number, prev: Item | undefined): number {
+function nightShift(due: number, cursor: number, crossedMidnight: boolean): number {
   const night = due < SMALL_HOURS_MIN && cursor >= NOON_MIN;
-  const landed = cursor >= DAY_MIN && prev?.type === "transport";
+  const landed = cursor >= DAY_MIN && crossedMidnight;
   return night || landed ? DAY_MIN : 0;
 }
 
@@ -142,6 +142,8 @@ const AT_THE_STAY_M = 100;
 function wayBack(trip: Trip, dayIndex: number, last: Item | undefined, endMin: number): TimelineEntry | undefined {
   const stay = findBase(trip, dayIndex + 1);
   if (!last || !stay || last.id === stay.id || last.type === "stay") return undefined;
+  // The night was spent on the way.
+  if (last.type === "transport" && endMin >= DAY_MIN + SMALL_HOURS_MIN) return undefined;
   const origin = leavesFrom(last);
   const target = headsFor(stay);
   if (!origin || !target || haversineM(origin, target) < AT_THE_STAY_M) return undefined;
@@ -364,7 +366,7 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
     // With only a meeting time, that is when it starts.
     const startToday = parseHm(item.startTime) ?? dueToday;
     // A stay's time is the earliest check-in, any time after it is fine.
-    const shift = startToday != null && entries.length > 0 && item.type !== "stay" ? nightShift(startToday, planned, prev) : 0;
+    const shift = startToday != null && entries.length > 0 && item.type !== "stay" ? nightShift(startToday, planned, crossedMidnight) : 0;
     const due = dueToday != null ? dueToday + shift : undefined;
     const fixedStart = startToday != null ? startToday + shift : undefined;
     let start = cursor;

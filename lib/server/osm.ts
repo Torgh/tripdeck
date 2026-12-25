@@ -158,7 +158,7 @@ async function airportsFor(query: string, opts: SearchOptions): Promise<PlaceRes
   }
   if (name === query.trim() || name.length < 2) return [];
   const lang = opts.lang ?? "en";
-  const found = await photon(name, opts.maxResults ?? 8, lang, opts.bias, false, "aeroway:aerodrome").catch(() => []);
+  const found = await photon(name, opts.maxResults ?? 8, lang, opts.bias, false, "aeroway:aerodrome");
   return found.map((f) => photonToPlace(f, lang));
 }
 
