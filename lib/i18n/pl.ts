@@ -347,7 +347,11 @@ export const pl: Messages = {
     pickUpTime: "Godzina odbioru",
     departs: "Odjazd (czas lokalny)",
     fixedStart: "Stała godzina rozpoczęcia (opcjonalnie)",
-    duration: "Czas trwania (min) – domyślnie {duration}",
+    duration: "Czas trwania",
+    durationDefault: "Zwykle ({duration})",
+    durationOther: "Inny…",
+    durationMin: "Czas trwania w minutach",
+    ends: "Koniec",
     dive: "🤿 Nurkowanie",
     diveSite: "Miejsce nurkowe",
     diveCentre: "Baza nurkowa / organizator",
@@ -443,6 +447,9 @@ export const pl: Messages = {
     interests: "Zainteresowania (używane przez podpowiedzi AI)",
   },
   todoDialog: {
+    booked: "Zarezerwowane",
+    confirmed: "Potwierdzone",
+    reference: "Numer rezerwacji",
     warnings: "Ostrzeżenia",
     bookings: "Rezerwacje i noclegi",
     show: "Pokaż",
@@ -797,6 +804,7 @@ export const pl: Messages = {
     fullScreen: "⛶ Pełny ekran",
   },
   phoneDay: {
+    addVoucher: "Dodaj voucher",
     widgetEmpty: "Nic przed Tobą – zaplanuj podróż w TripDeck",
     empty: "Dotknij +, aby dodać pierwszą kartę.",
     ideasEmpty: "Dotknij +, aby zachować tu miejsce na później.",
@@ -824,7 +832,6 @@ export const pl: Messages = {
     overnight: "Nocleg w drodze: {title}",
     noStay: "Brak noclegu na tę noc",
     lastDay: "Ostatni dzień podróży",
-    from: " z: {place}",
     typicalWeek: "Godziny z typowego tygodnia – sprawdź je bliżej terminu.",
     checkIn: "zameldowanie od {time}",
     maxDepth: "maks. {m} m",
@@ -851,6 +858,8 @@ export const pl: Messages = {
     noRate2: "brak kursu",
   },
   phoneEntry: {
+    question: "Czego potrzebuję do wjazdu: {destination}? Sprawdź na aktualnych oficjalnych stronach wizy, ważność paszportu, formularze wjazdowe, opłaty i terminy, i podaj linki.",
+    questionPassports: " Paszporty: {passports}.",
     notChecked:
       "Jeszcze nie sprawdzono. Na komputerze poproś Claude (z połączonym TripDeck): „Sprawdź wymogi wjazdowe dla mojej podróży „{name}” w TripDeck.” Potem wyeksportuj podróż i zaimportuj ją tu ponownie.",
     checked: "{flags} paszport · sprawdzono {date}",

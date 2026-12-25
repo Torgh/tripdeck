@@ -1194,6 +1194,21 @@ a.badge:hover {
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
 }
+.todo-actions {
+  flex: none;
+  display: grid;
+  gap: 6px;
+}
+.todo-reference {
+  display: flex;
+  gap: 6px;
+  max-width: 320px;
+  margin-top: 6px;
+}
+.todo-reference input {
+  flex: 1;
+  min-width: 0;
+}
 .budget-total {
   margin: 14px 0;
   display: grid;
@@ -1363,6 +1378,17 @@ a.badge:hover {
 .leg select:focus {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
   color: var(--text);
+}
+.leave-by {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
 }
 .leg-route {
   margin-left: auto;

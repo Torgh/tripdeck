@@ -4,8 +4,11 @@ import type { DayWarning } from "@/lib/dayRail";
 import { flag } from "@/lib/entry";
 import { tripDayTitle } from "@/lib/itinerary";
 import { dayDate, formatDayLabel } from "@/lib/time";
+import { useState } from "react";
+import { useStore } from "@/lib/store";
 import { isOverdue, type Todo } from "@/lib/todo";
-import { itemIcon, type Trip } from "@/lib/types";
+import { itemIcon, type Booking, type Item, type Trip } from "@/lib/types";
+import { undoable } from "@/lib/undo";
 import { useLang, useT } from "@/lib/useLang";
 import { Icon } from "./Icon";
 import { StatusChip } from "./StatusChip";
@@ -38,6 +41,9 @@ export function TodoDialog({
   const t = useT();
   const lang = useLang();
   const day = (i: number) => tripDayTitle(trip, i, lang);
+  const updateItem = useStore((s) => s.updateItem);
+  const book = (item: Item, change: Partial<Booking>) =>
+    undoable(trip.id, t("undo.edited", { title: item.title }), () => updateItem(trip.id, item.id, { booking: { ...item.booking, ...change } }));
   return (
     <Modal title={t("todoDialog.title")} onClose={onClose}>
       {todos.length === 0 && warnings.length === 0 && <p className="muted">{t("todoDialog.empty")}</p>}
@@ -92,6 +98,7 @@ export function TodoDialog({
                   <br />
                   <span className="badge">{t("todoDialog.noReference")}</span>
                   {todo.item.booking?.provider && <span className="muted"> · {todo.item.booking.provider}</span>}
+                  <ReferenceField title={todo.item.title} onSave={(reference) => book(todo.item, { reference })} />
                 </span>
                 <button className="btn small" onClick={() => onEdit(todo.item.id)}>
                   {t("common.edit")}
@@ -125,15 +132,50 @@ export function TodoDialog({
                   )}
                   {todo.item.booking?.provider && <span className="muted"> · {todo.item.booking.provider}</span>}
                 </span>
-                <button className="btn small" onClick={() => onEdit(todo.item.id)}>
-                  {t("common.edit")}
-                </button>
+                <span className="todo-actions">
+                  <button
+                    className="btn small primary"
+                    aria-label={`${t(todo.status === "todo" ? "todoDialog.booked" : "todoDialog.confirmed")}: ${todo.item.title}`}
+                    onClick={() => book(todo.item, { status: "confirmed" })}
+                  >
+                    <Icon name="check" size={14} />
+                    {t(todo.status === "todo" ? "todoDialog.booked" : "todoDialog.confirmed")}
+                  </button>
+                  <button className="btn small" onClick={() => onEdit(todo.item.id)}>
+                    {t("common.edit")}
+                  </button>
+                </span>
               </li>
             ),
           )}
         </ul>
       )}
     </Modal>
+  );
+}
+
+/** The booking number, typed in without opening the card. */
+function ReferenceField({ title, onSave }: { title: string; onSave: (reference: string) => void }) {
+  const t = useT();
+  const [value, setValue] = useState("");
+  return (
+    <form
+      className="todo-reference"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (value.trim()) onSave(value.trim());
+      }}
+    >
+      <input
+        value={value}
+        placeholder={t("todoDialog.reference")}
+        aria-label={`${t("todoDialog.reference")}: ${title}`}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      <button className="btn small" disabled={!value.trim()}>
+        {t("common.save")}
+      </button>
+    </form>
   );
 }
 

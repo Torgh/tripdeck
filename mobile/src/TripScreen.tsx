@@ -391,6 +391,21 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
         </header>
 
         <div className="day-strip" ref={strip} role="tablist">
+          {/* First and always in view: at the end of a long trip nobody finds them. */}
+          <button
+            role="tab"
+            aria-current={selected === IDEAS_TAB}
+            aria-label={`${t("common.ideas")}: ${trip.ideas.length}`}
+            className="day-chip ideas"
+            onClick={() => select(IDEAS_TAB)}
+          >
+            <span className="chip-weekday">
+              <Icon name="bulb" size={16} />
+            </span>
+            <span className="chip-date">{trip.ideas.length}</span>
+            {/* A tablet has room for the word. */}
+            <span className="chip-sum">{t("common.ideas")}</span>
+          </button>
           {ended && (
             <button role="tab" aria-current={selected === AFTER_TAB} className="day-chip after" onClick={() => select(AFTER_TAB)}>
               <Icon name="check" size={16} />
@@ -429,15 +444,6 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
           })}
           <button className="day-chip add" aria-label={t("board.addDay")} onClick={addDay}>
             <Icon name="plus" size={20} />
-          </button>
-          <button
-            role="tab"
-            aria-current={selected === IDEAS_TAB}
-            className="day-chip ideas"
-            onClick={() => select(IDEAS_TAB)}
-          >
-            <span className="chip-weekday">{t("common.ideas")}</span>
-            <span className="chip-date">{trip.ideas.length}</span>
           </button>
         </div>
 
@@ -506,7 +512,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
           {selected === REMINDERS_TAB ? (
             <RemindersView dated={!!trip.startDate} reminders={reminders} onDay={select} />
           ) : selected === ENTRY_TAB ? (
-            <EntryView trip={trip} entry={trip.entry} onEdit={() => setDialog({ kind: "entry" })} />
+            <EntryView trip={trip} entry={trip.entry} onEdit={() => setDialog({ kind: "entry" })} onAsk={(question) => setDialog({ kind: "ask", question })} />
           ) : selected === BUDGET_TAB && budget ? (
             <BudgetView trip={trip} budget={budget} onDay={select} onEdit={() => setDialog({ kind: "budget" })} onExpense={addExpense} onEditExpense={(id) => setDialog({ kind: "expense", id })} />
           ) : selected === AFTER_TAB ? (
@@ -730,7 +736,7 @@ function CardSheet({
         { icon: "edit", label: t("common.edit"), onSelect: () => openDialog({ kind: "editor", target: { kind: "edit", itemId } }) },
         {
           icon: "ticket",
-          label: `${t("phoneDay.voucher")}${vouchers ? ` · ${vouchers}` : ""}`,
+          label: `${t(vouchers ? "phoneDay.voucher" : "phoneDay.addVoucher")}${vouchers ? ` · ${vouchers}` : ""}`,
           onSelect: onVoucher,
         },
         { icon: "open", label: t("board.toDay"), onSelect: () => open({ kind: "move", itemId }) },

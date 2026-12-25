@@ -321,9 +321,9 @@ function stayIssues(trip: Trip, dayIndex: number, stay: Item, lang: Lang): Issue
 }
 
 /** The day's start when its first card has a fixed time: that decides, not the usual start time. */
-export function fixedDayStart(timeline: DayTimeline | undefined): { start: number; leaveBy?: number } | undefined {
+export function fixedDayStart(timeline: DayTimeline | undefined): { start: number } | undefined {
   const first = timeline?.entries[0];
-  return first?.fixed ? { start: first.start, leaveBy: first.leaveBy } : undefined;
+  return first?.fixed ? { start: first.start } : undefined;
 }
 
 export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "en"): DayTimeline {

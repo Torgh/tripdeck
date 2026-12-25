@@ -15,17 +15,19 @@ export function AskClaudeDialog({
   trip,
   timelines,
   day,
+  initialQuestion = "",
   onClose,
 }: {
   trip: Trip;
   timelines: DayTimeline[];
   /** Opened from this day's menu: only that day is sent, unless changed. */
   day?: number;
+  initialQuestion?: string;
   onClose: () => void;
 }) {
   const t = useT();
   const lang = useLang();
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(initialQuestion);
   const [scope, setScope] = useState(day);
   const [notes, setNotes] = useState(true);
   const [prices, setPrices] = useState(false);

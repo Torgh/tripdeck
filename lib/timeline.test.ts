@@ -296,7 +296,8 @@ describe("when to set off", () => {
     const tour: Item = { id: "t", type: "activity", title: "Tour", startTime: "08:00" };
     const trip = tripWith([[stay], [tour]]);
     trip.legs[legKey("s", "t")] = { mode: "FERRY", manualMin: 22 };
-    expect(fixedDayStart(computeDayTimeline(trip, 1))).toEqual({ start: 480, leaveBy: 455 });
+    expect(fixedDayStart(computeDayTimeline(trip, 1))).toEqual({ start: 480 });
+    expect(computeDayTimeline(trip, 1).entries[0].leaveBy).toBe(455);
     expect(fixedDayStart(computeDayTimeline(tripWith([[{ ...tour, startTime: undefined }]]), 0))).toBeUndefined();
   });
 

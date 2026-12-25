@@ -336,7 +336,11 @@ export const en = {
     pickUpTime: "Pick-up time",
     departs: "Departs (local time)",
     fixedStart: "Fixed start time (optional)",
-    duration: "Duration (min) – default {duration}",
+    duration: "Duration",
+    durationDefault: "Usual ({duration})",
+    durationOther: "Other…",
+    durationMin: "Duration in minutes",
+    ends: "Ends",
     dive: "🤿 Dive",
     diveSite: "Dive site",
     diveCentre: "Dive centre / operator",
@@ -415,6 +419,9 @@ export const en = {
     interests: "Interests (AI suggestions use these)",
   },
   todoDialog: {
+    booked: "Booked",
+    confirmed: "Confirmed",
+    reference: "Booking number",
     warnings: "Warnings",
     bookings: "Bookings & nights",
     show: "Show",
@@ -753,6 +760,7 @@ export const en = {
     fullScreen: "⛶ Full screen",
   },
   phoneDay: {
+    addVoucher: "Add voucher",
     widgetEmpty: "Nothing ahead – plan a trip in TripDeck",
     empty: "Tap + to add the first card.",
     ideasEmpty: "Tap + to keep a place here for later.",
@@ -780,7 +788,6 @@ export const en = {
     overnight: "Overnight: {title}",
     noStay: "No stay booked for tonight",
     lastDay: "Last day of the trip",
-    from: " from {place}",
     typicalWeek: "Times from a typical week – check them closer to the day.",
     checkIn: "check-in from {time}",
     maxDepth: "max {m} m",
@@ -806,6 +813,8 @@ export const en = {
     noRate2: "no rate",
   },
   phoneEntry: {
+    question: "What do I need to enter: {destination}? Check the current official pages for visas, passport validity, arrival forms, fees and deadlines, and give the links.",
+    questionPassports: " Passports: {passports}.",
     notChecked:
       "Not checked yet. On the desktop, ask Claude (with TripDeck connected): “Check the entry requirements for my trip “{name}” in TripDeck.” Then export the trip and import it here again.",
     checked: "{flags} passport · checked {date}",

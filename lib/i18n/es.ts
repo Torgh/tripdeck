@@ -337,7 +337,11 @@ export const es: Messages = {
     pickUpTime: "Hora de recogida",
     departs: "Salida (hora local)",
     fixedStart: "Hora de inicio fija (opcional)",
-    duration: "Duración (min) – por defecto {duration}",
+    duration: "Duración",
+    durationDefault: "Lo habitual ({duration})",
+    durationOther: "Otra…",
+    durationMin: "Duración en minutos",
+    ends: "Termina",
     dive: "🤿 Inmersión",
     diveSite: "Punto de inmersión",
     diveCentre: "Centro de buceo / operador",
@@ -418,6 +422,9 @@ export const es: Messages = {
     interests: "Intereses (los usan las sugerencias de IA)",
   },
   todoDialog: {
+    booked: "Reservado",
+    confirmed: "Confirmado",
+    reference: "Número de reserva",
     warnings: "Avisos",
     bookings: "Reservas y noches",
     show: "Ver",
@@ -762,6 +769,7 @@ export const es: Messages = {
     fullScreen: "⛶ Pantalla completa",
   },
   phoneDay: {
+    addVoucher: "Añadir bono",
     widgetEmpty: "Nada a la vista: planea un viaje en TripDeck",
     empty: "Toca + para añadir la primera tarjeta.",
     ideasEmpty: "Toca + para guardar aquí un lugar para más tarde.",
@@ -789,7 +797,6 @@ export const es: Messages = {
     overnight: "Noche en ruta: {title}",
     noStay: "Sin alojamiento reservado para esta noche",
     lastDay: "Último día del viaje",
-    from: " desde {place}",
     typicalWeek: "Horarios de una semana típica: compruébalos cuando se acerque el día.",
     checkIn: "check-in desde las {time}",
     maxDepth: "máx. {m} m",
@@ -816,6 +823,8 @@ export const es: Messages = {
     noRate2: "sin tipo de cambio",
   },
   phoneEntry: {
+    question: "¿Qué necesito para entrar: {destination}? Consulta en las páginas oficiales actuales los visados, la validez del pasaporte, los formularios de entrada, las tasas y los plazos, y da los enlaces.",
+    questionPassports: " Pasaportes: {passports}.",
     notChecked:
       "Aún sin comprobar. En el ordenador, pídeselo a Claude (con TripDeck conectado): «Comprueba los requisitos de entrada de mi viaje «{name}» en TripDeck». Luego exporta el viaje e impórtalo aquí de nuevo.",
     checked: "Pasaporte {flags} · comprobado el {date}",

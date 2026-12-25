@@ -523,17 +523,7 @@ export function ItemEditor({
             {draft.type === "transport" && draft.startTime ? (
               <ArrivalField draft={draft} onDuration={(durationMin) => set({ durationMin })} />
             ) : (
-              <label>
-                {t("editor.duration", { duration: formatDuration(DEFAULT_DURATION_MIN[draft.type], lang) })}
-                <input
-                  type="number"
-                  min={0}
-                  step={15}
-                  value={draft.durationMin ?? ""}
-                  placeholder={String(durationOf(draft))}
-                  onChange={(e) => set({ durationMin: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value)) })}
-                />
-              </label>
+              <DurationField draft={draft} onDuration={(durationMin) => set({ durationMin })} />
             )}
           </div>}
 
@@ -910,6 +900,66 @@ export function ItemEditor({
 }
 
 /** "Lotnisko Chopina (WAW)" is WAW on a card, as on the ticket. */
+
+/** The lengths offered; any other comes from the end time or from "Other…". */
+const DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];
+
+/** How long a card takes: picked from the usual lengths, or by when it ends once it has a fixed start. */
+function DurationField({ draft, onDuration }: { draft: Item; onDuration: (min: number | undefined) => void }) {
+  const t = useT();
+  const lang = useLang();
+  const [other, setOther] = useState(false);
+  const starts = parseHm(draft.startTime);
+  const { durationMin } = draft;
+  const lengths = durationMin === undefined || DURATIONS.includes(durationMin) ? DURATIONS : [...DURATIONS, durationMin].sort((a, b) => a - b);
+  return (
+    <div className={starts === undefined ? undefined : "grid2"}>
+      <label>
+        {t("editor.duration")}
+        {other ? (
+          <input
+            type="number"
+            autoFocus
+            min={0}
+            step={5}
+            value={durationMin ?? ""}
+            placeholder={t("common.min")}
+            aria-label={t("editor.durationMin")}
+            onChange={(e) => onDuration(e.target.value === "" ? undefined : Math.max(0, Number(e.target.value)))}
+            onBlur={() => setOther(false)}
+          />
+        ) : (
+          <select
+            value={durationMin ?? ""}
+            onChange={(e) => (e.target.value === "other" ? setOther(true) : onDuration(e.target.value === "" ? undefined : Number(e.target.value)))}
+          >
+            <option value="">{t("editor.durationDefault", { duration: formatDuration(DEFAULT_DURATION_MIN[draft.type], lang) })}</option>
+            {lengths.map((min) => (
+              <option key={min} value={min}>
+                {formatDuration(min, lang)}
+              </option>
+            ))}
+            <option value="other">{t("editor.durationOther")}</option>
+          </select>
+        )}
+      </label>
+      {starts !== undefined && (
+        <label>
+          {t("editor.ends")}
+          <input
+            type="time"
+            value={formatHm((starts + durationOf(draft)) % 1440)}
+            onChange={(e) => {
+              const at = parseHm(e.target.value);
+              // Earlier than the start on the clock means it ends after midnight.
+              onDuration(at === undefined ? undefined : at - starts + (at < starts ? 1440 : 0));
+            }}
+          />
+        </label>
+      )}
+    </div>
+  );
+}
 
 /**
  * The local arrival time as printed on the ticket. It sets the card's length (local clock, departure to
