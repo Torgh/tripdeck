@@ -278,6 +278,17 @@ export function isOpenDuring(
   return false;
 }
 
+/** The place's opening hours on `weekday`: "09:00–16:45" each, empty when closed; undefined when unknown. */
+export function hoursOn(periods: OpeningPeriod[] | undefined, weekday: number): string[] | "24h" | undefined {
+  if (!periods?.length) return undefined;
+  if (periods.some((p) => !p.close)) return "24h";
+  const clock = (p: OpeningPeriod["open"]) => formatHm(p.hour * 60 + p.minute);
+  return periods
+    .filter((p) => p.open.day === weekday)
+    .sort((a, b) => a.open.hour * 60 + a.open.minute - (b.open.hour * 60 + b.open.minute))
+    .map((p) => `${clock(p.open)}–${clock(p.close!)}`);
+}
+
 /** Whether the place opens at all on `weekday`. */
 export function opensOn(periods: OpeningPeriod[] | undefined, weekday: number): boolean | undefined {
   if (!periods?.length) return undefined;

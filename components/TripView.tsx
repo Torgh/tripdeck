@@ -39,6 +39,7 @@ import { AfterTrip } from "./AfterTrip";
 // Dialogs are downloaded after the board, not with it.
 const dialogs = {
   editor: () => import("./ItemEditor").then((m) => m.ItemEditor),
+  item: () => import("./ItemDetails").then((m) => m.ItemDetails),
   suggest: () => import("./SuggestDialog").then((m) => m.SuggestDialog),
   optimize: () => import("./OptimizeDialog").then((m) => m.OptimizeDialog),
   import: () => import("./ImportDialog").then((m) => m.ImportDialog),
@@ -55,6 +56,7 @@ const dialogs = {
   find: () => import("./FindDialog").then((m) => m.FindDialog),
 };
 const ItemEditor = dynamic(dialogs.editor, { ssr: false });
+const ItemDetails = dynamic(dialogs.item, { ssr: false });
 const SuggestDialog = dynamic(dialogs.suggest, { ssr: false });
 const OptimizeDialog = dynamic(dialogs.optimize, { ssr: false });
 const ImportDialog = dynamic(dialogs.import, { ssr: false });
@@ -88,7 +90,9 @@ function usePrefetchDialogs() {
 }
 
 type Dialog =
-  | { kind: "editor"; target: EditorTarget }
+  /** `back`: opened from the card's details, which show again after it. */
+  | { kind: "editor"; target: EditorTarget; back?: boolean }
+  | { kind: "item"; itemId: string }
   | { kind: "suggest"; container: ContainerId; anchorItemId?: string }
   | { kind: "optimize"; dayId: string }
   | { kind: "import" }
@@ -166,6 +170,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
     (itemId: string, t?: "details" | "tips") => setDialog({ kind: "editor", target: { kind: "edit", itemId, tab: t } }),
     [],
   );
+  const onOpen = useCallback((itemId: string) => setDialog({ kind: "item", itemId }), []);
   const onAdd = useCallback(
     (container: ContainerId, type?: Item["type"]) => setDialog({ kind: "editor", target: { kind: "new", container, type } }),
     [],
@@ -418,6 +423,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
           onReveal={onReveal}
           onHighlight={setHighlightId}
           onEdit={onEdit}
+          onOpen={onOpen}
           onAdd={onAdd}
           onSuggest={onSuggest}
           onOptimize={onOptimize}
@@ -441,7 +447,25 @@ export function TripView({ tripId }: { tripId: string | null }) {
         </div>
       </div>
 
-      {dialog?.kind === "editor" && <ItemEditor trip={trip} target={dialog.target} ai={ai} onClose={close} />}
+      {dialog?.kind === "item" && (
+        <ItemDetails
+          trip={trip}
+          itemId={dialog.itemId}
+          timelines={timelines}
+          warnings={warnings}
+          vouchers={vouchers}
+          onEdit={() => setDialog({ kind: "editor", target: { kind: "edit", itemId: dialog.itemId }, back: true })}
+          onClose={close}
+        />
+      )}
+      {dialog?.kind === "editor" && (
+        <ItemEditor
+          trip={trip}
+          target={dialog.target}
+          ai={ai}
+          onClose={dialog.back && dialog.target.kind === "edit" ? () => onOpen((dialog.target as { itemId: string }).itemId) : close}
+        />
+      )}
       {dialog?.kind === "suggest" && (
         <SuggestDialog trip={trip} container={dialog.container} anchorItemId={dialog.anchorItemId} ai={ai} onClose={close} />
       )}

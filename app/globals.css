@@ -1121,7 +1121,8 @@ body:has(.home)::before {
   color: var(--accent);
 }
 /* Showing the place is a quiet tool beside it, always in view like Navigate. */
-.item .icon-btn.show-on-map {
+.item .icon-btn.show-on-map,
+.item .icon-btn.show-details {
   margin: -6px 0;
 }
 .item .icon-btn.nav:hover {
@@ -2297,6 +2298,85 @@ select.paid-by {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* Everything on a card, to read (components/ItemDetails.tsx). */
+.item-view-section {
+  display: grid;
+  gap: 8px;
+}
+.item-view-section h3 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.item-view-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.item-view-time {
+  font-size: 20px;
+  font-weight: 700;
+}
+.item-facts {
+  display: grid;
+  grid-template-columns: minmax(110px, max-content) 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+.item-facts dt {
+  color: var(--muted);
+}
+.item-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.item-facts .btn {
+  margin-left: 8px;
+}
+.item-view-notes {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.item-files {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+.item-file {
+  display: grid;
+  grid-template-rows: 150px auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  color: var(--text);
+  text-decoration: none;
+}
+.item-file:hover {
+  border-color: var(--accent);
+}
+.item-file-pic {
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--muted);
+  overflow: hidden;
+}
+.item-file-pic img {
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  object-position: top;
+}
+.item-file-name {
+  padding: 8px 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 /* The journal's photos of a day. */

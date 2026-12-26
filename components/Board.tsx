@@ -90,6 +90,8 @@ export interface BoardHandlers {
   /** Show the card's day on the board if it is not, then highlight the card and scroll to it. */
   onReveal: (itemId: string) => void;
   onEdit: (itemId: string, tab?: "details" | "tips") => void;
+  /** Shows everything on the card, to read. */
+  onOpen: (itemId: string) => void;
   onAdd: (container: ContainerId, type?: Item["type"]) => void;
   onSuggest: (container: ContainerId, anchorItemId?: string) => void;
   onOptimize: (dayId: string) => void;
@@ -863,6 +865,7 @@ function SortableItem(
         choices={props.choices}
         onHighlight={props.onHighlight}
         onEdit={props.onEdit}
+        onOpen={props.onOpen}
         onSuggest={props.onSuggest}
       />
     </div>
@@ -875,7 +878,7 @@ interface DayChoice {
   label: string;
 }
 
-interface CardProps extends Pick<BoardHandlers, "onHighlight" | "onEdit" | "onSuggest"> {
+interface CardProps extends Pick<BoardHandlers, "onHighlight" | "onEdit" | "onOpen" | "onSuggest"> {
   tripId: string;
   item: Item;
   /** The card that holds its booking, when it shares one. */
@@ -917,6 +920,7 @@ function sameCard(a: CardProps, b: CardProps) {
     a.choices === b.choices &&
     a.onHighlight === b.onHighlight &&
     a.onEdit === b.onEdit &&
+    a.onOpen === b.onOpen &&
     a.onSuggest === b.onSuggest &&
     a.entry?.start === b.entry?.start &&
     a.entry?.end === b.entry?.end &&
@@ -940,6 +944,7 @@ const ItemCard = memo(function ItemCard({
   choices,
   onHighlight,
   onEdit,
+  onOpen,
   onSuggest,
 }: CardProps) {
   const t = useT();
@@ -965,7 +970,7 @@ const ItemCard = memo(function ItemCard({
       className={`item${highlighted ? " highlight" : ""}${ghost ? " ghost" : ""}${item.aiReason ? " ai-suggested" : ""}`}
       onClick={() => onHighlight(item.id)}
       id={`item-${item.id}`}
-      onDoubleClick={() => onEdit(item.id)}
+      onDoubleClick={() => onOpen(item.id)}
     >
       <div className="head">
         <span className="kind">
@@ -1016,6 +1021,15 @@ const ItemCard = memo(function ItemCard({
             </button>
           )}
         </span>
+        <button
+          className="icon-btn show-details"
+          aria-label={`${t("itemView.details")}: ${item.title}`}
+          title={t("itemView.details")}
+          onClick={stop(() => onOpen(item.id))}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          <Icon name="list" size={15} />
+        </button>
         {pin && (
           <a
             className="icon-btn show-on-map"
@@ -1113,7 +1127,7 @@ const ItemCard = memo(function ItemCard({
             title={vouchers.map((v) => v.name).join("\n")}
             onClick={(e) => {
               e.stopPropagation();
-              if (vouchers.length > 1) onEdit(item.id);
+              if (vouchers.length > 1) onOpen(item.id);
             }}
             onPointerDown={(e) => e.stopPropagation()}
           >
