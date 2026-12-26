@@ -1,8 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { routeKey } from "./geo";
 import { tripWith } from "./testUtils";
-import { beThereBy, computeDayTimeline, endText, findBase, fixedDayStart, isOpenDuring, leaveByText } from "./timeline";
+import { beThereBy, computeDayTimeline, endText, findBase, fixedDayStart, hoursOn, isOpenDuring, leaveByText } from "./timeline";
 import { type Trip, legKey, type Item } from "./types";
+
+describe("hoursOn", () => {
+  const at = (day: number, hour: number, minute = 0) => ({ day, hour, minute });
+
+  it("lists the day's hours in order, also past midnight", () => {
+    const periods = [
+      { open: at(1, 18), close: at(2, 1, 30) },
+      { open: at(1, 9), close: at(1, 14, 5) },
+    ];
+    expect(hoursOn(periods, 1)).toEqual(["09:00–14:05", "18:00–01:30"]);
+    expect(hoursOn(periods, 2)).toEqual([]);
+  });
+
+  it("tells open all day from unknown", () => {
+    expect(hoursOn([{ open: at(0, 0) }], 3)).toBe("24h");
+    expect(hoursOn(undefined, 3)).toBeUndefined();
+    expect(hoursOn([], 3)).toBeUndefined();
+  });
+});
 
 describe("isOpenDuring", () => {
   const nineToFive = [1, 2, 3, 4, 5].map((day) => ({
