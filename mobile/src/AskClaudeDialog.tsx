@@ -91,7 +91,7 @@ export function AskClaudeDialog({
         {box(t("share.prices"), prices, setPrices)}
         {box(t("share.references"), references, setReferences)}
       </fieldset>
-      {failed && <p className="error">{t("ask.failed")}</p>}
+      {failed && <p className="error" role="alert">{t("ask.failed")}</p>}
     </Modal>
   );
 }

@@ -109,7 +109,7 @@ export function JournalDialog({ trip, day, photos, onClose }: { trip: Trip; day?
           <button className="btn" style={{ justifySelf: "start" }} disabled={!!busy} onClick={() => input.current?.click()}>
             {busy === "photos" ? <Spinner /> : <Icon name="image" />} {t("journal.addPhotos")}
           </button>
-          {error && <div className="error">{error}</div>}
+          {error && <div className="error" role="alert">{error}</div>}
           <p className="muted small">{t("journal.hint")}</p>
           <input
             ref={input}

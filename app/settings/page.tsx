@@ -92,7 +92,7 @@ function Settings() {
         <p className="muted" style={{ margin: 0 }}>
           {rich(t("settings.storageIntro"), { b })}
         </p>
-        {signInError && <div className="error">{signInError}</div>}
+        {signInError && <div className="error" role="alert">{signInError}</div>}
         <StoragePicker config={config} />
         <OneDriveFolder config={config} />
         <CloudAccount provider="google" config={config} origin={origin} />
@@ -354,7 +354,7 @@ function GoogleClientSetup({ config, origin }: { config: ConfigStatus; origin: s
         <li>{rich(t("settings.googleStep2"), { a: link("https://console.cloud.google.com/auth/branding"), b, i: em })}</li>
         <li>
           {rich(t("settings.googleStep3"), { a: link("https://console.cloud.google.com/auth/clients"), b })}
-          <CopyField value={redirect} />
+          <CopyField label="Redirect URI" value={redirect} />
         </li>
         <li>{t("settings.googleStep4")}</li>
       </ol>
@@ -377,15 +377,16 @@ function McpSetup({ config }: { config: ConfigStatus }) {
     <div className="stack" style={{ gap: 10 }}>
       <div>
         {rich(t("settings.mcpClaudeCode"), { b })}
-        <CopyField value={`claude mcp add --scope user tripdeck -- ${cmd}`} />
+        <CopyField label="Claude Code" value={`claude mcp add --scope user tripdeck -- ${cmd}`} />
       </div>
       <div>
         {rich(t("settings.mcpCodex"), { b })}
-        <CopyField value={`codex mcp add tripdeck -- ${cmd}`} />
+        <CopyField label="Codex" value={`codex mcp add tripdeck -- ${cmd}`} />
       </div>
       <div>
         {rich(t("settings.mcpDesktop"), { b, code })}
         <CopyField
+          label="Claude Desktop"
           value={JSON.stringify({ tripdeck: { command: config.mcp.command, args: config.mcp.args } }, null, 2)}
           multiline
         />
@@ -397,15 +398,15 @@ function McpSetup({ config }: { config: ConfigStatus }) {
   );
 }
 
-function CopyField({ value, multiline }: { value: string; multiline?: boolean }) {
+function CopyField({ label, value, multiline }: { label: string; value: string; multiline?: boolean }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <div className="row" style={{ alignItems: "flex-start", marginTop: 4 }}>
       {multiline ? (
-        <textarea readOnly rows={value.split("\n").length} value={value} style={{ fontFamily: "monospace", fontSize: 12 }} />
+        <textarea readOnly aria-label={label} rows={value.split("\n").length} value={value} style={{ fontFamily: "monospace", fontSize: 12 }} />
       ) : (
-        <input readOnly value={value} style={{ fontFamily: "monospace", fontSize: 12 }} onFocus={(e) => e.target.select()} />
+        <input readOnly aria-label={label} value={value} style={{ fontFamily: "monospace", fontSize: 12 }} onFocus={(e) => e.target.select()} />
       )}
       <button
         className="btn small"

@@ -15,7 +15,7 @@ function editsText(target: EventTarget | null): boolean {
 }
 
 /** "Moved "Valletta old town" · Undo" after a change on the board, and Ctrl+Z (⌘Z) for the latest ones. */
-export function UndoToast({ tripId }: { tripId: string }) {
+export function UndoToast({ tripId, inDialog }: { tripId: string; /** Part of a dialog, which covers the one on the page. */ inDialog?: boolean }) {
   const t = useT();
   const shown = useUndo((s) => s.shown);
   const dismiss = useUndo((s) => s.dismiss);
@@ -29,6 +29,8 @@ export function UndoToast({ tripId }: { tripId: string }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // The page's own note and a dialog's both listen: one change back per key press.
+      if (e.defaultPrevented) return;
       if (e.key.toLowerCase() !== "z" || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
       if (editsText(e.target)) return;
       if (undo(tripId)) e.preventDefault();
@@ -39,7 +41,7 @@ export function UndoToast({ tripId }: { tripId: string }) {
 
   if (!visible) return null;
   return (
-    <div className="undo-toast" role="status">
+    <div className={`undo-toast${inDialog ? " in-dialog" : ""}`} role="status">
       <span className="grow">{visible.label}</span>
       <button className="undo-btn" onClick={() => undo(tripId)} title="Ctrl+Z">
         {t("undo.button")}

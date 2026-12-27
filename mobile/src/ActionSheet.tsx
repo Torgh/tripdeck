@@ -30,7 +30,11 @@ export function ActionSheet({
   onClose: () => void;
 }) {
   const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => first.current?.focus(), []);
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    opener.current ??= document.activeElement as HTMLElement | null;
+    first.current?.focus();
+  }, []);
   useEffect(() => {
     const back = (e: Event) => {
       e.preventDefault();
@@ -55,6 +59,8 @@ export function ActionSheet({
       className={`sheet-item${a.danger ? " danger" : ""}`}
       disabled={a.disabled}
       onClick={() => {
+        // Before a dialog opens from here, so that closing it returns there.
+        opener.current?.focus({ preventScroll: true });
         onClose();
         a.onSelect?.();
       }}

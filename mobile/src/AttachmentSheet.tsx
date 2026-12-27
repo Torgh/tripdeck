@@ -113,7 +113,7 @@ export function AttachmentSheet({
           ) : (
             <Hint id="share" text={t("hint.share")} />
           ))}
-        {error && <div className="issue warn">{error}</div>}
+        {error && <div className="issue warn" role="alert">{error}</div>}
         <button className="btn primary wide" disabled={busy} onClick={() => input.current?.click()}>
           {busy ? t("attachments.adding") : t("attachments.add")}
         </button>

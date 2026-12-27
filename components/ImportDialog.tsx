@@ -131,7 +131,7 @@ export function ImportDialog({ trip, ai, onClose }: { trip: Trip; ai: boolean; o
             <input type="file" accept={ACCEPT} onChange={(e) => setFile(e.target.files?.[0])} />
           </label>
           <div className="small muted">{t("importDialog.privacy")}</div>
-          {error && <div className="error">{error}</div>}
+          {error && <div className="error" role="alert">{error}</div>}
           <div className="row">
             <span className="grow" />
             <button className="btn ai" onClick={run} disabled={loading || (!text.trim() && !file)}>
@@ -147,27 +147,31 @@ export function ImportDialog({ trip, ai, onClose }: { trip: Trip; ai: boolean; o
           {cards.map((c, i) => (
             <div key={c.item.id} className="suggestion">
               <div className="row">
-                <input
-                  type="checkbox"
-                  style={{ width: "auto" }}
-                  checked={c.selected}
-                  onChange={(e) => setCards(cards.map((x, j) => (j === i ? { ...x, selected: e.target.checked } : x)))}
-                />
-                <strong className="grow">
-                  {itemIcon(c.item)} {c.item.title}
-                </strong>
-                <select
-                  style={{ width: 120 }}
-                  value={c.container}
-                  onChange={(e) => setCards(cards.map((x, j) => (j === i ? { ...x, container: e.target.value } : x)))}
-                >
-                  <option value={IDEAS}>{t("editor.ideas")}</option>
-                  {trip.days.map((d, n) => (
-                    <option key={d.id} value={d.id}>
-                      {t("common.day", { day: n + 1 })}
-                    </option>
-                  ))}
-                </select>
+                <label className="import-pick">
+                  <input
+                    type="checkbox"
+                    style={{ width: "auto" }}
+                    checked={c.selected}
+                    onChange={(e) => setCards(cards.map((x, j) => (j === i ? { ...x, selected: e.target.checked } : x)))}
+                  />
+                  <strong>
+                    {itemIcon(c.item)} {c.item.title}
+                  </strong>
+                </label>
+                <label className="import-day">
+                  {t("importDialog.addTo")}
+                  <select
+                    value={c.container}
+                    onChange={(e) => setCards(cards.map((x, j) => (j === i ? { ...x, container: e.target.value } : x)))}
+                  >
+                    <option value={IDEAS}>{t("editor.ideas")}</option>
+                    {trip.days.map((d, n) => (
+                      <option key={d.id} value={d.id}>
+                        {t("common.day", { day: n + 1 })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
               <div className="small muted">
                 {[

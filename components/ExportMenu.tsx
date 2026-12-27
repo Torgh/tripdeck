@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/useLang";
 import { Icon } from "./Icon";
+import { useMenu } from "./useMenu";
 
 /** "Export" button with a small menu: JSON backup, calendar, read-only copy or printable PDF itinerary. */
 export function ExportMenu({
@@ -21,25 +21,10 @@ export function ExportMenu({
   onShare: () => void;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  const { open, setOpen, close, ref, onKeyDown } = useMenu();
 
   return (
-    <div className="menu" ref={ref}>
+    <div className="menu" ref={ref} onKeyDown={onKeyDown}>
       <button
         className="btn"
         aria-haspopup="menu"
@@ -55,7 +40,7 @@ export function ExportMenu({
           <button
             role="menuitem"
             onClick={() => {
-              setOpen(false);
+              close();
               onJson();
             }}
           >
@@ -70,7 +55,7 @@ export function ExportMenu({
             disabled={!dated}
             title={dated ? undefined : t("exportMenu.icsNoDates")}
             onClick={() => {
-              setOpen(false);
+              close();
               onCalendar();
             }}
           >
@@ -83,7 +68,7 @@ export function ExportMenu({
           <button
             role="menuitem"
             onClick={() => {
-              setOpen(false);
+              close();
               onShare();
             }}
           >

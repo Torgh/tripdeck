@@ -98,13 +98,13 @@ export function ClimateDialog({ trip, onClose }: { trip: Trip; onClose: () => vo
               </button>
             </span>
           </label>
-          {unknown && <span className="error small">{t("climate.unknownTown", { name: unknown })}</span>}
+          {unknown && <span className="error small" role="alert">{t("climate.unknownTown", { name: unknown })}</span>}
         </form>
       )}
       {!regions.length ? (
         placed.length || looking ? null : <p className="muted">{t("climate.noPlaces")}</p>
       ) : current?.error ? (
-        <p className="error">{current.error}</p>
+        <p className="error" role="alert">{current.error}</p>
       ) : !current?.climates ? (
         <p className="muted">
           <Spinner /> {t("climate.loading")}

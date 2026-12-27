@@ -54,7 +54,7 @@ export function Vouchers({ tripId, itemId }: { tripId: string; itemId: string })
       <button type="button" className="btn small" style={{ justifySelf: "start" }} disabled={busy} onClick={() => input.current?.click()}>
         {busy ? <Spinner /> : null} {t("attachments.add")}
       </button>
-      {error && <div className="error">{error}</div>}
+      {error && <div className="error" role="alert">{error}</div>}
       <div className="small muted">{t("vouchers.where")}</div>
       <input
         ref={input}

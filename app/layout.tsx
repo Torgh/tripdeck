@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { SyncAgent } from "@/components/SyncAgent";
 import { ThemeAgent } from "@/components/ThemeAgent";
-import { THEME_INIT_SCRIPT } from "@/lib/theme";
+import { BAR_COLOR, THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,7 +13,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0e7490",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: BAR_COLOR.light },
+    { media: "(prefers-color-scheme: dark)", color: BAR_COLOR.dark },
+  ],
   width: "device-width",
   initialScale: 1,
 };

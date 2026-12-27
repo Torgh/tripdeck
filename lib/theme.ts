@@ -8,6 +8,9 @@ export const THEME_CHOICES: ThemeChoice[] = ["system", "light", "dark"];
 export const THEME_KEY = "tripdeck-theme";
 export const DARK_QUERY = "(prefers-color-scheme: dark)";
 
+/** The browser's or the installed app's title bar: the accent on light, the page (--bg in palette.css) on dark. */
+export const BAR_COLOR: Record<Theme, string> = { light: "#0e7490", dark: "#120d1e" };
+
 export function parseThemeChoice(value: string | null | undefined): ThemeChoice {
   return value === "light" || value === "dark" ? value : "system";
 }

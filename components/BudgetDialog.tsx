@@ -5,13 +5,15 @@ import { useRates } from "@/lib/hooks";
 import { formatMoney, limitUsed, RATE_CURRENCIES, tripSpending, type Budget, type BudgetLine, type Spending } from "@/lib/money";
 import { useStore } from "@/lib/store";
 import { tripDayTitle } from "@/lib/itinerary";
-import { EXPENSE_ICON, ITEM_TYPE_ICON, itemIcon, type ItemType, type Traveller, type Trip } from "@/lib/types";
+import { EXPENSE_ICON, ITEM_TYPE_ICON, itemIcon, type Expense, type ItemType, type Traveller, type Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { mainPayerOf, travellersOf } from "@/lib/split";
 import { SplitSection } from "./SplitSection";
 import { ExpenseForm, PaidBySelect } from "./ExpenseForm";
+import { UndoToast } from "./UndoToast";
+import { undoable } from "@/lib/undo";
 
 /** What the trip costs: totals in one currency, paid and still to pay, per kind of card and per day. */
 export function BudgetDialog({
@@ -51,7 +53,7 @@ export function BudgetDialog({
     updateItem(trip.id, line.item.id, { booking: { ...line.item.booking, paid: paid || undefined } });
 
   return (
-    <Modal title={t("budgetDialog.title")} onClose={onClose}>
+    <Modal title={t("budgetDialog.title")} onClose={onClose} note={<UndoToast tripId={trip.id} inDialog />}>
       <div className="budget">
         <div className="budget-total">
           <div className="budget-amount">{m(used)}</div>
@@ -260,10 +262,13 @@ function ExpensesSection({ trip, spending }: { trip: Trip; spending: Spending })
   const m = (n: number) => formatMoney(n, spending.currency, lang);
   const dayIndex = new Map(trip.days.map((d, i) => [d.id, i]));
 
-  const remove = (id: string) => {
+  /** What an expense is called: its note, else its kind. */
+  const titleOf = (e: Expense) => e.note || t(`expenseKind.${e.kind}`);
+  const remove = (expense: Expense) => {
+    const { id } = expense;
     const { [id]: _removed, ...rest } = trip.expenses ?? {};
     if (editing === id) setEditing(undefined);
-    updateTrip(trip.id, { expenses: rest });
+    undoable(trip.id, t("undo.deleted", { title: titleOf(expense) }), () => updateTrip(trip.id, { expenses: rest }));
   };
 
   return (
@@ -325,8 +330,13 @@ function ExpensesSection({ trip, spending }: { trip: Trip; spending: Spending })
               <button className="btn small" aria-pressed={editing === expense.id} onClick={() => setEditing(editing === expense.id ? undefined : expense.id)}>
                 {t(editing === expense.id ? "common.cancel" : "common.edit")}
               </button>
-              <button className="btn small ghost danger" title={t("common.remove")} onClick={() => remove(expense.id)}>
-                🗑
+              <button
+                className="icon-btn danger"
+                aria-label={`${t("common.remove")}: ${titleOf(expense)}`}
+                title={t("common.remove")}
+                onClick={() => remove(expense)}
+              >
+                <Icon name="trash" />
               </button>
             </li>
           ))}
