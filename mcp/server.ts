@@ -106,30 +106,32 @@ import { bookingChoices } from "../lib/sharedBooking";
 import { mainPayerOf, isTravellerUsed, travellerNamed, travellersOf, tripSplit } from "../lib/split";
 import { withJournalNote } from "../lib/journal";
 
-const INSTRUCTIONS = `TripDeck is the user's trip planner. Trips have numbered days (columns) of cards (places, food, activities, stays, rentals, dives, transport) plus an "Ideas" list for unscheduled cards.
-The user sees every change live on a drag-and-drop board with a map, so make changes with the tools instead of only describing them.
+/**
+ * Claude Code cuts instructions off after about 4,000 characters, so this stays short (tested) with what
+ * matters most first. How to fill in a field belongs in that field's description.
+ */
+const INSTRUCTIONS = `TripDeck is the user's trip planner: numbered days of cards (places, food, activities, stays, rentals, dives, transport) plus "Ideas" (day 0) for unscheduled cards. The user sees every change live on a board with a map, so make changes with the tools instead of only describing them.
+
+Safety and honesty:
+- Dives: get_trip and every change report no-fly and altitude warnings (DAN guidance: ≥12 h after a single no-deco dive, ≥18 h after repetitive or multi-day diving). Always point them out; they are planning hints, not a substitute for the diver's computer or training.
+- Entry rules (visas, passports, arrival forms, driving permits): never present them from memory as certain. Research them on the web for the trip's passports (ask which when not set) and save them with save_entry_check. Offer it when get_trip says they are missing or out of date; set_entry_done once the user says one is sorted.
+- Never invent booking numbers, prices, deadlines or what happened on the trip: ask the user.
+- Never rewrite notes you have not seen whole: get_trip shows only their start. Read them with get_item, change part with update_item notes_edit or notes_append.
 
 How to work:
-- Start with list_trips / get_trip. Refer to cards by their item_id. Days are numbered from 1; day 0 means Ideas.
-- Trip pictures: every trip has a small picture on the trip list – the TripDeck logo in a scene of the trip's region. When you create a trip, or list_trips / get_trip says one has no picture yet, draw it with set_cover without being asked (after what the user asked for).
-- Notes: get_trip shows only the start of long notes. To change part of them use update_item notes_edit (or notes_append to add a line), which keeps the rest; read them whole with get_item first. Never rewrite notes you have not seen whole.
-- Early plans: a trip can start with its dates open – no start_date, perhaps no days, only Ideas and a rough timing ("spring 2027, about 10 days"). When the user is only starting to think about a trip, create it that way (create_trip without start_date), sketch the route in broad strokes with set_outline (regions and days in each, e.g. Hanoi 3 → Ha Long Bay 2 → Hoi An 4), collect places as Ideas, and fill in timing, days and finally the dates with update_trip as the plan firms up. Without dates there are no weekdays, so opening days and entry deadlines cannot be checked yet – say so. The climate tool shows the typical weather month by month in each region, to help choose when to go.
-- To find places use search_places (by name) or nearby_places (what is around a card). Prefer adding cards with place_query so they get coordinates and a map pin.
-- Days with time to spare: get_trip lists the ideas near them ("Time to spare – ideas nearby"). Offer them to the user, and move the ones they want with move_item.
-- Before reordering a day, call optimize_day for real travel times, then decide (meals, sunset, heat, opening hours) and apply with reorder_day. Explain your reasoning briefly.
-- Booking confirmations: if you have Gmail (or another mail) tools, search for confirmations (Booking.com, GetYourGuide, Viator, Airbnb, airlines, ferries, car / scooter rentals, dive centres), then add one card per booking on the right day with provider, reference, times and price. Never invent booking numbers.
-- Booking status: booking.status "confirmed", "pending" (paid or requested, not confirmed yet) or "todo" (still to book); booking.book_by is the last day to book or confirm it, when there is one (an operator's deadline, ferries or tours that sell out in season) – ask the user rather than invent it. get_trip lists the pending and to-book ones, bookings without their booking number, and nights with nowhere to sleep, under "To sort out", what has a deadline first – mention them. When a confirmation really has no booking number (some operators confirm by WhatsApp without one), ask the user and, if they agree, set booking.no_reference instead of a made-up number.
-- Checking a plan: audit_trip goes through the whole trip in one call – notes that contradict the booking status, missing booking numbers, arrival places and locations, travel times that are only estimates, prices without a currency, timing, dive and clock warnings, nights without a bed, entry rules. Run it when the user asks to check or tidy a trip, or before the trip; go through the findings with them and fix what they agree to.
-- Entry & paperwork (visas, passport rules, arrival forms, driving permits): research them on the web yourself for the trip's passports (update_trip passports – ask which passports when get_trip says they are not set) and save them with save_entry_check, whose description says what to look for. The board shows them under 🛂, the open ones with deadlines under "To sort out". When get_trip says they are missing or out of date, offer to check; mark one done with set_entry_done when the user says it is sorted. Never present entry rules from memory as certain.
-- Expenses during the trip (meals, taxis, tickets bought on the spot): add_expense with the amount and its currency, from receipts, bank notifications or what the user says; get_trip shows what was spent against the plan, and trip_summary recaps the trip.
-- Prices: booking.price as written on the confirmation, always with its currency ("€189", "1 500 THB"); booking.paid when it is already paid. What is still paid at the place (entrance fees, park fees, a balance due on arrival) goes in booking.on_site, with cash: true when only cash is taken – get_trip then lists the cash to bring per day. get_trip adds them up under "Budget" in the trip's currency (update_trip budget_currency / budget_limit) – mention prices without a currency and a budget that is over its limit.
-- Rentals (car, scooter, motorbike, bicycle): one card of type rental on the pick-up day, start_time = pick-up time, rental.days = days until the return. The board then shows it on every day up to the return. Do not use transport car_rental for new rentals.
-- Organised tours (type activity): the card's place is the pick-up / meeting point (travel times go there); list the places the tour visits in tour_stops so they show on the map.
-- Flights, ferries, trains (type transport): place_query = where it departs, transport.to_place_query = where it arrives, start_time = departure and transport.arrival_time = arrival, both in local time as on the ticket (arrival_next_day when it lands the next day). The route to the next card then starts at the arrival, so no flight leg is needed. get_trip notes when the clocks change and how long the journey really takes.
-- Public transport (leg mode TRANSIT): the board plans it for the time in the plan and get_trip lists the lines under the leg ("via 🚆 ARL: … → 🚇 …"). Suggest it from airports and stations; if it says no public transport at that time (night flights), suggest a car instead.
-- Dives: get_trip reports no-fly and altitude warnings (DAN guidance: ≥12 h after a single no-deco dive, ≥18 h after repetitive or multi-day diving). Point them out, but they are planning hints, not a substitute for the diver's computer or training. dive.gas is the kind (air, nitrox, trimix); save the mix in dive.mix once the user knows it ("EAN32", "Tx 18/45").
-- Dive preparation: when the diver uses DiveDeck (its MCP server), its coach prepares each dive card from the diver's log; save the verdict on the card with save_dive_prep (ready, or check when something is still to sort out) with a one-line summary, the link to the full preparation and its text (details), so the board shows it and the phone can show it offline.
-- Answer in the user's language. Keep card titles short; the app UI is in English.`;
+- Start with list_trips / get_trip. Refer to cards by item_id.
+- After a change, read the warnings in the answer and tell the user about them.
+- No picture yet (a new trip, or list_trips / get_trip says so): draw it with set_cover without being asked, after what the user asked for.
+- Only starting to think about a trip: create_trip without start_date, sketch the route with set_outline, collect Ideas, use climate to choose when to go, then set the dates with update_trip. Without dates, opening days and entry deadlines cannot be checked – say so.
+- Places: search_places (by name) or nearby_places (around a card). Add cards with place_query so they get a map pin. On days with time to spare get_trip lists ideas nearby: offer them.
+- Before reordering a day call optimize_day, then decide (meals, sunset, heat, opening hours), apply with reorder_day and explain briefly.
+- Bookings: with mail tools, find the confirmations and add one card per booking on the right day with provider, reference, times and price. Mention what get_trip lists under "To sort out", deadlines first. No booking number on a confirmation: set booking.no_reference only if the user agrees.
+- Money: write prices with their currency. Card prices go in booking (on_site = still to pay there), money spent on the way in add_expense. Mention prices without a currency and a budget over its limit.
+- Rentals: one card of type rental on the pick-up day. Flights, ferries, trains: one transport card with its arrival place and local times; no extra leg is needed.
+- Public transport: suggest set_leg TRANSIT from airports and stations; get_trip then lists the lines. If nothing runs at that time, suggest a car.
+- audit_trip checks the whole plan: run it when asked to check or tidy a trip, or before departure, then fix what the user agrees to.
+- With DiveDeck's tools: prepare each dive card there and save the verdict with save_dive_prep.
+- Answer in the user's language. Keep card titles short. The app itself is in English, Polish or Spanish.`;
 
 const server = new McpServer({ name: "tripdeck", title: "TripDeck", version: "0.3.0" }, { instructions: INSTRUCTIONS });
 
@@ -172,6 +174,13 @@ async function updateTrip(tripId: string, fn: (trip: Trip) => Trip | Promise<Tri
     }
     throw new HttpError(409, "The trip keeps changing in the app – try again in a moment.");
   });
+}
+
+/** updateTrip, and what the change did to the plan (see planEffects) to add to the answer. */
+async function changePlan(tripId: string, fn: (trip: Trip) => Trip | Promise<Trip>): Promise<{ trip: Trip; effects: string }> {
+  let before: Trip | undefined;
+  const trip = await updateTrip(tripId, (t) => fn((before = t)));
+  return { trip, effects: planEffects(before!, trip) };
 }
 
 function containerFor(trip: Trip, day: number): ContainerId {
@@ -494,6 +503,66 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
   return lines.join("\n");
 }
 
+/** The plan's warnings, nights without a bed and when each day ends, to compare before and after a change. */
+function planState(trip: Trip) {
+  const timelines = computeTripTimeline(trip);
+  const more = mergeIssues(computeDiveWarnings(trip, timelines), computeClockNotes(trip, timelines));
+  const nights = nightsOf(trip);
+  return {
+    issues: timelines.flatMap((tl) =>
+      tl.entries.flatMap((e) =>
+        [...e.issues, ...(more.get(e.itemId) ?? [])].map((issue) => ({
+          key: `${e.itemId}|${issue.message}`,
+          // The same warning with other times or hours in it is still there, not cleared.
+          kind: `${e.itemId}|${issue.message.replace(/\d+/g, "#")}`,
+          line: `${issue.level === "warn" ? "⚠️" : "ℹ️"} Day ${tl.dayIndex + 1}, ${trip.items[e.itemId].title}: ${issue.message}`,
+        })),
+      ),
+    ),
+    noBed: new Set(trip.days.filter((_, i) => nights[i]?.kind === "none").map((d) => d.id)),
+    ends: new Map(timelines.filter((tl) => tl.entries.length).map((tl) => [tl.dayId, tl])),
+  };
+}
+
+const MAX_EFFECTS = 8;
+
+/** What a change did to the plan: warnings that are new or read differently, how many went, when the days end now. */
+function planEffects(before: Trip, after: Trip): string {
+  const was = planState(before);
+  const now = planState(after);
+  const known = new Set(was.issues.map((i) => i.key));
+  const left = new Set(now.issues.map((i) => i.kind));
+  // Warnings before notes, so the cut never hides one behind a note.
+  const fresh = now.issues
+    .filter((i) => !known.has(i.key))
+    .map((i) => i.line)
+    .sort((a, b) => Number(b.startsWith("⚠️")) - Number(a.startsWith("⚠️")));
+  const cleared = was.issues.filter((i) => !left.has(i.kind)).length;
+  const dayNumbers = after.days.flatMap((d, i) => (now.noBed.has(d.id) && !was.noBed.has(d.id) ? [i + 1] : []));
+  const ends = after.days.flatMap((d, i) => {
+    const tl = now.ends.get(d.id);
+    if (!tl || tl.endMin === was.ends.get(d.id)?.endMin) return [];
+    return [`day ${i + 1} ~${formatHm(tl.endMin)}${tl.entries.some((e) => e.legEstimated && e.legMin) ? " (travel estimated)" : ""}`];
+  });
+  return [
+    ends.length ? `Now ends: ${ends.slice(0, MAX_EFFECTS).join(", ")}${ends.length > MAX_EFFECTS ? ", …" : ""}.` : "",
+    fresh.length ? `New or changed warnings:\n${fresh.slice(0, MAX_EFFECTS).join("\n")}` : "",
+    fresh.length > MAX_EFFECTS ? `… and ${fresh.length - MAX_EFFECTS} more – see get_trip.` : "",
+    dayNumbers.length ? `⚠️ Nowhere to sleep now: night of day ${dayNumbers.join(", ")}.` : "",
+    cleared ? `Warnings cleared: ${cleared}.` : "",
+  ]
+    .filter(Boolean)
+    .map((line) => `\n${line}`)
+    .join("");
+}
+
+/** Whether a call changes anything besides naming what it is about: `{}` and missing fields do not. */
+function changesSomething(fields: Record<string, unknown>): boolean {
+  return Object.values(fields).some(
+    (v) => v !== undefined && !(v && typeof v === "object" && !Array.isArray(v) && !Object.values(v).some((x) => x !== undefined)),
+  );
+}
+
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 
 /**
@@ -515,7 +584,23 @@ function tool<A>(fn: (args: A) => Promise<string>) {
 
 const tripId = z.string().describe("Trip id from list_trips.");
 const dayNumber = z.number().int().min(0).describe("Day number starting at 1; 0 = Ideas (unscheduled).");
-const hhmm = z.string().regex(/^\d{1,2}:\d{2}$/, "Use HH:MM");
+const TIME_HINT = "Use a time from 00:00 to 23:59, as HH:MM";
+const hhmm = z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d$/, TIME_HINT);
+/** A time, or "" to clear it. */
+const hhmmOrEmpty = z.string().regex(/^(([01]?\d|2[0-3]):[0-5]\d)?$/, TIME_HINT);
+
+/** A day that exists: 2026-02-30 and 2026-13-01 have the right shape but are no dates. */
+function isRealDay(day: string): boolean {
+  const date = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day);
+}
+const DAY_HINT = "Use a date that exists, as YYYY-MM-DD";
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, DAY_HINT).refine(isRealDay, DAY_HINT);
+/** A date, or "" to clear it. */
+const isoDayOrEmpty = z
+  .string()
+  .regex(/^(\d{4}-\d{2}-\d{2})?$/, DAY_HINT)
+  .refine((day) => !day || isRealDay(day), DAY_HINT);
 const modes = z.enum([...ROUTABLE_MODES, ...MANUAL_MODES]);
 
 const cardFields = {
@@ -528,8 +613,7 @@ const cardFields = {
     .describe('Find the location by name, e.g. "Blue Grotto, Malta". The best match sets the coordinates.'),
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
-  start_time: hhmm
-    .or(z.literal(""))
+  start_time: hhmmOrEmpty
     .optional()
     .describe('Fixed start time (HH:MM). Omit to flow after the previous card; "" removes a fixed time.'),
   duration_min: z.number().int().min(0).max(1440).optional(),
@@ -538,7 +622,7 @@ const cardFields = {
     .object({
       dives: z.number().int().min(1).max(5),
       max_depth_m: z.number().min(0).max(150).optional(),
-      gas: z.enum(["air", "nitrox", "trimix"]).optional(),
+      gas: z.enum(["air", "nitrox", "trimix"]).optional().describe("The kind of gas; the exact mix goes in mix"),
       mix: z.string().max(40).optional().describe('The mix once known: "EAN32", "Tx 18/45". "" removes it.'),
       site: z.string().max(120).optional(),
       center: z.string().max(120).optional(),
@@ -546,7 +630,9 @@ const cardFields = {
     .optional(),
   transport: z
     .object({
-      kind: z.enum(["flight", "ferry", "train", "bus", "car_rental", "boat", "other"]),
+      kind: z
+        .enum(["flight", "ferry", "train", "bus", "car_rental", "boat", "other"])
+        .describe("Rented vehicles are cards of type rental, not car_rental"),
       from: z.string().max(80).optional(),
       to: z.string().max(80).optional(),
       number: z.string().max(40).optional(),
@@ -564,7 +650,10 @@ const cardFields = {
         .describe("Local arrival time as on the ticket; sets the card's length from start_time"),
       arrival_next_day: z.boolean().optional().describe("It arrives the day after it leaves"),
     })
-    .optional(),
+    .optional()
+    .describe(
+      "Flights, ferries, trains (type transport): the card's place_query is where it departs, start_time the departure, both times local as on the ticket. The way to the next card starts at the arrival.",
+    ),
   stay_nights: z.number().int().min(1).max(60).optional(),
   stay_check_in: hhmm.optional().describe("Stays: earliest check-in time"),
   stay_check_out: hhmm.optional().describe("Stays: latest check-out time"),
@@ -579,7 +668,7 @@ const cardFields = {
     .describe("Rentals (type rental): put the card on the pick-up day with start_time = pick-up time."),
   meeting: z
     .object({
-      time: hhmm.or(z.literal("")).optional(),
+      time: hhmmOrEmpty.optional(),
       place: z.string().max(120).optional().describe('Its name or how to find it: "Dive centre", "in front of the church"'),
       place_query: z.string().max(200).optional().describe("Find it by name, for the route and navigation"),
       lat: z.number().min(-90).max(90).optional(),
@@ -624,8 +713,7 @@ const cardFields = {
         .optional()
         .describe('Still to pay at the place itself, with the currency: "600 MXN" (a cenote entrance, a park fee); "" clears it'),
       cash: z.boolean().optional().describe("The place takes only cash for on_site"),
-      book_by: z
-        .union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal("")])
+      book_by: isoDayOrEmpty
         .optional()
         .describe(
           'YYYY-MM-DD: the last day to book or confirm it (seats sell out, the operator\'s deadline). To sort out lists it by this date; "" clears it',
@@ -656,6 +744,7 @@ type CardArgs = { [K in keyof typeof cardFields]?: z.infer<(typeof cardFields)[K
 
 /** Applies tool arguments to a card, resolving place_query to coordinates. */
 async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: Item; matched?: string }> {
+  if ((a.lat == null) !== (a.lng == null)) throw new HttpError(400, "Give lat and lng together.");
   const item: Item = { ...base };
   let matched: string | undefined;
   if (a.place_query) {
@@ -885,9 +974,7 @@ server.registerTool(
     inputSchema: {
       name: z.string().min(1).max(120),
       destination: z.string().min(1).max(120),
-      start_date: z
-        .string()
-        .regex(/^\d{4}-\d{2}-\d{2}$/)
+      start_date: isoDay
         .optional()
         .describe("YYYY-MM-DD of day 1. Omit while the dates are open"),
       days: z
@@ -933,13 +1020,8 @@ server.registerTool(
       trip_id: tripId,
       name: z.string().max(120).optional(),
       destination: z.string().max(120).optional(),
-      start_date: z
-        .string()
-        .regex(/^\d{4}-\d{2}-\d{2}$/)
-        .optional(),
-      end_date: z
-        .string()
-        .regex(/^\d{4}-\d{2}-\d{2}$/)
+      start_date: isoDay.optional(),
+      end_date: isoDay
         .optional()
         .describe("Last day of the trip. Without it, changing start_date keeps the number of days"),
       timing: z
@@ -980,10 +1062,12 @@ server.registerTool(
         .optional()
         .describe("Where a given day is, e.g. 'Hanoi' (shown in its header); '' clears it"),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   },
   tool(async (a) => {
-    const trip = await updateTrip(a.trip_id, (t) => {
+    const { trip_id, ...fields } = a;
+    if (!changesSomething(fields)) throw new HttpError(400, "Nothing to change: give at least one field besides trip_id.");
+    const { trip, effects } = await changePlan(trip_id, (t) => {
       if (a.dates_open && (a.start_date || a.end_date)) {
         throw new HttpError(400, "dates_open cannot be combined with start_date or end_date.");
       }
@@ -1041,7 +1125,7 @@ server.registerTool(
       return next;
     });
     const moved = a.destination && trip.cover ? " If this is another region, draw its picture again with set_cover." : "";
-    return `Updated. "${trip.name}": ${datesLine(trip)}.${moved}`;
+    return `Updated. "${trip.name}": ${datesLine(trip)}.${moved}${effects}`;
   }),
 );
 
@@ -1064,7 +1148,7 @@ Example, Thailand (golden chedi, long-tail boat): sky ["#fbbf24","#f97316","#be1
       back: z.string().max(MAX_DRAWING).describe("SVG shapes behind the cards"),
       front: z.string().max(MAX_DRAWING).default("").describe("SVG shapes in front of them"),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   },
   tool(async ({ trip_id, sky, back, front }) => {
     const cover: TripCover = { sky: sky as TripCover["sky"], back, front };
@@ -1100,7 +1184,7 @@ server.registerTool(
         .max(20),
       make_days: z.boolean().optional().describe("Also add the days and label them with the stops"),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   },
   tool(async (a) => {
     const unlocated: string[] = [];
@@ -1146,13 +1230,14 @@ server.registerTool(
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   },
   tool(async (a) => {
+    if (!a.title?.trim() && !a.place_query?.trim()) throw new HttpError(400, "Give the card a title or a place_query.");
     let summary = "";
-    await updateTrip(a.trip_id, async (t) => {
+    const { effects } = await changePlan(a.trip_id, async (t) => {
       const { item, matched } = await applyCard(t, { id: ops.newId(), type: a.type ?? "place", title: "" }, a);
       summary = `Added ${itemIcon(item)} "${item.title}" [${item.id}] to ${a.day === 0 ? "Ideas" : `day ${a.day}`}${matched ? ` – located at ${matched}` : item.location ? "" : " (no location)"}.`;
       return ops.addItem(t, item, containerFor(t, a.day), a.position ? a.position - 1 : undefined);
     });
-    return summary;
+    return summary + effects;
   }),
 );
 
@@ -1201,20 +1286,22 @@ server.registerTool(
         .optional()
         .describe("Adds text at the end of the notes, on a new line. Not together with notes."),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   },
   tool(async ({ notes_edit, notes_append, ...a }) => {
     if (a.notes !== undefined && (notes_edit || notes_append))
       throw new HttpError(400, "Give either notes (replaces them all) or notes_edit / notes_append, not both.");
+    const { trip_id: _trip, item_id: _item, ...fields } = a;
+    if (!changesSomething({ ...fields, notes_edit, notes_append })) throw new HttpError(400, "Nothing to change: give at least one field besides the ids.");
     let summary = "";
-    await updateTrip(a.trip_id, async (t) => {
+    const { effects } = await changePlan(a.trip_id, async (t) => {
       const base = requireItem(t, a.item_id);
       const notes = notes_edit || notes_append ? editNotes(base.notes ?? "", notes_edit ?? [], notes_append) : a.notes;
       const { item, matched } = await applyCard(t, base, { ...a, notes });
       summary = `Updated "${item.title}"${matched ? ` – now at ${matched}` : ""}.`;
       return { ...t, items: { ...t.items, [item.id]: item } };
     });
-    return summary;
+    return summary + effects;
   }),
 );
 
@@ -1233,11 +1320,11 @@ server.registerTool(
   },
   tool(async (a) => {
     let title = "";
-    await updateTrip(a.trip_id, (t) => {
+    const { effects } = await changePlan(a.trip_id, (t) => {
       title = requireItem(t, a.item_id).title;
       return ops.moveItem(t, a.item_id, containerFor(t, a.day), a.position ? a.position - 1 : undefined);
     });
-    return `Moved "${title}" to ${a.day === 0 ? "Ideas" : `day ${a.day}`}${a.position ? `, position ${a.position}` : ""}.`;
+    return `Moved "${title}" to ${a.day === 0 ? "Ideas" : `day ${a.day}`}${a.position ? `, position ${a.position}` : ""}.${effects}`;
   }),
 );
 
@@ -1252,11 +1339,11 @@ server.registerTool(
   },
   tool(async (a) => {
     let title = "";
-    await updateTrip(a.trip_id, (t) => {
+    const { effects } = await changePlan(a.trip_id, (t) => {
       title = requireItem(t, a.item_id).title;
       return ops.removeItem(t, a.item_id);
     });
-    return `Removed "${title}".`;
+    return `Removed "${title}".${effects}`;
   }),
 );
 
@@ -1269,12 +1356,12 @@ server.registerTool(
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
   tool(async (a) => {
-    await updateTrip(a.trip_id, (t) => {
+    const { effects } = await changePlan(a.trip_id, (t) => {
       containerFor(t, a.from_day);
       containerFor(t, a.to_day);
       return ops.moveDay(t, a.from_day - 1, a.to_day - 1);
     });
-    return `Moved day ${a.from_day} to position ${a.to_day}.`;
+    return `Moved day ${a.from_day} to position ${a.to_day}.${effects}`;
   }),
 );
 
@@ -1287,8 +1374,8 @@ server.registerTool(
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
   tool(async (a) => {
-    const trip = await updateTrip(a.trip_id, (t) => ops.reorderDay(t, containerFor(t, a.day), a.item_ids));
-    return `Day ${a.day} reordered: ${a.item_ids.map((id) => trip.items[id]?.title).join(" → ")}.`;
+    const { trip, effects } = await changePlan(a.trip_id, (t) => ops.reorderDay(t, containerFor(t, a.day), a.item_ids));
+    return `Day ${a.day} reordered: ${a.item_ids.map((id) => trip.items[id]?.title).join(" → ")}.${effects}`;
   }),
 );
 
@@ -1297,7 +1384,7 @@ server.registerTool(
   {
     title: "Set travel mode",
     description:
-      "Sets how the user travels between two consecutive cards (car, walk, bike, transit, scooter, or ferry/boat/flight with manual minutes).",
+      "Sets how the user travels between two consecutive cards (car, walk, bike, transit, scooter, or ferry/boat/flight with manual minutes). The second card must come right after the first in the plan, or be the stay the day goes back to. TRANSIT is planned for the time in the plan; get_trip then lists the lines under the leg.",
     inputSchema: {
       trip_id: tripId,
       from_item_id: z.string(),
@@ -1309,13 +1396,22 @@ server.registerTool(
   },
   tool(async (a) => {
     if (!isRoutable(a.mode) && a.minutes == null) throw new HttpError(400, `${a.mode} legs need minutes.`);
-    await updateTrip(a.trip_id, (t) => {
-      requireItem(t, a.from_item_id);
-      requireItem(t, a.to_item_id);
+    const { effects } = await changePlan(a.trip_id, (t) => {
+      const from = requireItem(t, a.from_item_id);
+      const to = requireItem(t, a.to_item_id);
+      // Only legs the plan has: one between other cards would be saved and never shown.
+      const legs = computeTripTimeline(t).flatMap((tl) => [...tl.entries, ...(tl.back ? [tl.back] : [])]).filter((e) => e.fromId === from.id);
+      if (!legs.some((e) => e.itemId === to.id)) {
+        const next = [...new Set(legs.map((e) => e.itemId))].map((id) => `"${t.items[id].title}" [${id}]`).join(" or ");
+        throw new HttpError(
+          400,
+          `"${to.title}" does not come right after "${from.title}" in the plan, so there is no leg between them. ${next ? `The way from "${from.title}" goes to ${next}.` : `No way starts at "${from.title}".`} Put the cards in order first (move_item, reorder_day).`,
+        );
+      }
       const key = legKey(a.from_item_id, a.to_item_id);
       return { ...t, legs: { ...t.legs, [key]: { ...t.legs[key], mode: a.mode, manualMin: a.minutes, auto: false } } };
     });
-    return `Leg set to ${MODE_LABEL[a.mode]}${a.minutes != null ? ` (${a.minutes} min)` : ""}.`;
+    return `Leg set to ${MODE_LABEL[a.mode]}${a.minutes != null ? ` (${a.minutes} min)` : ""}.${effects}`;
   }),
 );
 
@@ -1327,21 +1423,26 @@ server.registerTool(
       "Finds places by name or description near the trip (or a card / coordinates). Source: Google Places when configured, otherwise OpenStreetMap.",
     inputSchema: {
       query: z.string().min(2).max(200),
-      trip_id: z.string().optional(),
-      near_item_id: z.string().optional(),
-      lat: z.number().optional(),
-      lng: z.number().optional(),
+      trip_id: z.string().optional().describe("Search around this trip's places"),
+      near_item_id: z.string().optional().describe("Search around this card instead; needs trip_id"),
+      lat: z.number().min(-90).max(90).optional().describe("With lng: search around this point"),
+      lng: z.number().min(-180).max(180).optional(),
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
   },
   tool(async (a) => {
+    if ((a.lat == null) !== (a.lng == null)) throw new HttpError(400, "Give lat and lng together.");
+    if (a.near_item_id && !a.trip_id) throw new HttpError(400, "near_item_id needs the trip_id of its trip.");
+    let note = "";
     let bias: LatLng | undefined = a.lat != null && a.lng != null ? { lat: a.lat, lng: a.lng } : undefined;
     if (!bias && a.trip_id) {
       const trip = await loadTrip(a.trip_id);
-      bias = (a.near_item_id ? trip.items[a.near_item_id]?.location : undefined) ?? tripCenter(trip);
+      const near = a.near_item_id ? requireItem(trip, a.near_item_id) : undefined;
+      if (near && !near.location) note = `"${near.title}" has no location, so this searched around the whole trip.\n`;
+      bias = near?.location ?? tripCenter(trip);
     }
     const places = await searchPlaces(a.query, { bias, maxResults: 8 });
-    return places.length ? places.map((p) => placeLine(p, bias)).join("\n") : "No places found.";
+    return note + (places.length ? places.map((p) => placeLine(p, bias)).join("\n") : "No places found.");
   }),
 );
 
@@ -1462,7 +1563,6 @@ server.registerTool(
 );
 
 const entryKind = z.enum(["visa", "passport", "arrival_form", "health", "insurance", "driving", "customs", "other"]);
-const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 
 server.registerTool(
   "audit_trip",
@@ -1530,7 +1630,7 @@ server.registerTool(
         .max(15)
         .describe("In route order, transit countries included"),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   },
   tool(async (a) => {
     let summary = "";
@@ -1768,7 +1868,7 @@ server.registerTool(
           "The preparation itself as plain text, a few short lines or '- ' bullets: limits (depth, time, gas reserve), the gas plan, what to ask the dive centre, what to practise. The phone shows it offline during the trip, where a localhost link opens nothing. Leave out to keep the saved text; '' clears it.",
         ),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   },
   tool(async (a) => {
     if (a.url && !divePrepUrl({ url: a.url })) throw new HttpError(400, "The link must be an http(s) address.");
