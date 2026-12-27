@@ -80,7 +80,7 @@ Dive cards hold the site, depth, gas and dive centre. TripDeck warns about flyin
 |---|---|
 | **Using it** | [Planning a trip](https://github.com/Torgh/tripdeck/wiki/Planning-a-trip) · [Getting around](https://github.com/Torgh/tripdeck/wiki/Getting-around) · [Days and bookings](https://github.com/Torgh/tripdeck/wiki/Days-and-bookings) · [Budget and expenses](https://github.com/Torgh/tripdeck/wiki/Budget-and-expenses) · [On the road](https://github.com/Torgh/tripdeck/wiki/On-the-road) · [Diving](https://github.com/Torgh/tripdeck/wiki/Diving) |
 | **Setting it up** | [Claude and ChatGPT](https://github.com/Torgh/tripdeck/wiki/Claude-and-ChatGPT) · [Storage and export](https://github.com/Torgh/tripdeck/wiki/Storage-and-export) · [Google Maps and AI keys](https://github.com/Torgh/tripdeck/wiki/Google-Maps-and-AI-keys) · [Phone app](https://github.com/Torgh/tripdeck/wiki/Phone-app) · [Appearance and languages](https://github.com/Torgh/tripdeck/wiki/Appearance-and-languages) |
-| **Working on the code** | [Development](https://github.com/Torgh/tripdeck/wiki/Development): the code map, scripts and checks. `bun run check` runs everything a pull request must pass. |
+| **Working on the code** | [Development](https://github.com/Torgh/tripdeck/wiki/Development): the code map, scripts and checks. `bun run check` runs the main checks a pull request must pass. How to report a bug or send a change: [Contributing](CONTRIBUTING.md). |
 
 ## Security model
 
@@ -91,7 +91,7 @@ TripDeck is a **personal, local app**:
 - These endpoints require a JSON content type, which blocks cross-site form posts.
 - The Google refresh token is stored in `~/.tripdeck/google-token.json` and can only reach files TripDeck created (its TripDeck folder). OneDrive needs no token: TripDeck writes to the synced folder on this PC.
 
-Do not expose this app to the internet as-is.
+Do not expose this app to the internet as-is. Found a vulnerability? [Report it privately](SECURITY.md).
 
 ## Disclaimer
 
