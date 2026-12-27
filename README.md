@@ -97,6 +97,10 @@ Do not expose this app to the internet as-is.
 
 The dive-safety checks follow DAN's published, conservative guidance. They are planning hints only and **not a substitute for your dive computer, your training or medical advice**. Place data comes from OpenStreetMap or Google and may be out of date, so check opening hours and prices before you go.
 
+## Support TripDeck
+
+TripDeck is free and open source. If it made a trip of yours easier, you can [sponsor its development ♥](https://github.com/sponsors/Torgh). A star or a [bug report](https://github.com/Torgh/tripdeck/issues) helps too.
+
 ## License
 
 Copyright © 2026 Krzysztof Liszankowski
