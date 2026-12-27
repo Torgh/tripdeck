@@ -37,24 +37,34 @@ jobs:
             build-mode: manual
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          fetch-depth: 0
+      # Only documents changed: nothing to scan. The steps are skipped, not the job: a skipped matrix job
+      # has no language in its name, so the required checks would wait for it forever.
+      - id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: echo "docs_only=$(sh .github/scripts/docs-only.sh "$BASE" "$HEAD")" | tee -a "$GITHUB_OUTPUT"
+      - if: steps.changes.outputs.docs_only != 'true'
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
 
       # Java: the APK the way `bun run android` builds it, without any keys.
-      - if: matrix.build-mode == 'manual'
+      - if: matrix.build-mode == 'manual' && steps.changes.outputs.docs_only != 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-      - if: matrix.build-mode == 'manual'
+      - if: matrix.build-mode == 'manual' && steps.changes.outputs.docs_only != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - if: matrix.build-mode == 'manual'
+      - if: matrix.build-mode == 'manual' && steps.changes.outputs.docs_only != 'true'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
-      - if: matrix.build-mode == 'manual'
+      - if: matrix.build-mode == 'manual' && steps.changes.outputs.docs_only != 'true'
         name: Build the Android app
         run: |
           bun install --frozen-lockfile
@@ -65,18 +75,21 @@ jobs:
 
       # Alerts only for our code: the build compiles Capacitor's Java from node_modules, and
       # paths-ignore has no effect on compiled languages, so its results are dropped here.
-      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      - if: steps.changes.outputs.docs_only != 'true'
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}
           upload: never
           output: sarif-results
       - name: Drop results in dependencies
+        if: steps.changes.outputs.docs_only != 'true'
         run: |
           for f in sarif-results/*.sarif; do
             jq '.runs[].results |= map(select(any(.locations[]?; .physicalLocation.artifactLocation.uri | startswith("node_modules/")) | not))' "$f" > "$f.tmp"
             mv "$f.tmp" "$f"
           done
-      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      - if: steps.changes.outputs.docs_only != 'true'
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: sarif-results
           category: /language:${{ matrix.language }}

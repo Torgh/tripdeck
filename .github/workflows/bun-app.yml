@@ -9,6 +9,10 @@ on:
         description: Also build the phone app the way the APK gets it.
         type: boolean
         default: false
+      docs_only:
+        description: Only documents changed. The jobs are skipped here, one by one, because a required check that is skipped passes, while one that never shows up blocks the pull request.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,6 +21,7 @@ permissions:
 jobs:
   check:
     name: Typecheck, lint, tests with coverage, build
+    if: ${{ !inputs.docs_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -52,6 +57,7 @@ jobs:
 
   windows:
     name: Tests on Windows
+    if: ${{ !inputs.docs_only }}
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -71,7 +77,7 @@ jobs:
   # A pull request that adds a dependency with a known high or critical vulnerability fails here.
   dependencies:
     name: Dependency review
-    if: github.event_name == 'pull_request'
+    if: ${{ github.event_name == 'pull_request' && !inputs.docs_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
