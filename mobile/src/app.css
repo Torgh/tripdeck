@@ -709,6 +709,11 @@ p {
   gap: 8px;
   padding: 0 14px 12px;
 }
+/* "Add voucher" stays on one line on a narrow phone. */
+.next-actions .btn {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
 .next-actions .btn:only-child {
   grid-column: 1 / -1;
 }
