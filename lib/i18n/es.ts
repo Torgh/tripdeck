@@ -1262,7 +1262,7 @@ export const es: Messages = {
     newTripNote: "El viaje también aparecerá en tu PC a través de Google Drive.",
     error: {
       offline: "No se puede contactar con Google. Comprueba la conexión e inténtalo de nuevo.",
-      notRegistered: "Esta versión de la app no está registrada en tu proyecto de Google Cloud. El README («TripDeck on your Android phone») explica cómo hacerlo.",
+      notRegistered: "Esta versión de la app no está registrada en tu proyecto de Google Cloud. La wiki de TripDeck en GitHub («Phone app») explica cómo hacerlo.",
       noAccess: "Para sincronizar hace falta acceso a los archivos de TripDeck en Drive. Inténtalo de nuevo y marca ese permiso.",
       failed: "No se pudo conectar con Google Drive. Inténtalo de nuevo.",
     },

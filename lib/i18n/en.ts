@@ -1252,7 +1252,7 @@ export const en = {
     newTripNote: "The trip will also appear on your PC, through Google Drive.",
     error: {
       offline: "Google can't be reached. Check your connection and try again.",
-      notRegistered: "This build of the app is not registered in your Google Cloud project. The README (“TripDeck on your Android phone”) explains how.",
+      notRegistered: "This build of the app is not registered in your Google Cloud project. The TripDeck wiki on GitHub (“Phone app”) explains how.",
       noAccess: "Syncing needs access to TripDeck's files on Drive. Try again and tick that permission.",
       failed: "Could not connect to Google Drive. Try again.",
     },

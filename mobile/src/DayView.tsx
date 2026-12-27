@@ -167,9 +167,11 @@ export function DayView({
           />
         </label>
         )}
-        <span className="small">
-          <DayWeather forecast={forecast} />
-        </span>
+        {forecast && (
+          <span className="small">
+            <DayWeather forecast={forecast} />
+          </span>
+        )}
         {timeline.back && <span className="muted small">{t("board.backAtStay", { time: formatHm(timeline.back.end) })}</span>}
         {spent && <span className="muted small"><Icon name="wallet" size={13} /> {spent}</span>}
         {cash && <span className="small"><Icon name="wallet" size={13} /> {t("phoneDay.cash", { amount: cash })}</span>}
@@ -387,13 +389,13 @@ function LegRow({ trip, entry }: { trip: Trip; entry: TimelineEntry }) {
       ) : (
         t("board.addLocations")
       )}
-      {entry.exitMin !== undefined && ` · ${t("board.exitAirport", { duration: formatDuration(entry.exitMin, lang) })}`}
       {entry.leaveBy !== undefined && (
         <>
           {" "}
           <LeaveBy at={entry.leaveBy} />
         </>
       )}
+      {entry.exitMin !== undefined && <div>{t("board.exitAirport", { duration: formatDuration(entry.exitMin, lang) })}</div>}
       {transit?.length ? (
         <ol className="transit">
           {transit.map((s, i) => (

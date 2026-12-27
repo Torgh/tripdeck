@@ -1297,7 +1297,7 @@ export const pl: Messages = {
     newTripNote: "Podróż pojawi się też na komputerze przez Dysk Google.",
     error: {
       offline: "Brak połączenia z Google. Sprawdź internet i spróbuj ponownie.",
-      notRegistered: "Ta wersja aplikacji nie jest zarejestrowana w Twoim projekcie Google Cloud. Jak to zrobić, opisuje README („TripDeck on your Android phone”).",
+      notRegistered: "Ta wersja aplikacji nie jest zarejestrowana w Twoim projekcie Google Cloud. Jak to zrobić, opisuje wiki TripDecka na GitHubie („Phone app”).",
       noAccess: "Bez zgody na dostęp do plików TripDeck na Dysku synchronizacja nie zadziała. Spróbuj ponownie i zaznacz tę zgodę.",
       failed: "Nie udało się połączyć z Dyskiem Google. Spróbuj ponownie.",
     },
