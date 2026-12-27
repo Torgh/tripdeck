@@ -1,4 +1,4 @@
-<h1><img src="public/icon.svg" alt="" width="40" height="40" align="center"> TripDeck <a href="https://github.com/sponsors/Torgh"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/sponsor-dark.svg"><img src="docs/sponsor.svg" alt="Sponsor TripDeck" width="96" height="28" align="right"></picture></a></h1>
+<h1><img src="public/icon.svg" alt="" width="44" height="44" align="top"> TripDeck <a href="https://github.com/sponsors/Torgh"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/sponsor-dark.svg"><img src="docs/sponsor.svg" alt="Sponsor TripDeck" width="96" height="28" align="right"></picture></a></h1>
 
 **See your whole trip at once – and plan it together with Claude or ChatGPT.** Every day is a column, every place a card, and the map keeps up as you drag them around. TripDeck works out the travel times, tells you when a plan won't work, and comes along on your phone, offline.
 
