@@ -9,7 +9,7 @@
 
 Free and open source, runs on your own computer, and needs no account and no API keys. In English, Polish and Spanish.
 
-[Quick start](#quick-start) · [Plan with Claude or ChatGPT](#plan-with-claude-or-chatgpt) · [On your phone](#on-your-phone) · [**Manual (wiki)**](https://github.com/Torgh/tripdeck/wiki)
+[Quick start](#quick-start) · [Plan with Claude or ChatGPT](#plan-with-claude-or-chatgpt) · [With DiveDeck](#better-together-with-divedeck) · [On your phone](#on-your-phone) · [**Manual (wiki)**](https://github.com/Torgh/tripdeck/wiki)
 
 ## Why TripDeck
 
@@ -18,6 +18,7 @@ Free and open source, runs on your own computer, and needs no account and no API
 - **It keeps the bookings together.** Stays, rentals, tickets and vouchers sit on their day, with their numbers, prices and status, and one list shows what is still to book, confirm or apply for.
 - **It knows what the trip costs.** Prices in any currency, paid and still to pay, what you spend on the way, and who owes whom at the end.
 - **It works before you have dates.** Collect ideas, sketch the route, compare the climate month by month, and set the dates later.
+- **It teams up with your dive log.** Going diving? [DiveDeck](#better-together-with-divedeck), its sister app, checks every planned dive against the dives you have done.
 - **Your trips stay yours.** They are plain files on this computer, in your OneDrive or on your Google Drive.
 
 <table>
@@ -62,6 +63,19 @@ codex mcp add tripdeck -- ~/.bun/bin/bun /path/to/tripdeck/mcp/server.ts
 
 *Settings* shows these commands with the right paths for your computer. Reading your mail needs a mail connector, such as Gmail, in Claude. All the tools: [Claude and ChatGPT](https://github.com/Torgh/tripdeck/wiki/Claude-and-ChatGPT).
 
+## Better together with DiveDeck
+
+TripDeck has a sister app for divers: [**DiveDeck**](https://github.com/Torgh/divedeck), a dive log with an AI companion. Each is a complete app of its own, and neither needs the other. Connect both to the same Claude or ChatGPT, and they work as a team:
+
+| | TripDeck | DiveDeck |
+|---|---|---|
+| **On its own** | Plans the whole trip: days, routes, bookings, budget. Dive cards hold the site, depth and gas, with warnings about flying or going up a mountain too soon after a dive. | Knows you as a diver: your dive log, gas use, gear and lead, and how your diving is changing. |
+| **Together** | Gives DiveDeck the planned dives and the flights. | Checks each dive against your own log, and sends back a verdict: *Prepared*, or *Check prep* with what to sort out. |
+
+> *“Get me ready for the dives in Dahab.”*
+
+One question, and the verdicts are on your TripDeck board, on the phone too. How it works: [Working with DiveDeck](https://github.com/Torgh/tripdeck/wiki/Working-with-DiveDeck).
+
 ## On your phone
 
 The Android app shows today's plan with the next stop on top, and *Navigate* and the voucher one tap away. It works without internet, reminds you when to leave, takes expenses and journal notes, and stays in sync with the computer through Google Drive.
@@ -70,15 +84,11 @@ The Android app shows today's plan with the next stop on top, and *Navigate* and
 
 There is no ready-made download yet: you build the app yourself, with Android Studio. [Phone app](https://github.com/Torgh/tripdeck/wiki/Phone-app) explains how, and how to connect Google Drive.
 
-## Made for divers, too
-
-Dive cards hold the site, depth, gas and dive centre. TripDeck warns about flying or going up a mountain too soon after a dive, and [DiveDeck](https://github.com/Torgh/divedeck) can prepare you for each dive from your own dive log. More under [Diving](https://github.com/Torgh/tripdeck/wiki/Diving).
-
 ## Manual
 
 | | |
 |---|---|
-| **Using it** | [Planning a trip](https://github.com/Torgh/tripdeck/wiki/Planning-a-trip) · [Getting around](https://github.com/Torgh/tripdeck/wiki/Getting-around) · [Days and bookings](https://github.com/Torgh/tripdeck/wiki/Days-and-bookings) · [Budget and expenses](https://github.com/Torgh/tripdeck/wiki/Budget-and-expenses) · [On the road](https://github.com/Torgh/tripdeck/wiki/On-the-road) · [Diving](https://github.com/Torgh/tripdeck/wiki/Diving) |
+| **Using it** | [Planning a trip](https://github.com/Torgh/tripdeck/wiki/Planning-a-trip) · [Getting around](https://github.com/Torgh/tripdeck/wiki/Getting-around) · [Days and bookings](https://github.com/Torgh/tripdeck/wiki/Days-and-bookings) · [Budget and expenses](https://github.com/Torgh/tripdeck/wiki/Budget-and-expenses) · [On the road](https://github.com/Torgh/tripdeck/wiki/On-the-road) · [Diving](https://github.com/Torgh/tripdeck/wiki/Diving) · [Working with DiveDeck](https://github.com/Torgh/tripdeck/wiki/Working-with-DiveDeck) |
 | **Setting it up** | [Claude and ChatGPT](https://github.com/Torgh/tripdeck/wiki/Claude-and-ChatGPT) · [Storage and export](https://github.com/Torgh/tripdeck/wiki/Storage-and-export) · [Google Maps and AI keys](https://github.com/Torgh/tripdeck/wiki/Google-Maps-and-AI-keys) · [Phone app](https://github.com/Torgh/tripdeck/wiki/Phone-app) · [Appearance and languages](https://github.com/Torgh/tripdeck/wiki/Appearance-and-languages) |
 | **Working on the code** | [Development](https://github.com/Torgh/tripdeck/wiki/Development): the code map, scripts and checks. `bun run check` runs the main checks a pull request must pass. How to report a bug or send a change: [Contributing](CONTRIBUTING.md). |
 
