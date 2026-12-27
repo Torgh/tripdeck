@@ -1,0 +1,53 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Please remove booking numbers, names, e-mail addresses and API keys from texts, files and screenshots.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: If you can, start from the demo trip.
+      placeholder: |
+        1. Open the demo trip
+        2. …
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      multiple: true
+      options:
+        - In the browser on a computer
+        - Android app
+        - Claude or ChatGPT (MCP)
+        - Google Drive or OneDrive sync
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release, or the output of `git rev-parse --short HEAD`
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Windows 11, Chrome 145
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages
+      description: From the terminal or the browser's console, without keys and tokens.
+      render: text

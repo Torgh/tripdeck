@@ -19,5 +19,10 @@ export default defineConfig([
     files: ["mobile/**"],
     rules: { "@next/next/no-img-element": "off" },
   },
-  globalIgnores([".next/**", "out/**", "build/**", "coverage/**", "next-env.d.ts", "public/**", "mobile/dist/**", "mobile/android/**"]),
+  {
+    // Playwright fixtures call a function named `use`, which is not React's.
+    files: ["e2e/**"],
+    rules: { "react-hooks/rules-of-hooks": "off" },
+  },
+  globalIgnores([".next/**", "out/**", "build/**", "coverage/**", "test-results/**", "playwright-report/**", "next-env.d.ts", "public/**", "mobile/dist/**", "mobile/android/**"]),
 ]);
