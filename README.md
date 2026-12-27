@@ -111,7 +111,7 @@ For Claude Desktop, add the same command to `mcpServers` in its config. The MCP 
 | `move_item`, `remove_item`, `move_day`, `reorder_day` | Rearrange the plan |
 | `set_cover` | The trip's picture on the trip list: the TripDeck logo in a scene of the region (a chedi and a long-tail boat for Thailand). Claude draws it when it creates a trip or finds one without; until then the trip shows the logo. It syncs to the phone with the trip |
 | `set_outline` | The route in broad strokes – regions or towns and the days in each – located on the map; `make_days` adds the days and labels them (`update_trip day_label` names a single day) |
-| `set_leg` | Travel mode between two cards (incl. ferry/boat/flight minutes) |
+| `set_leg` | Travel mode between two cards that follow each other in the plan (incl. ferry/boat/flight minutes) |
 | `search_places`, `nearby_places` | Find places by name, or notable places around a card |
 | `optimize_day` | Real travel-time matrix and the fastest order, keeping the ferry, boat and flight legs you entered; Claude decides and calls `reorder_day` |
 | `save_dive_prep` | The coach of [DiveDeck](https://github.com/Torgh/divedeck) shows on a dive card how ready you are (prepared, or something to check), with a summary, a link to the full preparation and its text (`details`), which the phone shows offline |
@@ -124,6 +124,8 @@ For Claude Desktop, add the same command to `mcpServers` in its config. The MCP 
 | `save_entry_check`, `set_entry_done` | Claude researches visas, passport rules and arrival forms for the trip's passports on the web and saves them (links only to the official sites it used as sources); tick formalities off. The board shows them under *Entry* in the list under the days |
 
 `get_trip` also lists the public-transport lines the board found for a leg (`via 12:24 🚆 ARL: Suvarnabhumi → Phaya Thai (7 stops) → …`), so Claude can tell you where to change. It starts with **To sort out** (visas and forms to apply for, with deadlines; bookings to make or confirm; nights without a bed) and ends every day with where you sleep – and, on a day with time to spare, the ideas nearby. Its budget lists the cash to bring.
+
+Every change to the plan answers with what it did: when the days end now, warnings that are new or read differently (closed days, late arrivals, flying too soon after a dive), nights left without a bed, and how many warnings went away. Dates and times that do not exist, and calls that would change nothing, are refused with the reason.
 
 Nested details change field by field: `update_item` with `transport: { kind, to_place_query }` keeps the ferry's from, to and number (`""` clears one). After TripDeck is updated (`git pull`) while Claude Code keeps the old MCP server running, every answer says so and asks to reconnect it (`/mcp` → tripdeck → Reconnect).
 

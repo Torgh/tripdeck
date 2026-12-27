@@ -675,6 +675,99 @@ describe.skipIf(!bun)("MCP server", () => {
     expect(await ok("get_item", { trip_id: tripId, item_id: bare })).toContain("Notes:\nFirst line.");
   });
 
+  it("keeps the instructions short enough to be read whole, safety first", async () => {
+    const instructions = client.getInstructions()!;
+    // Claude Code cuts them off after about 4,000 characters.
+    expect(instructions.length).toBeLessThan(3800);
+    expect(instructions.indexOf("no-fly")).toBeLessThan(1000);
+  });
+
+  it("marks the tools that can overwrite or delete something", async () => {
+    const { tools } = await client.listTools();
+    const destructive = tools.filter((t) => t.annotations?.destructiveHint).map((t) => t.name);
+    expect(destructive.sort()).toEqual([
+      "remove_expense",
+      "remove_item",
+      "save_dive_prep",
+      "save_entry_check",
+      "set_cover",
+      "set_outline",
+      "update_item",
+      "update_packing",
+      "update_trip",
+      "write_journal",
+    ]);
+  });
+
+  it("says what a change did to the plan", async () => {
+    const tripId = idIn(await ok("create_trip", { name: "Effects", destination: "Malta", start_date: "2027-03-01", days: 3 }), /trip_id ([\w-]+)/);
+    const add = (args: Record<string, unknown>) => ok("add_item", { trip_id: tripId, ...args });
+    const id = (text: string) => idIn(text, /\[([\w-]+)\]/);
+    await add({ day: 1, type: "dive", title: "Two dives", start_time: "09:00", duration_min: 240, dive: { dives: 2 } });
+    const added = await add({ day: 3, type: "transport", title: "Flight", start_time: "06:00", duration_min: 120, transport: { kind: "flight" } });
+    expect(added).toContain("Now ends: day 3 ~08:00.");
+    expect(added).not.toContain("warnings:");
+    const flight = id(added);
+
+    // Too soon after the dives: said at once, not only in the next get_trip.
+    const sooner = await ok("move_item", { trip_id: tripId, item_id: flight, day: 2 });
+    expect(sooner).toContain('Moved "Flight" to day 2.');
+    expect(sooner).toContain("New or changed warnings:");
+    expect(sooner).toMatch(/⚠️ Day 2, Flight: [^\n]*17h[^\n]*18 h/);
+    const later = await ok("move_item", { trip_id: tripId, item_id: flight, day: 3 });
+    expect(later).toMatch(/Warnings cleared: \d/);
+    expect(later).not.toContain("New or changed");
+
+    // A change that touches no time or warning adds nothing.
+    expect(await ok("update_item", { trip_id: tripId, item_id: flight, notes: "Window seat" })).toBe('Updated "Flight".');
+  });
+
+  it("sets a leg only between cards that follow each other", async () => {
+    const tripId = idIn(await ok("create_trip", { name: "Legs", destination: "Malta", start_date: "2027-03-01", days: 1 }), /trip_id ([\w-]+)/);
+    const add = async (title: string, lat: number) =>
+      idIn(await ok("add_item", { trip_id: tripId, day: 1, title, lat, lng: 14.4 }), /\[([\w-]+)\]/);
+    const [a, b, c] = [await add("A", 35.9), await add("B", 35.91), await add("C", 35.92)];
+    const skipped = await call("set_leg", { trip_id: tripId, from_item_id: a, to_item_id: c, mode: "WALK" });
+    expect(skipped).toMatchObject({ isError: true, text: expect.stringContaining(`goes to "B" [${b}]`) });
+    const last = await call("set_leg", { trip_id: tripId, from_item_id: c, to_item_id: a, mode: "WALK" });
+    expect(last).toMatchObject({ isError: true, text: expect.stringContaining('No way starts at "C"') });
+    expect(await ok("set_leg", { trip_id: tripId, from_item_id: a, to_item_id: b, mode: "FERRY", minutes: 33 })).toContain("33 min");
+    expect(await ok("get_trip", { trip_id: tripId })).toContain("33");
+  });
+
+  it("refuses dates and times that do not exist, and calls that change nothing", async () => {
+    const tripId = idIn(await ok("create_trip", { name: "Strict", destination: "Malta", start_date: "2028-02-29", days: 1 }), /trip_id ([\w-]+)/);
+    const card = idIn(
+      await ok("add_item", { trip_id: tripId, day: 1, title: "Card", start_time: "9:30", booking: { book_by: "2028-01-31" } }),
+      /\[([\w-]+)\]/,
+    );
+    const before = await ok("get_trip", { trip_id: tripId });
+    const refused = async (tool: string, args: Record<string, unknown>, why: RegExp) =>
+      expect(await call(tool, { trip_id: tripId, ...args })).toMatchObject({ isError: true, text: expect.stringMatching(why) });
+
+    await refused("update_trip", { start_date: "2026-13-45" }, /date that exists/);
+    await refused("update_trip", { end_date: "2027-02-29" }, /date that exists/);
+    await refused("update_trip", { day_start: { day: 1, time: "24:00" } }, /00:00 to 23:59/);
+    await refused("update_item", { item_id: card, start_time: "99:99" }, /00:00 to 23:59/);
+    await refused("update_item", { item_id: card, booking: { book_by: "2028-02-30" } }, /date that exists/);
+    await refused("update_trip", {}, /Nothing to change/);
+    await refused("update_item", { item_id: card }, /Nothing to change/);
+    await refused("update_item", { item_id: card, booking: {} }, /Nothing to change/);
+    await refused("update_item", { item_id: card, lat: 35.9 }, /lat and lng together/);
+    await refused("add_item", { day: 1 }, /title or a place_query/);
+    await refused("search_places", { query: "cafe", near_item_id: "nope" }, /No card with id "nope"/);
+    expect(await call("search_places", { query: "cafe", near_item_id: card })).toMatchObject({
+      isError: true,
+      text: expect.stringContaining("needs the trip_id"),
+    });
+    expect(await ok("get_trip", { trip_id: tripId })).toBe(before);
+
+    // "" still clears what may be cleared.
+    await ok("update_item", { trip_id: tripId, item_id: card, start_time: "", booking: { book_by: "" } });
+    const saved = JSON.parse(fs.readFileSync(path.join(home, "trips", `${tripId}.json`), "utf8")).items[card];
+    expect([saved.startTime, saved.booking.bookBy]).toEqual([undefined, undefined]);
+  });
+
   it("reports invalid requests as tool errors instead of crashing", async () => {
     const missing = await call("get_trip", { trip_id: "does-not-exist" });
     expect(missing.isError).toBe(true);
