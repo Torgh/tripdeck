@@ -2,14 +2,14 @@
 
 **See your whole trip at once – and plan it together with Claude or ChatGPT.** Every day is a column, every place a card, and the map keeps up as you drag them around. TripDeck works out the travel times, tells you when a plan won't work, and comes along on your phone, offline.
 
+[Quick start](#quick-start) · [Plan with Claude or ChatGPT](#plan-with-claude-or-chatgpt) · [With DiveDeck](#better-together-with-divedeck) · [On your phone](#on-your-phone) · [**Manual (wiki)**](https://github.com/Torgh/tripdeck/wiki)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
   <img src="docs/screenshot.png" alt="A trip on the board: the list of days, two days side by side, a picked card and the map with the routes of both days">
 </picture>
 
 Free and open source, runs on your own computer, and needs no account and no API keys. In English, Polish and Spanish.
-
-[Quick start](#quick-start) · [Plan with Claude or ChatGPT](#plan-with-claude-or-chatgpt) · [With DiveDeck](#better-together-with-divedeck) · [On your phone](#on-your-phone) · [**Manual (wiki)**](https://github.com/Torgh/tripdeck/wiki)
 
 ## Why TripDeck
 
