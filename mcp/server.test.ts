@@ -101,6 +101,8 @@ describe.skipIf(!bun)("MCP server", () => {
     expect(created).toContain("set_cover");
     const trip_id = idIn(created, /trip_id ([\w-]+)/);
     expect(await ok("list_trips")).toContain("no picture yet");
+    // Only along with a change: a question about the trip must not write to it.
+    expect(await ok("get_trip", { trip_id })).toContain("not when they only ask a question");
     const sky = ["#fde047", "#fb923c", "#e11d48"];
     const bad = await call("set_cover", { trip_id, sky, back: "<script>alert(1)</script>" });
     expect(bad).toMatchObject({ isError: true, text: expect.stringContaining("<script> is not allowed") });

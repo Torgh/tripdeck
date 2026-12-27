@@ -94,7 +94,7 @@ export function JournalDialog({ trip, day, photos, onClose }: { trip: Trip; day?
               {shown.map((p) => (
                 <figure key={p.id}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- the user's own file, not an asset to optimise */}
-                  <img src={p.url} alt={p.name} />
+                  <img src={p.url} alt={p.name} loading="lazy" decoding="async" />
                   <button
                     className="icon-btn"
                     aria-label={t("attachments.remove", { name: p.name })}

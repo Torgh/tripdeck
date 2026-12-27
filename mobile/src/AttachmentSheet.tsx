@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Item } from "@/lib/types";
 import { itemIcon } from "@/lib/types";
 import { useT } from "@/lib/useLang";
+import { useDialogFocus } from "@/components/useDialogFocus";
 import { addAttachment, AttachmentError, type Attachment } from "./attachments";
 import { setVoucherSync, removeAttachment, syncVouchers, useVoucherSync } from "./voucherSync";
 import { useDrive } from "./drive";
@@ -40,6 +41,7 @@ export function AttachmentSheet({
 }) {
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
+  const focus = useDialogFocus<HTMLElement>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [viewing, setViewing] = useState<Attachment>();
@@ -68,72 +70,76 @@ export function AttachmentSheet({
     }
   };
 
-  if (viewing) return <Viewer attachment={viewing} onClose={() => setViewing(undefined)} />;
-
   return (
-    <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <section className="sheet" role="dialog" aria-modal="true" aria-label={t("attachments.title", { title: item.title })}>
-        <header className="sheet-head">
-          <h2>
-            📎 {itemIcon(item)} {item.title}
-          </h2>
-          <button className="icon-btn" aria-label={t("common.close")} onClick={onClose}>
-            ✕
+    <>
+      <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+        <section className="sheet" role="dialog" aria-modal="true" aria-label={t("attachments.title", { title: item.title })} tabIndex={-1} {...focus}>
+          <header className="sheet-head">
+            <h2>
+              📎 {itemIcon(item)} {item.title}
+            </h2>
+            <button className="icon-btn" aria-label={t("common.close")} onClick={onClose}>
+              ✕
+            </button>
+          </header>
+          {attachments.length === 0 && <p className="muted small">{t("attachments.empty")}</p>}
+          <ul className="attachment-list">
+            {attachments.map((a, i) => (
+              <li key={a.id}>
+                <button className="attachment" onClick={() => setViewing(a)}>
+                  <img src={thumbs[i]} alt="" />
+                  <span className="attachment-name">
+                    {a.name}
+                    {a.pages.length > 1 && <span className="muted small"> · {t("attachments.pages", { n: a.pages.length })}</span>}
+                  </span>
+                </button>
+                <button
+                  className="icon-btn danger"
+                  aria-label={t("attachments.remove", { name: a.name })}
+                  onClick={async () => {
+                    if (!confirm(t(removeText(a), { name: a.name }))) return;
+                    await removeAttachment(a);
+                    // The button goes with the attachment; the focus stays in the sheet.
+                    focus.ref.current?.focus({ preventScroll: true });
+                    onChanged();
+                  }}
+                >
+                  🗑
+                </button>
+              </li>
+            ))}
+          </ul>
+          {/* One at a time, once there is something to keep. */}
+          {attachments.length > 0 &&
+            (signedIn && !signInAgain && !onDrive ? (
+              <Hint id="voucherSync" text={t("hint.voucherSync")} action={{ label: t("hint.turnOn"), onSelect: () => void setVoucherSync(true) }} />
+            ) : (
+              <Hint id="share" text={t("hint.share")} />
+            ))}
+          {error && <div className="issue warn" role="alert">{error}</div>}
+          <button className="btn primary wide" disabled={busy} onClick={() => input.current?.click()}>
+            {busy ? t("attachments.adding") : t("attachments.add")}
           </button>
-        </header>
-        {attachments.length === 0 && <p className="muted small">{t("attachments.empty")}</p>}
-        <ul className="attachment-list">
-          {attachments.map((a, i) => (
-            <li key={a.id}>
-              <button className="attachment" onClick={() => setViewing(a)}>
-                <img src={thumbs[i]} alt="" />
-                <span className="attachment-name">
-                  {a.name}
-                  {a.pages.length > 1 && <span className="muted small"> · {t("attachments.pages", { n: a.pages.length })}</span>}
-                </span>
-              </button>
-              <button
-                className="icon-btn danger"
-                aria-label={t("attachments.remove", { name: a.name })}
-                onClick={async () => {
-                  if (!confirm(t(removeText(a), { name: a.name }))) return;
-                  await removeAttachment(a);
-                  onChanged();
-                }}
-              >
-                🗑
-              </button>
-            </li>
-          ))}
-        </ul>
-        {/* One at a time, once there is something to keep. */}
-        {attachments.length > 0 &&
-          (signedIn && !signInAgain && !onDrive ? (
-            <Hint id="voucherSync" text={t("hint.voucherSync")} action={{ label: t("hint.turnOn"), onSelect: () => void setVoucherSync(true) }} />
-          ) : (
-            <Hint id="share" text={t("hint.share")} />
-          ))}
-        {error && <div className="issue warn" role="alert">{error}</div>}
-        <button className="btn primary wide" disabled={busy} onClick={() => input.current?.click()}>
-          {busy ? t("attachments.adding") : t("attachments.add")}
-        </button>
-        <p className="muted small">{t(onDrive ? "attachments.privacyDrive" : "attachments.privacy")}</p>
-        {/* No `accept` filter beyond the kinds: cloud apps often hand over PDFs without a type. */}
-        <input
-          ref={input}
-          type="file"
-          accept="image/*,application/pdf,.pdf"
-          multiple
-          hidden
-          onChange={(e) => {
-            // Taken out of the input before it is cleared for the next pick.
-            const files = Array.from(e.target.files ?? []);
-            e.target.value = "";
-            if (files.length) void add(files);
-          }}
-        />
-      </section>
-    </div>
+          <p className="muted small">{t(onDrive ? "attachments.privacyDrive" : "attachments.privacy")}</p>
+          {/* No `accept` filter beyond the kinds: cloud apps often hand over PDFs without a type. */}
+          <input
+            ref={input}
+            type="file"
+            accept="image/*,application/pdf,.pdf"
+            multiple
+            hidden
+            onChange={(e) => {
+              // Taken out of the input before it is cleared for the next pick.
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              if (files.length) void add(files);
+            }}
+          />
+        </section>
+      </div>
+      {/* Over the sheet, so closing it goes back to the attachment it was opened from. */}
+      {viewing && <Viewer attachment={viewing} onClose={() => setViewing(undefined)} />}
+    </>
   );
 }
 
@@ -141,8 +147,9 @@ export function AttachmentSheet({
 function Viewer({ attachment, onClose }: { attachment: Attachment; onClose: () => void }) {
   const t = useT();
   const urls = useUrls(attachment.pages);
+  const focus = useDialogFocus();
   return (
-    <div className="viewer" role="dialog" aria-modal="true" aria-label={attachment.name}>
+    <div className="viewer" role="dialog" aria-modal="true" aria-label={attachment.name} tabIndex={-1} {...focus}>
       <header className="viewer-head">
         <span className="grow">{attachment.name}</span>
         <button className="icon-btn" aria-label={t("common.close")} onClick={onClose}>
