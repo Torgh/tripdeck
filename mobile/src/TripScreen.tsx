@@ -28,6 +28,7 @@ import { useLang, useT } from "@/lib/useLang";
 import { ActionSheet } from "./ActionSheet";
 import { BudgetView } from "./BudgetView";
 import { addAttachment, AttachContext, AttachmentError, useAttachments } from "./attachments";
+import { scrollToCard } from "@/lib/scrollToCard";
 import { AttachmentSheet } from "./AttachmentSheet";
 import { EntryView } from "./EntryView";
 import { remindersOf } from "./notify";
@@ -236,7 +237,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
 
   const showInPlan = (itemId: string) => {
     setHighlightId(itemId);
-    document.getElementById(`card-${itemId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    scrollToCard(`card-${itemId}`);
   };
   /** The pin last tapped on the map; a tour stop names itself, not just its tour. */
   const [tapped, setTapped] = useState<Marker>();

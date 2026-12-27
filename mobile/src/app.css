@@ -1624,7 +1624,9 @@ body:has(.undo-toast) .toast {
   gap: 8px;
 }
 .issue-fix {
-  padding: 0;
+  /* Easier to hit than the line of text it is, without moving the lines apart. */
+  padding: 4px 0;
+  margin: -4px 0;
   border: none;
   background: none;
   color: var(--accent);

@@ -84,7 +84,7 @@ export function TripPrint({ tripId }: { tripId: string | null }) {
       </div>
       <PrintOptionsBar options={show} />
 
-      <article className="print-doc">
+      <main className="print-doc">
         <header className="print-head">
           <h1>{trip.name}</h1>
           <p>
@@ -279,7 +279,7 @@ export function TripPrint({ tripId }: { tripId: string | null }) {
           </section>
         )}
         <footer className="print-foot muted small">{t("print.footer")}</footer>
-      </article>
+      </main>
     </div>
   );
 }
