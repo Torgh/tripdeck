@@ -292,7 +292,7 @@ export function ItemEditor({
         </>
       }
     >
-      {saveError && <div className="issue warn">{t("vouchers.saveFailed", { error: saveError })}</div>}
+      {saveError && <div className="issue warn" role="alert">{t("vouchers.saveFailed", { error: saveError })}</div>}
       {existing && ai && (
         <div className="row">
           <button className={`btn small${tab === "details" ? " primary" : ""}`} onClick={() => setTab("details")}>
@@ -444,19 +444,31 @@ export function ItemEditor({
                         {i + 1}. <strong>{s.name}</strong>
                         {s.location?.address && <span className="muted"> · {s.location.address}</span>}
                       </span>
-                      <button className="btn small ghost" title={t("editor.moveUp")} disabled={i === 0} onClick={() => moveStop(i, i - 1)}>
-                        ↑
+                      <button
+                        className="icon-btn"
+                        aria-label={`${t("editor.moveUp")}: ${s.name}`}
+                        title={t("editor.moveUp")}
+                        disabled={i === 0}
+                        onClick={() => moveStop(i, i - 1)}
+                      >
+                        <Icon name="up" />
                       </button>
                       <button
-                        className="btn small ghost"
+                        className="icon-btn"
+                        aria-label={`${t("editor.moveDown")}: ${s.name}`}
                         title={t("editor.moveDown")}
                         disabled={i === stops.length - 1}
                         onClick={() => moveStop(i, i + 1)}
                       >
-                        ↓
+                        <Icon name="chevron" />
                       </button>
-                      <button className="btn small ghost" onClick={() => setStops(stops.filter((_, k) => k !== i))}>
-                        {t("common.remove")}
+                      <button
+                        className="icon-btn danger"
+                        aria-label={`${t("common.remove")}: ${s.name}`}
+                        title={t("common.remove")}
+                        onClick={() => setStops(stops.filter((_, k) => k !== i))}
+                      >
+                        <Icon name="trash" />
                       </button>
                     </div>
                   ))}
@@ -508,7 +520,7 @@ export function ItemEditor({
               placeholder={t("editor.titlePlaceholder")}
               aria-invalid={needsName && !draft.title.trim() && !typed}
             />
-            {needsName && !draft.title.trim() && !typed && <span className="error small">{t("editor.needsName")}</span>}
+            {needsName && !draft.title.trim() && !typed && <span className="error small" role="alert">{t("editor.needsName")}</span>}
           </label>
 
           {draft.type !== "stay" && <div className="grid2">
@@ -1176,7 +1188,7 @@ function TipsPanel({
           {state.loading ? <Spinner /> : <Icon name="spark" />} {t(tips ? "editor.refreshTips" : "editor.getTips")}
         </button>
       </div>
-      {state.error && <div className="error">{state.error}</div>}
+      {state.error && <div className="error" role="alert">{state.error}</div>}
       {tips && (
         <div className="tips">
           <p style={{ margin: 0 }}>{tips.summary}</p>

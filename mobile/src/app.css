@@ -258,7 +258,10 @@ p {
 .sheet-item:active,
 .sheet-item:focus-visible {
   background: var(--surface-2);
-  outline: none;
+}
+.sheet-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .sheet-item.danger {
   color: var(--warn);
@@ -1182,6 +1185,19 @@ p {
       grid-column: 1;
       justify-self: center;
     }
+    /* Ideas on one line across the list: the bulb, the word, how many. */
+    .day-chip.ideas {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 48px;
+      padding: 6px 12px 6px 20px;
+    }
+    .day-chip.ideas .chip-date {
+      order: 1;
+      margin-left: auto;
+    }
     .chip-sum {
       display: -webkit-box;
       -webkit-line-clamp: 2;
@@ -1527,6 +1543,9 @@ p {
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {
+  .map-frame,
+  .switch-row input[role="switch"],
+  .switch-row input[role="switch"]::after,
   .add-bar .btn {
     transition: none;
   }

@@ -126,7 +126,7 @@ export default function Home() {
             onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])}
           />
         </div>
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
         {!hydrated ? (
           <p className="muted">{t("common.loading")}</p>
         ) : list.length === 0 ? (

@@ -550,6 +550,7 @@ export const en = {
     invalid: "Claude's answer did not contain every stop exactly once, so the travel-time optimised order is shown instead.",
   },
   importDialog: {
+    addTo: "Add to",
     tooBig: "Files up to {mb} MB, please.",
     none: "No bookings found in this document.",
     title: "Import a booking",

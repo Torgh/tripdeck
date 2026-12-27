@@ -69,7 +69,7 @@ export function DriveDialog({ onClose }: { onClose: () => void }) {
                   ? t("drive.notSynced")
                   : t("sync.syncing")}
           </span>
-          {!signInAgain && sync.status === "error" && <span className="error small">{sync.message}</span>}
+          {!signInAgain && sync.status === "error" && <span className="error small" role="alert">{sync.message}</span>}
           {!signInAgain && (
             <div className="drive-reconnect">
               <button className={`btn small${sync.status === "error" ? " primary" : ""}`} disabled={busy} onClick={reconnect}>
@@ -91,7 +91,7 @@ export function DriveDialog({ onClose }: { onClose: () => void }) {
           {t(signInAgain ? "drive.signIn" : "drive.connect")}
         </button>
       )}
-      {error && error !== "cancelled" && <p className="error">{t(`drive.error.${error}`)}</p>}
+      {error && error !== "cancelled" && <p className="error" role="alert">{t(`drive.error.${error}`)}</p>}
       {email && !signInAgain && (
         <label className="row drive-vouchers">
           <input type="checkbox" checked={vouchers.on} onChange={(e) => void setVoucherSync(e.target.checked)} />
@@ -99,7 +99,7 @@ export function DriveDialog({ onClose }: { onClose: () => void }) {
             <strong>{t("drive.vouchers")}</strong>
             <br />
             <span className="muted small">{t("drive.vouchersHint")}</span>
-            {vouchers.on && vouchers.failed && <span className="error small"> {t("drive.vouchersFailed")}</span>}
+            {vouchers.on && vouchers.failed && <span className="error small" role="alert"> {t("drive.vouchersFailed")}</span>}
           </span>
         </label>
       )}

@@ -72,7 +72,7 @@ export function OfflineMapDialog({ trip, onClose }: { trip: Trip; onClose: () =>
         </p>
       ) : null}
       {stale && !mine && <p className="issue warn">{t("offlineMap.stale")}</p>}
-      {failed && <p className="error">{t("offlineMap.failed")}</p>}
+      {failed && <p className="error" role="alert">{t("offlineMap.failed")}</p>}
       {!online && !mine && <p className="muted small">{t("offlineMap.needsNet")}</p>}
       <p className="muted small">{t("offlineMap.note")}</p>
     </Modal>

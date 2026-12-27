@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { useMenu } from "./useMenu";
 
 export interface MenuEntry {
   label: string;
@@ -10,7 +11,7 @@ export interface MenuEntry {
   onSelect: () => void;
 }
 
-/** A button opening a short list of actions; closes on a choice, a click outside or Escape. */
+/** A button opening a short list of actions; closes on a choice, a click outside or Escape (useMenu). */
 export function Menu({
   label,
   button,
@@ -23,25 +24,10 @@ export function Menu({
   className?: string;
   entries: (MenuEntry | false | undefined)[];
 }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  const { open, setOpen, close, ref, onKeyDown } = useMenu();
 
   return (
-    <div className="menu" ref={ref} onPointerDown={(e) => e.stopPropagation()}>
+    <div className="menu" ref={ref} onKeyDown={onKeyDown} onPointerDown={(e) => e.stopPropagation()}>
       <button
         className={className}
         aria-label={label}
@@ -62,7 +48,7 @@ export function Menu({
               title={e.disabled ? e.hint : undefined}
               className={e.danger ? "danger" : undefined}
               onClick={() => {
-                setOpen(false);
+                close();
                 e.onSelect();
               }}
             >

@@ -588,6 +588,7 @@ export const pl: Messages = {
     invalid: "Odpowiedź Claude nie zawierała każdego punktu dokładnie raz, więc pokazano kolejność zoptymalizowaną pod czas dojazdu.",
   },
   importDialog: {
+    addTo: "Dodaj do",
     tooBig: "Pliki do {mb} MB, proszę.",
     none: "W tym dokumencie nie znaleziono rezerwacji.",
     title: "Importuj rezerwację",

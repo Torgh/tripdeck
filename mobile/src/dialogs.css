@@ -20,6 +20,16 @@
     height: 100%;
     padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   }
+  /* It takes the focus itself when it opens without a field to start in. */
+  .modal:focus {
+    outline: none;
+  }
+  .undo-toast {
+    position: static;
+    flex: none;
+    margin: 0 16px calc(env(safe-area-inset-bottom, 0px) + 12px);
+    max-width: none;
+  }
   .modal-head {
     display: flex;
     align-items: center;
@@ -164,6 +174,12 @@
   .btn.ghost {
     border-color: transparent;
     background: none;
+  }
+  .icon-btn.danger {
+    color: var(--danger);
+  }
+  .icon-btn:disabled {
+    opacity: 0.5;
   }
   .btn.danger {
     color: var(--danger);

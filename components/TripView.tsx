@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useConfig } from "@/lib/config";
 import { computeClockNotes, mergeIssues } from "@/lib/clock";
@@ -20,6 +20,7 @@ import { tripCalendar } from "@/lib/ics";
 import { outlineLine } from "@/lib/outline";
 import { packingProgress } from "@/lib/packing";
 import { tripTodos } from "@/lib/todo";
+import { readTripUrl, tripQuery } from "@/lib/tripUrl";
 import { IDEAS, type ContainerId, type Item } from "@/lib/types";
 import { useForecast } from "@/lib/useForecast";
 import { useLang, useT } from "@/lib/useLang";
@@ -109,22 +110,31 @@ type Dialog =
 export function TripView({ tripId }: { tripId: string | null }) {
   const hydrated = useHydrated();
   const trip = useTrip(tripId);
-  const [picked, setPicked] = useState<ContainerId[]>([]);
+  // A reload or a shared link opens what was on the screen.
+  const params = useSearchParams();
+  const [linked] = useState(() => readTripUrl(params));
+  const [picked, setPicked] = useState<ContainerId[]>(linked.days);
   const [mapAll, setMapAll] = useState(false);
   const router = useRouter();
   const [highlightId, setHighlightId] = useState<string>();
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(linked.dialog ?? null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "k") return;
       e.preventDefault();
-      // An open dialog may hold something typed.
-      setDialog((open) => open ?? { kind: "find" });
+      // An open dialog may hold something typed. A link can name one that has nothing to show.
+      setDialog((open) => (open && document.querySelector('[role="dialog"]') ? open : { kind: "find" }));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const [tab, setTab] = useState<"board" | "map">("board");
+  const [tab, setTab] = useState<"board" | "map">(linked.tab);
+  useEffect(() => {
+    if (!tripId) return;
+    const query = tripQuery(tripId, { days: picked, tab, dialog });
+    // In place of the entry, not a new one: Back still leaves the trip.
+    if (query !== window.location.search) window.history.replaceState(null, "", query);
+  }, [tripId, picked, tab, dialog]);
   const mapWidth = useMapWidth();
   const ai = useConfig()?.ai ?? false;
   const lang = useLang();
@@ -447,7 +457,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
         </div>
       </div>
 
-      {dialog?.kind === "item" && (
+      {dialog?.kind === "item" && trip.items[dialog.itemId] && (
         <ItemDetails
           trip={trip}
           itemId={dialog.itemId}

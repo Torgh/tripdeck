@@ -277,7 +277,7 @@ function ShareInForm({
           </fieldset>
         </>
       )}
-      {error && <div className="issue warn">{error}</div>}
+      {error && <div className="issue warn" role="alert">{error}</div>}
     </Modal>
   );
 }

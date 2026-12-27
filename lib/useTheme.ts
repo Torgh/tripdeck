@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { DARK_QUERY, parseThemeChoice, resolveTheme, THEME_KEY, type Theme, type ThemeChoice } from "./theme";
+import { BAR_COLOR, DARK_QUERY, parseThemeChoice, resolveTheme, THEME_KEY, type Theme, type ThemeChoice } from "./theme";
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
@@ -20,6 +20,10 @@ export const currentTheme = (): Theme => resolveTheme(readThemeChoice(), window.
 function applyChoice(choice: ThemeChoice) {
   if (choice === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = choice;
+  // One bar colour per system setting (app/layout.tsx); a choice made in the app goes for both.
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
+    meta.content = BAR_COLOR[resolveTheme(choice, meta.media.includes("dark"))];
+  });
 }
 
 /** Shows the theme now and, unless `save` is false, remembers it for the next visit. */

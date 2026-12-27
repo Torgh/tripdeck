@@ -239,7 +239,7 @@ export function SuggestDialog({
       </div>
 
       {loading && ai && <div className="muted small">{t("suggest.searching")}</div>}
-      {error && <div className="error">{error}</div>}
+      {error && <div className="error" role="alert">{error}</div>}
 
       {result && result.suggestions.length > 0 && (
         <>

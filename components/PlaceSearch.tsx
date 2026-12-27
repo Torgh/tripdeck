@@ -160,6 +160,7 @@ export function PlaceSearch({
         <input
           value={query}
           placeholder={placeholder ?? t("placeSearch.placeholder")}
+          aria-label={placeholder ?? t("placeSearch.placeholder")}
           // The phone keyboard's key then searches instead of jumping to the next field.
           enterKeyHint="search"
           autoComplete="off"
@@ -189,9 +190,21 @@ export function PlaceSearch({
           {t("placeSearch.useCoords", { lat: coords.lat.toFixed(5), lng: coords.lng.toFixed(5) })}
         </button>
       )}
-      {error && <div className="small muted">{error}</div>}
-      {suggestFailed && <div className="small muted">{t("placeSearch.suggestFailed")}</div>}
-      {noneNear && <div className="small muted">{t("placeSearch.noneNear")}</div>}
+      {error && (
+        <div className="small muted" role="alert">
+          {error}
+        </div>
+      )}
+      {suggestFailed && (
+        <div className="small muted" role="status">
+          {t("placeSearch.suggestFailed")}
+        </div>
+      )}
+      {noneNear && (
+        <div className="small muted" role="status">
+          {t("placeSearch.noneNear")}
+        </div>
+      )}
       {results.length > 0 && (
         <div className="results" ref={list}>
           {results.map((p, i) => (

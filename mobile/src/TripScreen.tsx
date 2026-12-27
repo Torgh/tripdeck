@@ -390,10 +390,9 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
           </div>
         </header>
 
-        <div className="day-strip" ref={strip} role="tablist">
+        <div className="day-strip" ref={strip}>
           {/* First and always in view: at the end of a long trip nobody finds them. */}
           <button
-            role="tab"
             aria-current={selected === IDEAS_TAB}
             aria-label={`${t("common.ideas")}: ${trip.ideas.length}`}
             className="day-chip ideas"
@@ -407,7 +406,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
             <span className="chip-sum">{t("common.ideas")}</span>
           </button>
           {ended && (
-            <button role="tab" aria-current={selected === AFTER_TAB} className="day-chip after" onClick={() => select(AFTER_TAB)}>
+            <button aria-current={selected === AFTER_TAB} className="day-chip after" onClick={() => select(AFTER_TAB)}>
               <Icon name="check" size={16} />
               {t("afterTrip.title")}
             </button>
@@ -418,7 +417,6 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
             return (
               <button
                 key={day.id}
-                role="tab"
                 aria-current={i === selected}
                 className={`day-chip${i === today ? " today" : ""}`}
                 onClick={() => select(i)}

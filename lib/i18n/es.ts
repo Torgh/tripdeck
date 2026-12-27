@@ -556,6 +556,7 @@ export const es: Messages = {
     invalid: "La respuesta de Claude no incluía cada parada exactamente una vez, así que se muestra el orden optimizado por tiempo de trayecto.",
   },
   importDialog: {
+    addTo: "Añadir a",
     tooBig: "Archivos de hasta {mb} MB, por favor.",
     none: "No se encontraron reservas en este documento.",
     title: "Importar una reserva",

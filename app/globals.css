@@ -432,6 +432,13 @@ body:has(.home)::before {
   background: var(--surface-2);
   color: var(--text);
 }
+.icon-btn.danger {
+  color: var(--danger);
+}
+.icon-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 .icon-btn.accent {
   background: var(--surface-2);
   color: var(--accent);
@@ -1552,6 +1559,10 @@ a.badge:hover {
   flex-direction: column;
   box-shadow: 0 20px 50px rgb(0 0 0 / 0.3);
 }
+/* It takes the focus itself when it opens without a field to start in. */
+.modal:focus {
+  outline: none;
+}
 .modal.wide {
   width: min(820px, 100%);
 }
@@ -1569,6 +1580,7 @@ a.badge:hover {
 .modal-body {
   padding: 16px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: grid;
   gap: 14px;
 }
@@ -1636,6 +1648,32 @@ legend {
   padding: 10px 12px;
   display: grid;
   gap: 6px;
+}
+/* A booking found by Import: its whole name ticks it, and the day is labelled. */
+.import-pick,
+.import-day {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.import-pick {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  font-size: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.import-pick strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.import-day {
+  flex: none;
+  font-size: inherit;
+}
+.import-day select {
+  width: 120px;
 }
 .suggestion.added {
   opacity: 0.55;
@@ -1969,7 +2007,10 @@ legend {
 .menu-list > a:focus-visible,
 .menu-list > button:focus-visible {
   background: var(--surface-2);
-  outline: none;
+}
+/* Inside the row: the list has little room around it. */
+.menu-list > :focus-visible {
+  outline-offset: -2px;
 }
 .menu-list > button:disabled {
   opacity: 0.55;
@@ -2100,6 +2141,14 @@ legend {
   color: var(--surface);
   box-shadow: 0 8px 24px rgb(2 6 23 / 0.25);
   font-size: 14px;
+}
+/* In a dialog, which covers the one on the page. */
+.undo-toast.in-dialog {
+  position: static;
+  transform: none;
+  align-self: center;
+  max-width: calc(100% - 32px);
+  margin: 0 16px 16px;
 }
 .undo-toast .grow {
   overflow: hidden;

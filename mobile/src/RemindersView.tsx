@@ -32,7 +32,7 @@ export function RemindersView({ dated, reminders, onDay }: { dated: boolean; rem
         <span className="grow">{t("reminders.on")}</span>
         <input type="checkbox" role="switch" checked={enabled} onChange={(e) => void toggle(e.target.checked)} />
       </label>
-      {denied && <div className="issue warn">{t("reminders.denied")}</div>}
+      {denied && <div className="issue warn" role="alert">{t("reminders.denied")}</div>}
       {!enabled && !denied && <p className="muted small">{t("reminders.off")}</p>}
       {reminders.length === 0 ? (
         <p className="empty muted">{t(dated ? "reminders.none" : "reminders.noDates")}</p>

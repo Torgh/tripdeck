@@ -137,7 +137,7 @@ export function OptimizeDialog({
           {loading ? <Spinner /> : <Icon name="bolt" />} {t(result ? "optimize.runAgain" : ai ? "optimize.withAi" : "optimize.fastest")}
         </button>
       </div>
-      {error && <div className="error">{error}</div>}
+      {error && <div className="error" role="alert">{error}</div>}
 
       {result && (
         <>

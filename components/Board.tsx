@@ -26,7 +26,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { memo, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DivePrepBadge } from "@/components/DivePrep";
 import { daySummary } from "@/lib/dayRail";
 import { routeKey } from "@/lib/geo";
@@ -836,16 +836,24 @@ function SortableItem(
   },
 ) {
   const { item, entry, warnings, trip } = props;
-  const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: item.id,
     data: { type: "item" },
   });
+  // Enter and Space pick the card up only on the card itself, not on the buttons in it.
+  const setCardRef = useCallback(
+    (node: HTMLElement | null) => {
+      setNodeRef(node);
+      setActivatorNodeRef(node);
+    },
+    [setNodeRef, setActivatorNodeRef],
+  );
   // Head for the card the way the plan travels there (as the phone's Navigate does).
   const mode = entry?.fromId ? getLeg(trip, entry.fromId, item.id).mode : defaultModeTo(trip, item.id);
   const nav = navigationUrl(item, mode);
   return (
     <div
-      ref={setNodeRef}
+      ref={setCardRef}
       style={{ transform: CSS.Translate.toString(transform), transition, padding: "3px 0" }}
       {...attributes}
       {...listeners}
