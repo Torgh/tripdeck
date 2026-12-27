@@ -11,6 +11,7 @@ import { computeDiveWarnings } from "@/lib/diveSafety";
 import { entryActions, entryState } from "@/lib/entry";
 import { useElevations, useHydrated, useRouteLegs, useTimeZones, useTripBudget } from "@/lib/hooks";
 import { formatMoney, isOverLimit, limitUsed } from "@/lib/money";
+import { scrollToCard } from "@/lib/scrollToCard";
 import { useStore, useTrip } from "@/lib/store";
 import { copyTrip } from "@/lib/tripOps";
 import { defaultDayIndex, hasEnded, tripDates } from "@/lib/itinerary";
@@ -238,10 +239,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
     const where = trip.ideas.includes(itemId) ? IDEAS : trip.days.find((d) => d.itemIds.includes(itemId))?.id;
     if (where && !shown.includes(where)) setPicked([where]);
     // After the day is on the board.
-    setTimeout(
-      () => document.getElementById(`item-${itemId}`)?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" }),
-      60,
-    );
+    setTimeout(() => scrollToCard(`item-${itemId}`, "center"), 60);
   };
   const sortOut = todos.length + warnList.length;
 

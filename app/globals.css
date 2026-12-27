@@ -183,6 +183,17 @@ label {
     transform: rotate(360deg);
   }
 }
+/* Less motion: it fades slowly instead of spinning, so it still shows that something is going on. */
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: spinner-fade 2s ease-in-out infinite alternate;
+  }
+}
+@keyframes spinner-fade {
+  to {
+    opacity: 0.35;
+  }
+}
 
 /* ---------- Home ---------- */
 
