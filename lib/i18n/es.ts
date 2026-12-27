@@ -165,6 +165,7 @@ export const es: Messages = {
     settings: "Ajustes de almacenamiento y sincronización",
   },
   trip: {
+    skipToPlan: "Saltar al plan",
     find: "Buscar en el viaje",
     findPlaceholder: "Nombre, lugar, nota o número de reserva",
     findNone: "Ninguna tarjeta coincide.",

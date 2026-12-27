@@ -121,7 +121,7 @@ Safety and honesty:
 How to work:
 - Start with list_trips / get_trip. Refer to cards by item_id.
 - After a change, read the warnings in the answer and tell the user about them.
-- No picture yet (a new trip, or list_trips / get_trip says so): draw it with set_cover without being asked, after what the user asked for.
+- No picture yet (a new trip, or list_trips / get_trip says so): when the user asks you to create or change that trip, draw it with set_cover afterwards, without asking. When they only ask a question, change nothing.
 - Only starting to think about a trip: create_trip without start_date, sketch the route with set_outline, collect Ideas, use climate to choose when to go, then set the dates with update_trip. Without dates, opening days and entry deadlines cannot be checked – say so.
 - Places: search_places (by name) or nearby_places (around a card). Add cards with place_query so they get a map pin. On days with time to spare get_trip lists ideas nearby: offer them.
 - Before reordering a day call optimize_day, then decide (meals, sunset, heat, opening hours), apply with reorder_day and explain briefly.
@@ -394,7 +394,8 @@ function datesLine(trip: Trip): string {
 }
 
 /** Asks Claude for the picture; the app itself cannot draw one. */
-const NO_COVER = "No picture yet, only the logo: draw one with set_cover now, without asking.";
+const NO_COVER =
+  "No picture yet, only the logo. When the user asks you to create or change this trip, also draw one with set_cover, without asking; not when they only ask a question.";
 
 function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
   const timelines = computeTripTimeline(trip);

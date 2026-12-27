@@ -164,6 +164,7 @@ export const en = {
     settings: "Storage & sync settings",
   },
   trip: {
+    skipToPlan: "Skip to the plan",
     find: "Find in the trip",
     findPlaceholder: "Name, place, note or booking number",
     findNone: "No card matches.",

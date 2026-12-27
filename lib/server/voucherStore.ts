@@ -23,7 +23,8 @@ export class FolderVouchers implements VoucherStore {
     return info?.id === id && info.tripId === tripId ? info : undefined;
   }
 
-  private file = (info: VoucherInfo) => path.join(this.folder(info.tripId), `${info.id}.${extensionOf(info.type)}`);
+  // The user's own files, known only while running: the build must not trace the whole project for them.
+  private file = (info: VoucherInfo) => path.join(/*turbopackIgnore: true*/ this.folder(info.tripId), `${info.id}.${extensionOf(info.type)}`);
 
   async list(tripId: string) {
     const dir = this.folder(tripId);

@@ -283,6 +283,34 @@ describe("a phone syncing with Drive itself", () => {
     expect(join).toHaveBeenCalledTimes(1);
   });
 
+  it("downloads several trips at once but uploads one by one", async () => {
+    const ids = ["a", "b", "c", "d", "e", "f"];
+    const there = Object.fromEntries(ids.map((id) => [id, trip(id, "2026-10-01")]));
+    const most = { get: 0, put: 0 };
+    const now = { get: 0, put: 0 };
+    const slow = async (what: "get" | "put") => {
+      most[what] = Math.max(most[what], ++now[what]);
+      await new Promise((r) => setTimeout(r, 1));
+      now[what]--;
+    };
+    syncWith({
+      list: async () => ({ storage: "google", email: "me@example.com", trips: Object.values(there) }),
+      get: async (id) => (await slow("get"), there[id]),
+      put: async (t) => {
+        await slow("put");
+        there[t.id] = t;
+        return {};
+      },
+      delete: async () => undefined,
+    });
+    useStore.setState({ trips: { x: trip("x", "2026-10-01"), y: trip("y", "2026-10-01") } });
+    await syncNow();
+    expect(useSyncState.getState().state.status).toBe("ok");
+    expect(Object.keys(local().trips).sort()).toEqual([...ids, "x", "y"]);
+    expect(Object.keys(there)).toHaveLength(8);
+    expect(most).toEqual({ get: 4, put: 1 });
+  });
+
   it("joins again when the first sync was interrupted", async () => {
     const { there, join } = phoneWith({ a: trip("a", "2026-10-02", "PC") });
     useStore.setState({ trips: { a: trip("a", "2026-10-03", "phone") } });

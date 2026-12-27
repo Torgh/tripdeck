@@ -170,6 +170,7 @@ export const pl: Messages = {
     settings: "Ustawienia zapisu i synchronizacji",
   },
   trip: {
+    skipToPlan: "Przejdź do planu",
     find: "Znajdź w podróży",
     findPlaceholder: "Nazwa, miejsce, notatka lub numer rezerwacji",
     findNone: "Żadna karta nie pasuje.",

@@ -311,6 +311,17 @@ export function TripView({ tripId }: { tripId: string | null }) {
 
   return (
     <div className="trip">
+      <a
+        className="skip-link"
+        href="#trip-plan"
+        onClick={(e) => {
+          // Not by the address: that holds what is on the screen.
+          e.preventDefault();
+          document.getElementById("trip-plan")?.focus();
+        }}
+      >
+        {t("trip.skipToPlan")}
+      </a>
       <header className="topbar">
         <Link href="/" className="icon-btn" aria-label={t("common.allTrips")} title={t("common.allTrips")}>
           <Icon name="back" size={20} />
@@ -401,7 +412,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
         </div>
       </header>
 
-      <div className={`workspace${mapWidth.hidden ? " map-hidden" : ""}`} data-tab={tab} style={mapWidth.style}>
+      <main id="trip-plan" tabIndex={-1} className={`workspace${mapWidth.hidden ? " map-hidden" : ""}`} data-tab={tab} style={mapWidth.style}>
         <Board
           trip={trip}
           timelines={timelines}
@@ -455,7 +466,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
           </div>
           <TripMap trip={trip} days={mapAll ? null : shown} highlightId={highlightId} onMarkerClick={onReveal} />
         </div>
-      </div>
+      </main>
 
       {dialog?.kind === "item" && trip.items[dialog.itemId] && (
         <ItemDetails

@@ -5,6 +5,7 @@ import type { ErrorCode } from "./server/errors";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { ApiError } from "./api";
+import { DOWNLOADS, eachLimit } from "./eachLimit";
 import { mergeTrips } from "./merge";
 import type { StorageKind } from "./configStatus";
 import { useStore } from "./store";
@@ -107,21 +108,28 @@ async function syncOnce() {
     }
 
     const remoteById = new Map(listed.trips.map((t) => [t.id, t.updatedAt]));
+    /** The trip here when it has edits the server lacks: those are uploaded, not replaced by a download. */
+    const editedHere = (r: Summary) => {
+      const { trips, synced } = useStore.getState();
+      const local = trips[r.id];
+      const edited = !!local && local.updatedAt !== synced[r.id];
+      return edited && (synced[r.id] || local.updatedAt > r.updatedAt) ? local : undefined;
+    };
+    await eachLimit(listed.trips, DOWNLOADS, async (r) => {
+      const { trips, synced } = useStore.getState();
+      const local = trips[r.id];
+      if (gone(r.id) || editedHere(r) || (local && r.updatedAt === synced[r.id])) return;
+      const trip = await remote.get(r.id);
+      // Skip if the user edited it locally while we were downloading; the next sync merges.
+      if (gone(r.id)) return;
+      const now = useStore.getState().trips[r.id];
+      if (!now || now.updatedAt === local?.updatedAt) useStore.getState().receiveTrip(trip);
+    });
+    // Uploads one by one: two new files at once could each create the folder on Drive.
     for (const r of listed.trips) {
-      if (gone(r.id)) continue;
-      const local = useStore.getState().trips[r.id];
-      const synced = useStore.getState().synced[r.id];
-      const edited = !!local && local.updatedAt !== synced;
-      if (edited && (synced || local.updatedAt > r.updatedAt)) {
-        // push() merges in whatever changed on the server since `synced`.
-        await push(local);
-      } else if (!local || r.updatedAt !== synced) {
-        const trip = await remote.get(r.id);
-        // Skip if the user edited it locally while we were downloading; the next sync merges.
-        if (gone(r.id)) continue;
-        const now = useStore.getState().trips[r.id];
-        if (!now || now.updatedAt === local?.updatedAt) useStore.getState().receiveTrip(trip);
-      }
+      const local = gone(r.id) ? undefined : editedHere(r);
+      // push() merges in whatever changed on the server since `synced`.
+      if (local) await push(local);
     }
 
     for (const local of Object.values(useStore.getState().trips)) {
@@ -155,8 +163,8 @@ async function startOverIfStorageChanged(target: string, there: Summary[]) {
 
   // The bases stay: they are what a trip here has in common with the one there.
   useStore.setState({ synced: {}, deleted: [], removed: {} });
-  for (const { id } of there) {
-    if (!useStore.getState().trips[id]) continue;
+  await eachLimit(there, DOWNLOADS, async ({ id }) => {
+    if (!useStore.getState().trips[id]) return;
     const trip = await remote.get(id);
     useStore.setState((s) =>
       s.trips[id]
@@ -167,7 +175,7 @@ async function startOverIfStorageChanged(target: string, there: Summary[]) {
           }
         : s,
     );
-  }
+  });
   // Only now: when interrupted, the next sync joins the rest.
   localStorage.setItem(STORAGE_KEY, target);
 }

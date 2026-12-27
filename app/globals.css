@@ -490,6 +490,25 @@ body:has(.home)::before {
 .menu-list > button.danger {
   color: var(--warn);
 }
+/* For the keyboard: past the top bar, shown only while it has the focus. */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 60;
+  padding: 8px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--accent);
+}
+.skip-link:not(:focus) {
+  transform: translateY(-200%);
+}
+/* Takes the focus only from the skip link; the next Tab goes on from here. */
+.workspace:focus {
+  outline: none;
+}
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 6px clamp(280px, var(--map-w, 38%), 75%);

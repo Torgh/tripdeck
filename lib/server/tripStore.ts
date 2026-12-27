@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import type { StorageKind } from "../configStatus";
 import { DriveStore } from "../driveStore";
+import { DOWNLOADS } from "../eachLimit";
 import { assertTripId, CLOUD_FOLDER, summaryOf, TRIP_ID, tripFileName, type TripStore, type TripSummary } from "../tripFiles";
 import type { Trip } from "../types";
 import { accessToken, cloudAccount, GOOGLE_DRIVE_FILE_SCOPE, hasScope } from "./cloudAuth";
@@ -129,7 +130,8 @@ export function oneDriveRoot(): string | undefined {
 /** The TripDeck folder inside OneDrive, if OneDrive was found on this PC. */
 export function oneDriveTripsFolder(): string | undefined {
   const root = oneDriveRoot();
-  return root && path.join(root, CLOUD_FOLDER);
+  // Found while running, never part of the build: it must not trace the whole project for it.
+  return root && path.join(/*turbopackIgnore: true*/ root, CLOUD_FOLDER);
 }
 
 /** fetch() with the provider's token, turning failures into HttpErrors. 404 is returned to the caller. */
@@ -182,14 +184,19 @@ export function tripStore(): TripStore {
 /** Copies trips that `to` does not have yet, or has in an older version. Returns how many were copied. */
 export async function copyTrips(from: TripStore, to: TripStore): Promise<number> {
   const existing = new Map((await to.list()).map((t) => [t.id, t.updatedAt]));
-  let copied = 0;
-  for (const t of await from.list()) {
+  const missing = (await from.list()).filter((t) => {
     const theirs = existing.get(t.id);
-    if (theirs && theirs >= t.updatedAt) continue;
-    const trip = await from.get(t.id);
-    if (!trip) continue;
-    await to.put(trip);
-    copied++;
+    return !theirs || theirs < t.updatedAt;
+  });
+  let copied = 0;
+  for (let i = 0; i < missing.length; i += DOWNLOADS) {
+    const trips = await Promise.all(missing.slice(i, i + DOWNLOADS).map((t) => from.get(t.id)));
+    // Saved one by one: two new files at once could each create the folder on Drive.
+    for (const trip of trips) {
+      if (!trip) continue;
+      await to.put(trip);
+      copied++;
+    }
   }
   return copied;
 }
