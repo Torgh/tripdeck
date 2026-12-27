@@ -1,4 +1,4 @@
-<h1><img src="public/icon.svg" alt="" width="40" height="40" align="center"> TripDeck</h1>
+<h1><img src="public/icon.svg" alt="" width="40" height="40" align="center"> TripDeck <a href="https://github.com/sponsors/Torgh"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/sponsor-dark.svg"><img src="docs/sponsor.svg" alt="Sponsor TripDeck" width="96" height="28" align="right"></picture></a></h1>
 
 **See your whole trip at once – and plan it together with Claude or ChatGPT.** Every day is a column, every place a card, and the map keeps up as you drag them around. TripDeck works out the travel times, tells you when a plan won't work, and comes along on your phone, offline.
 
@@ -96,6 +96,10 @@ Do not expose this app to the internet as-is.
 ## Disclaimer
 
 The dive-safety checks follow DAN's published, conservative guidance. They are planning hints only and **not a substitute for your dive computer, your training or medical advice**. Place data comes from OpenStreetMap or Google and may be out of date, so check opening hours and prices before you go.
+
+## Support TripDeck
+
+TripDeck is free and open source. If it made a trip of yours easier, you can [sponsor its development](https://github.com/sponsors/Torgh). A star or a [bug report](https://github.com/Torgh/tripdeck/issues) helps too.
 
 ## License
 
