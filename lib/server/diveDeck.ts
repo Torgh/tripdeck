@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { DiveDeckPlan, DiveDeckTrip } from "../diveDeck";
 import { thinProfile } from "../diveLog";
+import type { Lang } from "../i18n";
 import type { DiveLogEntry } from "../types";
 import { isLocalUrl } from "../types";
 import { readConfig } from "./config";
@@ -55,6 +56,7 @@ const loggedSchema = z.object({
   site: z.string().nullish(),
   maxDepthM: z.number().nullish(),
   durationMin: z.number().nullish(),
+  deco: z.boolean().nullish(),
 });
 const tripSchema = z.object({
   own: z.boolean().optional(),
@@ -68,6 +70,7 @@ const tripSchema = z.object({
       gas: z.string().nullish(),
       dives: z.number().nullish(),
       verdict: z.object({ status: z.enum(["ready", "check"]), summary: text, savedAt: z.string() }).nullish(),
+      check: z.object({ status: z.enum(["ready", "check"]).nullable(), reasons: z.array(text) }).nullish(),
       prep: z.object({ markdown: text, savedAt: z.string() }).nullish(),
       siteInfo: z.object({ lat: z.number().nullish(), lng: z.number().nullish() }).nullish(),
       logged: z.array(loggedSchema).default([]),
@@ -101,8 +104,8 @@ async function profileOf(diveId: string): Promise<[number, number][] | undefined
 }
 
 /** DiveDeck's copy of the trip; undefined when it has none. `withProfile`: the dives whose profile is here already. */
-export async function diveDeckTrip(tripId: string, withProfile: string[]): Promise<DiveDeckTrip | undefined> {
-  const { status, json } = await ask(`/api/trips/${encodeURIComponent(tripId)}`);
+export async function diveDeckTrip(tripId: string, withProfile: string[], lang: Lang = "en"): Promise<DiveDeckTrip | undefined> {
+  const { status, json } = await ask(`/api/trips/${encodeURIComponent(tripId)}?lang=${lang}`);
   if (status === 404) return undefined;
   const parsed = tripSchema.safeParse(json);
   if (status !== 200 || !parsed.success) throw new HttpError(502, "DiveDeck answered with something TripDeck does not understand.", "diveDeckOld");
@@ -113,7 +116,7 @@ export async function diveDeckTrip(tripId: string, withProfile: string[]): Promi
   for (const { date } of trip.dives) if (date) perDay.set(date, (perDay.get(date) ?? 0) + 1);
   const have = new Set(withProfile);
   const dives = await Promise.all(
-    trip.dives.map(async ({ siteInfo, logged, loggedThatDay, verdict, prep, ...card }) => {
+    trip.dives.map(async ({ siteInfo, logged, loggedThatDay, verdict, check, prep, ...card }) => {
       // Not linked to a card yet, but there is only one it can be.
       const mine = logged.length ? logged : card.date && perDay.get(card.date) === 1 ? loggedThatDay : [];
       const log = await Promise.all(
@@ -123,7 +126,7 @@ export async function diveDeckTrip(tripId: string, withProfile: string[]): Promi
             : [
                 (async (): Promise<DiveLogEntry> => {
                   const profile = have.has(d.id) ? undefined : await profileOf(d.id);
-                  return known({ id: d.id, start: clock(d.start), site: d.site, maxDepthM: d.maxDepthM!, durationMin: Math.round(d.durationMin!), profile }) as DiveLogEntry;
+                  return known({ id: d.id, start: clock(d.start), site: d.site, maxDepthM: d.maxDepthM!, durationMin: Math.round(d.durationMin!), deco: d.deco || undefined, profile }) as DiveLogEntry;
                 })(),
               ],
         ),
@@ -131,6 +134,7 @@ export async function diveDeckTrip(tripId: string, withProfile: string[]): Promi
       return {
         ...known(card),
         ...(verdict ? { verdict } : {}),
+        ...(check?.status ? { check: { status: check.status, reasons: check.reasons } } : {}),
         ...(prep ? { prep } : {}),
         ...(siteInfo?.lat != null && siteInfo.lng != null ? { at: { lat: siteInfo.lat, lng: siteInfo.lng } } : {}),
         logged: log,

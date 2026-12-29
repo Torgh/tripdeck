@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { diveDeckTrip, sendPlan, sendTick } from "@/lib/server/diveDeck";
-import { assertLocal, handle, readBody } from "@/lib/server/http";
+import { assertLocal, handle, langSchema, readBody } from "@/lib/server/http";
 
 type Ctx = { params: Promise<{ tripId: string }> };
 
@@ -32,6 +32,8 @@ const planSchema = z.object({
 });
 
 const schema = z.object({
+  /** What DiveDeck writes itself comes in the app's language. */
+  lang: langSchema,
   /** Dives whose profile the trip has already. */
   profiles: z.array(short).max(500).default([]),
   /** The trip's dives, when they changed since they were last sent. */
@@ -44,9 +46,9 @@ const schema = z.object({
 export const POST = handle(async (req, { params }: Ctx) => {
   assertLocal(req);
   const { tripId } = await params;
-  const { profiles, plan, ticks } = await readBody(req, schema);
+  const { profiles, plan, ticks, lang } = await readBody(req, schema);
   // Read before the new cards arrive: a preparation made there is measured against the cards it was made for.
-  const trip = await diveDeckTrip(tripId, profiles);
+  const trip = await diveDeckTrip(tripId, profiles, lang);
   for (const tick of ticks) await sendTick(tripId, tick);
   const sent = plan ? await sendPlan(tripId, plan) : undefined;
   return { trip: trip ?? null, sent };

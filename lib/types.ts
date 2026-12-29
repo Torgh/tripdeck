@@ -70,6 +70,8 @@ export interface DivePrep {
    */
   details?: string;
   updatedAt: string;
+  /** DiveDeck's first check, from the dive log alone: no companion has prepared this dive yet. */
+  first?: true;
   /** What the card said when it was made: a later change makes it out of date (lib/divePrep.ts). */
   basis?: DivePrepBasis;
 }
@@ -98,6 +100,8 @@ export interface DiveLogEntry {
   site?: string;
   maxDepthM: number;
   durationMin: number;
+  /** With decompression stops: 24 h before flying. */
+  deco?: boolean;
   /** A few dozen points of the profile: minutes from the start, metres deep. */
   profile?: [number, number][];
 }

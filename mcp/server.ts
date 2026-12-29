@@ -254,7 +254,8 @@ function itemLine(trip: Trip, item: Item, fullNotes = false): string {
     if (item.dive.endedAt) bits.push(`really ended ${item.dive.endedAt}`);
     const changed = prepChanges(trip, item);
     if (changed.length) bits.push(`⚠️ prepared for an older plan (changed: ${changed.join(", ")})`);
-    if (prep) bits.push(`dive prep: ${DIVE_PREP_LABEL[prep.status].toLowerCase()} – ${prep.summary}${prep.url ? ` (${prep.url})` : ""}${prep.details ? " · full text saved" : " · no full text (details) yet"}`);
+    if (prep?.first) bits.push(`only DiveDeck's first check from the log: ${prep.status === "ready" ? "nothing against it" : prep.summary} – not prepared yet`);
+    else if (prep) bits.push(`dive prep: ${DIVE_PREP_LABEL[prep.status].toLowerCase()} – ${prep.summary}${prep.url ? ` (${prep.url})` : ""}${prep.details ? " · full text saved" : " · no full text (details) yet"}`);
   }
   if (item.transport) {
     const to = item.transport.toLocation;
@@ -2171,6 +2172,7 @@ server.registerTool(
             duration_min: z.number().positive().max(1440),
             start: hhmm.optional().describe("HH:MM it went down, local time"),
             site: z.string().max(120).optional(),
+            deco: z.boolean().optional().describe("With decompression stops: then 24 h before flying"),
             divedeck_id: z.string().max(100).optional().describe("The dive's id in DiveDeck, when it is from there"),
             profile: z
               .array(z.tuple([z.number().min(0), z.number().min(0)]))
@@ -2195,6 +2197,7 @@ server.registerTool(
         ...(d.site?.trim() ? { site: d.site.trim() } : {}),
         maxDepthM: d.max_depth_m,
         durationMin: Math.round(d.duration_min),
+        ...(d.deco ? { deco: true } : {}),
         ...(d.profile?.length ? { profile: thinProfile(d.profile) } : {}),
       }));
       return { ...t, items: { ...t.items, [item.id]: { ...item, dive: { ...item.dive, log: log.length ? log : undefined } } } };

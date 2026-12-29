@@ -1011,6 +1011,8 @@ export const pl: Messages = {
   },
   divePrep: {
     ready: "Przygotowane", check: "Sprawdź przygotowanie",
+    firstReady: "Wstępnie w porządku",
+    firstNote: "Wstępna ocena z dziennika nurkowań, jeszcze bez kompana.",
     outdated: "Przygotowane do starszego planu",
     changed: "Od tego czasu zmieniło się na karcie: {parts}. Przygotuj nurkowanie jeszcze raz.",
     date: "data",

@@ -966,6 +966,8 @@ export const en = {
   },
   divePrep: {
     ready: "Prepared", check: "Check prep",
+    firstReady: "First check fine",
+    firstNote: "A first check from your dive log, made without the companion.",
     outdated: "Prepared for an older plan",
     changed: "Changed on the card since: {parts}. Prepare the dive again.",
     date: "date",

@@ -3,6 +3,7 @@
 import { StatusChip } from "./StatusChip";
 import Link from "next/link";
 import { useEffect, useMemo, type ReactNode } from "react";
+import { prepLabel } from "@/lib/divePrep";
 import { computeClockNotes, mergeIssues } from "@/lib/clock";
 import { computeDiveWarnings } from "@/lib/diveSafety";
 import { focusItems, mercatorAspect } from "@/lib/geo";
@@ -363,7 +364,7 @@ function ItemDetails({ item, show }: { item: Item; show: PrintOptions }) {
         .filter(Boolean)
         .join(" · "),
     );
-    if (d.prep) bits.push(`${DIVE_PREP_ICON[d.prep.status]} ${t(`divePrep.${d.prep.status}`)}: ${d.prep.summary}`);
+    if (d.prep) bits.push(`${DIVE_PREP_ICON[d.prep.status]} ${[t(prepLabel(d.prep)), d.prep.summary].filter(Boolean).join(": ")}`);
     // The whole preparation, so the paper copy has it without DiveDeck.
     if (d.prep?.details) bits.push(d.prep.details);
   }

@@ -21,6 +21,8 @@ export interface DiveDeckCard {
   gas?: string;
   dives?: number;
   verdict?: { status: DivePrep["status"]; summary: string; savedAt: string };
+  /** Its first check from the log, for a card without a verdict. */
+  check?: { status: DivePrep["status"]; reasons: string[] };
   prep?: { markdown: string; savedAt: string };
   /** The dive site's position. */
   at?: { lat: number; lng: number };
@@ -130,9 +132,11 @@ const taskId = (id: string) => `divedeck-${id}`;
 
 function withPrep(trip: Trip, item: Item, card: DiveDeckCard, snap: DiveDeckTrip): DivePrep | undefined {
   const old = item.dive?.prep;
-  if (!card.verdict) return old;
-  const savedAt = card.prep && card.prep.savedAt > card.verdict.savedAt ? card.prep.savedAt : card.verdict.savedAt;
-  if ((old && old.updatedAt >= savedAt) || (item.dive?.prepRemovedAt ?? "") >= savedAt) return old;
+  const byLog = !card.verdict && card.check && (!old || old.first) && !item.dive?.prepRemovedAt ? card.check : undefined;
+  if (!card.verdict && !byLog) return old;
+  const savedAt = !card.verdict ? "" : card.prep && card.prep.savedAt > card.verdict.savedAt ? card.prep.savedAt : card.verdict.savedAt;
+  // A first check gives way to any verdict.
+  if (!byLog && ((old && !old.first && old.updatedAt >= savedAt) || (item.dive?.prepRemovedAt ?? "") >= savedAt)) return old;
   const flight = card.date
     ? snap.flights
         .map((f) => [f.date, f.time].filter(Boolean).join(" "))
@@ -142,9 +146,14 @@ function withPrep(trip: Trip, item: Item, card: DiveDeckCard, snap: DiveDeckTrip
   const basis = { date: card.date, startTime: card.startTime, site: card.site, maxDepthM: card.maxDepthM, gas: card.gas, dives: card.dives, flight };
   // The card as DiveDeck had it: a change made here since then shows. Without a date it knows nothing of the plan.
   const known = card.date ? Object.fromEntries(Object.entries(basis).filter(([, v]) => v !== undefined)) : prepBasis(trip, item);
+  if (!card.verdict) {
+    const { status, reasons } = byLog!;
+    const first: DivePrep = { status, summary: reasons.join(" "), url: `${snap.url}#card-${item.id}`, updatedAt: old?.updatedAt ?? new Date().toISOString(), first: true, basis: known };
+    return old && equal(first, old) ? old : { ...first, updatedAt: new Date().toISOString() };
+  }
   return {
     status: card.verdict.status,
-    summary: card.verdict.summary || old?.summary || "",
+    summary: card.verdict.summary || (old?.first ? "" : old?.summary) || "",
     url: `${snap.url}#card-${item.id}`,
     details: card.prep ? plainText(card.prep.markdown) || undefined : old?.details,
     updatedAt: savedAt,

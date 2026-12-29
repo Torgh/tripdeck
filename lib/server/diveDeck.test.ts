@@ -34,10 +34,11 @@ const theirs = {
       startTime: null,
       facts: { anything: 1 },
       verdict: { status: "ready", summary: "Fine", savedAt: "2027-01-02" },
+      check: { status: "check", reasons: ["Too deep."] },
       prep: null,
       siteInfo: { name: "Sail Rock", lat: 9.94, lng: 99.99 },
       logged: [],
-      loggedThatDay: [{ id: "x", seq: 9, start: "2027-01-26T09:12:00", site: null, maxDepthM: 28.4, durationMin: 46.7, score: 8 }],
+      loggedThatDay: [{ id: "x", seq: 9, start: "2027-01-26T09:12:00", site: null, maxDepthM: 28.4, durationMin: 46.7, score: 8, deco: true }],
     },
   ],
   todos: [{ id: "t1", text: "Ask", done: false, by: "diver" }],
@@ -91,8 +92,9 @@ describe("the connection with DiveDeck", () => {
         itemId: "d",
         date: "2027-01-26",
         verdict: theirs.dives[0].verdict,
+        check: theirs.dives[0].check,
         at: { lat: 9.94, lng: 99.99 },
-        logged: [{ id: "x", start: "09:12", maxDepthM: 28.4, durationMin: 47, profile: [[0, 0], [20, 28.4]] }],
+        logged: [{ id: "x", start: "09:12", maxDepthM: 28.4, durationMin: 47, deco: true, profile: [[0, 0], [20, 28.4]] }],
       },
     ]);
     calls.length = 0;

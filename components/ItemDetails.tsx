@@ -14,9 +14,9 @@ import { useLang, useT } from "@/lib/useLang";
 import { voucherUrl } from "@/lib/useVouchers";
 import type { VoucherInfo } from "@/lib/vouchers";
 import { CopyButton } from "./CopyButton";
-import { prepChanges } from "@/lib/divePrep";
+import { prepChanges, prepLabel } from "@/lib/divePrep";
 import { DiveLog, hasDiveLog } from "./DiveLog";
-import { PrepOutdated } from "./DivePrep";
+import { PrepFirstNote, PrepOutdated } from "./DivePrep";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { StatusChip } from "./StatusChip";
@@ -336,8 +336,9 @@ function Details({
       )}
 
       {prep && (
-        <Section title={t(`divePrep.${prep.status}`)}>
-          <p className="item-view-notes">{prep.summary}</p>
+        <Section title={t(prepLabel(prep))}>
+          {prep.summary && <p className="item-view-notes">{prep.summary}</p>}
+          <PrepFirstNote prep={prep} />
           <PrepOutdated changes={prepChanges(trip, item)} />
           {prep.details && (
             <details>

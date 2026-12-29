@@ -48,6 +48,26 @@ describe("what comes from DiveDeck", () => {
     expect(prepChanges(t, t.items.d)).toEqual(["maxDepthM"]);
   });
 
+  it("shows the first check until there is a verdict, and only once", () => {
+    const check = { status: "check" as const, reasons: ["Too deep.", "No nitrox card."] };
+    const { trip: t } = applyDiveDeck(trip(), snap([card({ check })]));
+    expect(t.items.d.dive!.prep).toMatchObject({ status: "check", summary: "Too deep. No nitrox card.", first: true });
+    expect(applyDiveDeck(t, snap([card({ check })])).trip).toBe(t);
+    expect(applyDiveDeck(t, snap([card({ check: { status: "ready", reasons: [] } })])).trip.items.d.dive!.prep).toMatchObject({ status: "ready", summary: "", first: true });
+    const { prep } = applyDiveDeck(t, snap([card({ check, verdict: { ...verdict, savedAt: "2020-01-01" } })])).trip.items.d.dive!;
+    expect(prep).toMatchObject({ status: "ready", summary: "Good to go" });
+    expect(prep).not.toHaveProperty("first");
+  });
+
+  it("leaves a companion's preparation, and a card it was taken off, without a first check", () => {
+    const check = { status: "ready" as const, reasons: [] };
+    const t = trip();
+    t.items.d = { ...dive, dive: { ...dive.dive!, prepRemovedAt: "2026-05-03T00:00:00Z" } };
+    expect(applyDiveDeck(t, snap([card({ check })])).trip).toBe(t);
+    t.items.d = { ...dive, dive: { ...dive.dive!, prep: { status: "check", summary: "Ask", updatedAt: "2026-05-04T00:00:00Z" } } };
+    expect(applyDiveDeck(t, snap([card({ check })])).trip).toBe(t);
+  });
+
   it("does not bring back an older preparation or one taken off the card", () => {
     const t = trip();
     t.items.d = { ...dive, dive: { ...dive.dive!, prepRemovedAt: "2026-05-03T00:00:00Z" } };

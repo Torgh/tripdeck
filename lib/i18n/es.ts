@@ -976,6 +976,8 @@ export const es: Messages = {
   },
   divePrep: {
     ready: "Preparada", check: "Revisar preparación",
+    firstReady: "Primera revisión correcta",
+    firstNote: "Una primera revisión con tu bitácora, aún sin el compañero.",
     outdated: "Preparado para un plan anterior",
     changed: "Ha cambiado en la tarjeta desde entonces: {parts}. Vuelve a preparar la inmersión.",
     date: "fecha",

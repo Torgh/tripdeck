@@ -160,7 +160,7 @@ export function auditTrip(trip: Trip, timelines: DayTimeline[]): Finding[] {
         fix: "prepare the dive again (DiveDeck) and save_dive_prep",
       });
     }
-    if (d !== undefined && item.dive?.prep && !item.dive.prep.details?.trim()) {
+    if (d !== undefined && item.dive?.prep && !item.dive.prep.first && !item.dive.prep.details?.trim()) {
       out.push({
         level: "check",
         kind: "dive",
