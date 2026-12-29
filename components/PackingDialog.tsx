@@ -68,15 +68,19 @@ export function PackingDialog({ trip, onEdit, onClose }: { trip: Trip; /** Opens
                 <input type="checkbox" checked={!!item.done} onChange={(e) => save([{ ...item, done: e.target.checked }])} />
                 <span>
                   {packLabel(item, trip, lang)}
+                  {item.diveDeck && <span className="small muted"> · {t("todoDialog.fromDiveDeck")}</span>}
                   {(item.cabin || (item.who && trip.travellers?.[item.who])) && (
                     <span className="small muted"> · {[item.who && trip.travellers?.[item.who]?.name, item.cabin && t("packing.cabinBag")].filter(Boolean).join(" · ")}</span>
                   )}
                 </span>
               </label>
               <WeightButton item={item} name={packLabel(item, trip, lang)} open={weighing === item.id} onToggle={() => setWeighing(weighing === item.id ? undefined : item.id)} />
-              <button className="icon-btn" aria-label={t("packing.remove", { item: packLabel(item, trip, lang) })} onClick={() => remove(item)}>
-                <Icon name="close" size={14} />
-              </button>
+              {/* Gear from DiveDeck is taken off its set there; removed here it would only come back. */}
+              {!item.diveDeck && (
+                <button className="icon-btn" aria-label={t("packing.remove", { item: packLabel(item, trip, lang) })} onClick={() => remove(item)}>
+                  <Icon name="close" size={14} />
+                </button>
+              )}
             </div>
             {weighing === item.id && <WeightFields trip={trip} item={item} onSave={(next) => save([next])} />}
             </Fragment>

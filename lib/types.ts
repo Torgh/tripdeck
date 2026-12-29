@@ -575,6 +575,8 @@ export interface PackItem {
   cabin?: boolean;
   /** The traveller (id) whose bag it is in. */
   who?: string;
+  /** From the diver's gear in DiveDeck: as it was last seen there. */
+  diveDeck?: { done: boolean; weightG?: number };
 }
 
 /** Something to do before the trip that no card or entry rule asks for: "buy a SIM card". */

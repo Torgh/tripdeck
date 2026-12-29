@@ -77,6 +77,24 @@ describe("what comes from DiveDeck", () => {
     expect(applyDiveDeck(t, snap([card({ verdict })])).trip).toBe(t);
   });
 
+  it("puts the diver's gear on the packing list with its weight, and sends ticks back", () => {
+    const bag = [{ id: "wing", name: "Wing", weightKg: 4.2, packed: false }, { id: "fins", name: "Fins", packed: true }];
+    const t = trip();
+    t.packing = { a: { id: "a", label: "Book", group: "other" } };
+    const { trip: one, packed } = applyDiveDeck(t, snap([card()], { bag }));
+    expect(packed).toEqual([]);
+    expect(Object.keys(one.packing!)).toEqual(["a", "divedeck-wing", "divedeck-fins"]);
+    expect(one.packing!["divedeck-wing"]).toMatchObject({ label: "Wing", group: "dive", weightG: 4200, done: false });
+    expect(applyDiveDeck(one, snap([card()], { bag })).trip).toBe(one);
+    // Ticked, weighed and put in the cabin bag here.
+    const mine = { ...one, packing: { ...one.packing, "divedeck-wing": { ...one.packing!["divedeck-wing"], done: true, weightG: 4500, cabin: true } } };
+    const two = applyDiveDeck(mine, snap([card()], { bag: [{ ...bag[0], weightKg: 4 }] }));
+    expect(two.packed).toEqual([{ name: "Wing", done: true }]);
+    expect(two.trip.packing).toEqual({ a: t.packing.a, "divedeck-wing": expect.objectContaining({ done: true, weightG: 4500, cabin: true }) });
+    // An older DiveDeck says nothing about gear.
+    expect(applyDiveDeck(one, snap([card()])).trip).toBe(one);
+  });
+
   it("fills in the site's position only where there is none", () => {
     const at = { lat: 10.2, lng: 99.9 };
     expect(applyDiveDeck(trip(), snap([card({ at })])).trip.items.d.dive!.siteLocation).toEqual(at);

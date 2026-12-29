@@ -4,7 +4,7 @@ import { haversineM } from "./geo";
 import { tripDayDate } from "./itinerary";
 import { equal } from "./merge";
 import { dayDate, isoDate } from "./time";
-import { diveGas, type DiveDetails, type DiveLogEntry, type DivePrep, type Item, type Trip, type TripTask } from "./types";
+import { diveGas, type DiveDetails, type DiveLogEntry, type DivePrep, type Item, type PackItem, type Trip, type TripTask } from "./types";
 
 /**
  * The optional connection with DiveDeck on the same computer: what TripDeck reads from it and sends to
@@ -35,6 +35,8 @@ export interface DiveDeckTrip {
   url: string;
   dives: DiveDeckCard[];
   todos: { id: string; text: string; done: boolean }[];
+  /** The diver's own gear for this trip. */
+  bag?: { id: string; name: string; weightKg?: number; packed: boolean }[];
   flights: { date: string; time?: string }[];
   emergency?: { chamber?: string; chamberPhone?: string; danPhone?: string; source?: string; savedAt: string };
 }
@@ -178,7 +180,7 @@ function withLog(dive: DiveDetails, card: DiveDeckCard): DiveLogEntry[] | undefi
  * dives as logged, its to-dos and the diving contacts – and the ticks to send back: made here since
  * DiveDeck's list was last seen. The very same trip when there is nothing new.
  */
-export function applyDiveDeck(trip: Trip, snap: DiveDeckTrip): { trip: Trip; ticks: { id: string; done: boolean }[] } {
+export function applyDiveDeck(trip: Trip, snap: DiveDeckTrip): { trip: Trip; ticks: { id: string; done: boolean }[]; packed: { name: string; done: boolean }[] } {
   let next = trip;
   for (const card of snap.dives) {
     const item = trip.items[card.itemId];
@@ -206,6 +208,25 @@ export function applyDiveDeck(trip: Trip, snap: DiveDeckTrip): { trip: Trip; tic
   }
   if (!equal(tasks, trip.tasks ?? {})) next = { ...next, tasks };
 
+  // An older DiveDeck sends no gear: what is on the list stays.
+  const packed: { name: string; done: boolean }[] = [];
+  if (snap.bag) {
+    const packing: Record<string, PackItem> = Object.fromEntries(Object.entries(trip.packing ?? {}).filter(([, p]) => !p.diveDeck));
+    for (const gear of snap.bag) {
+      const id = taskId(gear.id);
+      const old = trip.packing?.[id];
+      const tickedHere = !!old?.diveDeck && !!old.done !== old.diveDeck.done && !!old.done !== gear.packed;
+      if (tickedHere) packed.push({ name: gear.name, done: !!old.done });
+      const weightG = gear.weightKg ? Math.round(gear.weightKg * 1000) : undefined;
+      // A weight changed here is the traveller's own.
+      const own = old?.diveDeck && old.weightG !== old.diveDeck.weightG;
+      const { weightG: _weight, ...kept } = old ?? { id, group: "dive" as const };
+      const weight = own ? old.weightG : weightG;
+      packing[id] = { ...kept, label: gear.name, done: tickedHere ? !!old.done : gear.packed, ...(weight ? { weightG: weight } : {}), diveDeck: { done: gear.packed, ...(weightG ? { weightG } : {}) } };
+    }
+    if (!equal(packing, trip.packing ?? {})) next = { ...next, packing };
+  }
+
   const { emergency } = snap;
   if (emergency) {
     const diving = { ...trip.emergency?.diving };
@@ -223,5 +244,5 @@ export function applyDiveDeck(trip: Trip, snap: DiveDeckTrip): { trip: Trip; tic
       next = { ...next, emergency: { ...next.emergency, diving: { ...diving, sources: diving.sources ?? source, checkedAt: diving.checkedAt ?? emergency.savedAt } } };
     }
   }
-  return { trip: next, ticks };
+  return { trip: next, ticks, packed };
 }

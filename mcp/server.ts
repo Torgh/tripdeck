@@ -497,7 +497,7 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
   lines.push(...entryLines(trip));
   lines.push(...emergencyLines(trip));
   const packing = Object.values(trip.packing ?? {});
-  if (packing.length) lines.push("## Packing list", ...packing.map((p) => `- ${p.done ? "☑️" : "☐"} ${packLabel(p, trip, "en")}${packBits(trip, p)} [${p.id}]`), ...bagLines(trip), "");
+  if (packing.length) lines.push("## Packing list", ...packing.map((p) => `- ${p.done ? "☑️" : "☐"} ${packLabel(p, trip, "en")}${p.diveDeck ? " · from DiveDeck" : ""}${packBits(trip, p)} [${p.id}]`), ...bagLines(trip), "");
   const journal = trip.days.flatMap((d, i) => (trip.journal?.[d.id] ? [`- Day ${i + 1}: ${trip.journal[d.id].note.replace(/\s+/g, " ")}`] : []));
   if (journal.length) lines.push("## Journal", ...journal, "");
   const nights = nightsOf(trip);
@@ -2039,7 +2039,10 @@ server.registerTool(
       }
       for (const id of a.tick ?? []) packing[id] = { ...packing[id], done: true };
       for (const id of a.untick ?? []) packing[id] = { ...packing[id], done: false };
-      for (const id of a.remove ?? []) delete packing[id];
+      for (const id of a.remove ?? []) {
+        if (packing[id].diveDeck) throw new HttpError(400, `"${packing[id].label}" comes from the gear set in DiveDeck: take it off the set there.`);
+        delete packing[id];
+      }
       for (const s of a.set ?? []) if (packing[s.id]) packing[s.id] = { ...packing[s.id], ...details(s) };
       for (const { label, group, ...more } of a.add ?? []) {
         const id = ops.newId();

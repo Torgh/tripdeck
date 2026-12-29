@@ -78,6 +78,7 @@ const tripSchema = z.object({
     }),
   ),
   todos: z.array(z.object({ id: z.string(), text, done: z.boolean() })).default([]),
+  bag: z.array(z.object({ id: z.string(), name: text, weightKg: z.number().nullish(), packed: z.boolean() })).optional(),
   flights: z.array(z.object({ date: z.string(), time: z.string().nullish() })).default([]),
   emergency: z
     .object({
@@ -145,6 +146,7 @@ export async function diveDeckTrip(tripId: string, withProfile: string[], lang: 
     url: `${diveDeckUrl()}/trips/${encodeURIComponent(tripId)}`,
     dives,
     todos: trip.todos,
+    ...(trip.bag ? { bag: trip.bag.map(known) } : {}),
     flights: trip.flights.map(known),
     ...(trip.emergency ? { emergency: known(trip.emergency) } : {}),
   } as DiveDeckTrip;
@@ -160,6 +162,11 @@ export async function sendPlan(tripId: string, plan: DiveDeckPlan): Promise<bool
 
 export async function sendTick(tripId: string, todo: { id: string; done: boolean }): Promise<void> {
   await ask(`/api/trips/${encodeURIComponent(tripId)}/todos`, { method: "PATCH", body: todo });
+}
+
+/** Ticks a piece of gear off DiveDeck's packing list, which knows it by its name. */
+export async function sendPacked(tripId: string, gear: { name: string; done: boolean }): Promise<void> {
+  await ask(`/api/trips/${encodeURIComponent(tripId)}/packed`, { method: "PUT", body: { key: `set:${gear.name}`, done: gear.done } });
 }
 
 /** Whether DiveDeck answers at the address in the settings. */

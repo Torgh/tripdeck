@@ -102,6 +102,11 @@ describe("the connection with DiveDeck", () => {
     expect(calls.map((c) => c.path)).toEqual(["/api/trips/t1"]);
   });
 
+  it("ticks gear off by its name", async () => {
+    await post({ packed: [{ name: "Wing", done: true }] });
+    expect(calls).toContainEqual({ method: "PUT", path: "/api/trips/t1/packed", body: { key: "set:Wing", done: true } });
+  });
+
   it("reads before it sends, and tells a DiveDeck that cannot take dives", async () => {
     const plan = { name: "Thailand", flights: [], dives: [{ itemId: "d", title: "Sail Rock" }] };
     expect((await post({ plan, ticks: [{ id: "t1", done: true }] }))[1].sent).toBe(true);

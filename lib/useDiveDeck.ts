@@ -47,9 +47,9 @@ async function exchange(tripId: string): Promise<void> {
   // The trip may have changed meanwhile.
   const now = useStore.getState().trips[tripId];
   if (!answer.trip || !now) return;
-  const { trip: next, ticks } = applyDiveDeck(now, answer.trip);
+  const { trip: next, ticks, packed } = applyDiveDeck(now, answer.trip);
   if (next !== now) useStore.getState().saveTrip(touch(next));
-  if (ticks.length) await postJSON(`/api/divedeck/${encodeURIComponent(tripId)}`, { profiles, ticks });
+  if (ticks.length || packed.length) await postJSON(`/api/divedeck/${encodeURIComponent(tripId)}`, { profiles, ticks, packed });
 }
 
 /** Keeps the open trip and DiveDeck on this computer in step, when the connection is on in the settings. */
