@@ -1056,6 +1056,7 @@ export const en = {
     medical: "Medicines and allergies",
     medicalHint: "e.g. allergic to penicillin, blood group, medicines taken",
     notFilled: "Not filled in",
+    healthUnread: "Could not read your relatives and health notes. Close the card and open it again.",
     healthFailed: "Could not save it on this phone. Try again.",
     phone: "Phone",
     badPhone: "Write a phone number, e.g. +48 123 456 789",

@@ -40,6 +40,8 @@ test("medicines typed into the emergency card stay out of the trip", async ({ pa
   await card.getByRole("button", { name: "Edit: Relatives and health" }).click();
   await card.getByLabel("Medicines and allergies").fill("allergic to penicillin");
   await card.getByRole("button", { name: "Save", exact: true }).click();
+  // The field's own text counts as the card's: it closes only once the note is on the phone.
+  await expect(card.getByLabel("Medicines and allergies")).toBeHidden();
   await expect(card).toContainText("allergic to penicillin");
 
   // Still there after a restart, and in none of the places that sync or export.

@@ -570,7 +570,7 @@ function DayColumn(
   const person = split ? picked : undefined;
   const mine = tl && dayFor(tl, person);
   const located = day.itemIds.filter((id) => trip.items[id]?.location).length;
-  const fixed = fixedDayStart(tl);
+  const fixed = fixedDayStart(mine);
   const travel = mine && Math.round(mine.travelMin) > 0 ? formatDuration(mine.travelMin, lang) : "";
 
   // Kept in place while a card is dragged: without them the list would jump up and leave the card behind the cursor.

@@ -1101,6 +1101,7 @@ export const pl: Messages = {
     medical: "Leki i alergie",
     medicalHint: "np. uczulenie na penicylinę, grupa krwi, przyjmowane leki",
     notFilled: "Nie uzupełniono",
+    healthUnread: "Nie udało się odczytać danych o bliskich i zdrowiu. Zamknij kartę i otwórz ją ponownie.",
     healthFailed: "Nie udało się zapisać w tym telefonie. Spróbuj ponownie.",
     phone: "Telefon",
     badPhone: "Wpisz numer telefonu, np. +48 123 456 789",

@@ -209,9 +209,17 @@ function HealthSection() {
   const [draft, setDraft] = useState<Health>();
   const [error, setError] = useState<string>();
   useEffect(() => {
-    void loadHealth().then(setHealth);
+    loadHealth().then(setHealth, () => setError(t("emergency.healthUnread")));
+  // Read once, when the card opens.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  if (!health) return null;
+  if (!health) {
+    return error ? (
+      <div className="issue warn" role="alert">
+        <Icon name="warn" size={14} /> {error}
+      </div>
+    ) : null;
+  }
   const save = () => {
     const phone = draft?.relativePhone?.trim();
     if (phone && !PHONE_NUMBER.test(phone)) return setError(t("emergency.badPhone"));

@@ -18,8 +18,11 @@ export async function loadHealth(): Promise<Health> {
   try {
     const { data } = await Filesystem.readFile({ path: PATH, directory: Directory.Data, encoding: Encoding.UTF8 });
     return JSON.parse(String(data)) as Health;
-  } catch {
-    return {}; // nothing written yet
+  } catch (err) {
+    // Nothing written yet. Any other failure must not look like an empty note, to be written over.
+    const { code, message } = err as { code?: string; message?: string };
+    if (code === "OS-PLUG-FILE-0008" || message === "File does not exist.") return {};
+    throw err;
   }
 }
 

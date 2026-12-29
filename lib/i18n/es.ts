@@ -1066,6 +1066,7 @@ export const es: Messages = {
     medical: "Medicamentos y alergias",
     medicalHint: "p. ej. alergia a la penicilina, grupo sanguíneo, medicación",
     notFilled: "Sin completar",
+    healthUnread: "No se pudieron leer los datos de familiares y salud. Cierra la tarjeta y ábrela de nuevo.",
     healthFailed: "No se pudo guardar en este teléfono. Inténtalo de nuevo.",
     phone: "Teléfono",
     badPhone: "Escribe un número de teléfono, p. ej. +48 123 456 789",
