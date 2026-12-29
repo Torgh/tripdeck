@@ -1,5 +1,6 @@
 import { HttpError } from "./server/errors";
 import { nanoid } from "nanoid";
+import { orderLanes, waysOf } from "./participants";
 import { computeTripTimeline } from "./timeline";
 import { IDEAS, type ContainerId, type Day, type Item, type TravelMode, type Trip } from "./types";
 import { handOverBooking } from "./sharedBooking";
@@ -98,10 +99,10 @@ export function setDayCount(trip: Trip, count: number): Trip {
 /**
  * A new trip with the same plan: places, days, times and notes, with its dates open. What belongs to
  * the old one stays behind – booking numbers and statuses, payments, the entry check, a diver's
- * preparation, expenses and timetables. Providers, links and prices stay, as a guide.
+ * preparation, expenses, insurance policies and timetables. Providers, links and prices stay, as a guide.
  */
 export function copyTrip(trip: Trip, name: string): Trip {
-  const { startDate: _s, timing: _t, entry: _e, expenses: _x, journal: _j, mergedFrom: _m, ...plan } = structuredClone(trip);
+  const { startDate: _s, timing: _t, entry: _e, expenses: _x, journal: _j, mergedFrom: _m, emergency, ...plan } = structuredClone(trip);
   const items = Object.fromEntries(
     Object.values(plan.items).map((item) => {
       const next: Item = { ...item };
@@ -126,8 +127,13 @@ export function copyTrip(trip: Trip, name: string): Trip {
   );
   // The same things to pack, none of them packed yet.
   const packing = plan.packing && Object.fromEntries(Object.values(plan.packing).map(({ done: _done, ...p }) => [p.id, p]));
-  return { ...plan, items, legs, ...(packing ? { packing } : {}), id: newId(), name, updatedAt: new Date().toISOString() };
+  // Emergency numbers are the country's; the policies were for the old dates.
+  const numbers = emergency && { ...(emergency.countries && { countries: emergency.countries }), ...(emergency.diving && { diving: emergency.diving }) };
+  return { ...plan, items, legs, ...(numbers && Object.keys(numbers).length ? { emergency: numbers } : {}), ...(packing ? { packing } : {}), id: newId(), name, updatedAt: new Date().toISOString() };
 }
+
+/** After a change of which cards follow which, or whom they are for: the lanes in order, no routes left over. */
+export const tidy = (trip: Trip): Trip => pruneLegs(orderLanes(trip));
 
 export function touch(trip: Trip): Trip {
   return { ...trip, updatedAt: new Date().toISOString() };
@@ -230,7 +236,7 @@ export function reorderDay(trip: Trip, dayId: string, itemIds: string[]): Trip {
  */
 export function pruneLegs(trip: Trip): Trip {
   const used = new Set(
-    computeTripTimeline(trip).flatMap((tl) => [...tl.entries, ...(tl.back ? [tl.back] : [])].flatMap((e) => (e.fromId ? [`${e.fromId}>${e.itemId}`] : []))),
+    computeTripTimeline(trip).flatMap((tl) => waysOf(tl).flatMap((w) => (w.fromId ? [`${w.fromId}>${w.itemId}`] : []))),
   );
   let changed = false;
   const legs: Trip["legs"] = {};

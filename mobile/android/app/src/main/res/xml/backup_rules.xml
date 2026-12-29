@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older. Medicines, allergies and relatives' contacts stay on this phone (mobile/src/health.ts). -->
+<full-backup-content>
+    <exclude domain="file" path="private/" />
+</full-backup-content>

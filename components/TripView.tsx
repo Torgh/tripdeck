@@ -8,6 +8,7 @@ import { useConfig } from "@/lib/config";
 import { computeClockNotes, mergeIssues } from "@/lib/clock";
 import { dayWarnings } from "@/lib/dayRail";
 import { computeDiveWarnings } from "@/lib/diveSafety";
+import { emergencyMissing } from "@/lib/emergency";
 import { entryActions, entryState } from "@/lib/entry";
 import { useElevations, useHydrated, useRouteLegs, useTimeZones, useTripBudget } from "@/lib/hooks";
 import { formatMoney, isOverLimit, limitUsed } from "@/lib/money";
@@ -25,6 +26,7 @@ import { readTripUrl, tripQuery } from "@/lib/tripUrl";
 import { IDEAS, type ContainerId, type Item } from "@/lib/types";
 import { useForecast } from "@/lib/useForecast";
 import { useLang, useT } from "@/lib/useLang";
+import { usePerson } from "@/lib/usePerson";
 import { Board, type RailTool, type ShowHow } from "./Board";
 import { ExportMenu } from "./ExportMenu";
 import { Icon } from "./Icon";
@@ -49,6 +51,7 @@ const dialogs = {
   todo: () => import("./TodoDialog").then((m) => m.TodoDialog),
   budget: () => import("./BudgetDialog").then((m) => m.BudgetDialog),
   entry: () => import("./EntryDialog").then((m) => m.EntryDialog),
+  emergency: () => import("./EmergencyDialog").then((m) => m.EmergencyDialog),
   climate: () => import("./ClimateDialog").then((m) => m.ClimateDialog),
   summary: () => import("./SummaryDialog").then((m) => m.SummaryDialog),
   packing: () => import("./PackingDialog").then((m) => m.PackingDialog),
@@ -66,6 +69,7 @@ const TripSettings = dynamic(dialogs.settings, { ssr: false });
 const TodoDialog = dynamic(dialogs.todo, { ssr: false });
 const BudgetDialog = dynamic(dialogs.budget, { ssr: false });
 const EntryDialog = dynamic(dialogs.entry, { ssr: false });
+const EmergencyDialog = dynamic(dialogs.emergency, { ssr: false });
 const ClimateDialog = dynamic(dialogs.climate, { ssr: false });
 const SummaryDialog = dynamic(dialogs.summary, { ssr: false });
 const PackingDialog = dynamic(dialogs.packing, { ssr: false });
@@ -101,7 +105,7 @@ type Dialog =
   | { kind: "settings" }
   | { kind: "todo" }
   | { kind: "budget"; atSplit?: boolean }
-  | { kind: "entry" }
+  | { kind: "entry" | "emergency" }
   | { kind: "climate" }
   | { kind: "journal"; day?: number }
   | { kind: "summary" | "packing" }
@@ -137,6 +141,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
     if (query !== window.location.search) window.history.replaceState(null, "", query);
   }, [tripId, picked, tab, dialog]);
   const mapWidth = useMapWidth();
+  const person = usePerson(trip);
   const ai = useConfig()?.ai ?? false;
   const lang = useLang();
   const t = useT();
@@ -250,6 +255,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
   // The trip's own views, a click away under the days instead of in the "…" menu.
   const openEntry = entryActions(trip).length;
   const packed = packingProgress(trip);
+  const missing = emergencyMissing(trip);
   const copy = () => {
     const copied = copyTrip(trip, t("trip.copyName", { name: trip.name }));
     useStore.getState().saveTrip(copied);
@@ -273,6 +279,13 @@ export function TripView({ tripId }: { tripId: string | null }) {
               : t("trip.entryDone"),
       attention: !ended && (entry?.kind === "stale" || openEntry > 0),
       onOpen: () => setDialog({ kind: "entry" }),
+    },
+    {
+      key: "emergency",
+      icon: "call",
+      label: t("emergency.title"),
+      detail: ended ? undefined : missing ? t("emergency.toFill", { n: missing }) : t("emergency.complete"),
+      onOpen: () => setDialog({ kind: "emergency" }),
     },
     ...(budget
       ? [
@@ -462,7 +475,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
               <option value="all">{t("trip.allDays")}</option>
             </select>
           </div>
-          <TripMap trip={trip} days={mapAll ? null : shown} highlightId={highlightId} onMarkerClick={onReveal} />
+          <TripMap trip={trip} days={mapAll ? null : shown} person={person} highlightId={highlightId} onMarkerClick={onReveal} />
         </div>
       </main>
 
@@ -501,6 +514,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
         />
       )}
       {dialog?.kind === "entry" && <EntryDialog trip={trip} onClose={close} />}
+      {dialog?.kind === "emergency" && <EmergencyDialog trip={trip} onClose={close} />}
       {dialog?.kind === "outline" && <OutlineDialog trip={trip} onClose={close} />}
       {dialog?.kind === "share" && <ShareDialog trip={trip} timelines={timelines} onClose={close} />}
       {dialog?.kind === "packing" && <PackingDialog trip={trip} onClose={close} />}

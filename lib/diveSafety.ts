@@ -1,4 +1,5 @@
 import { translator, type Lang } from "./i18n";
+import { dayFor, isSplitDay, whoText } from "./participants";
 import { formatDuration } from "./time";
 import type { DayTimeline, Issue } from "./timeline";
 import type { Item, Trip } from "./types";
@@ -27,7 +28,38 @@ function isFlight(item: Item): boolean {
   return item.type === "transport" && item.transport?.kind === "flight";
 }
 
+/**
+ * No-fly, altitude and rest-day notes, by card. On a trip where the group splits up they are worked out
+ * for each traveller: only somebody who dived has to wait before flying.
+ */
 export function computeDiveWarnings(trip: Trip, timelines: DayTimeline[], lang: Lang = "en"): Map<string, Issue[]> {
+  if (!timelines.some(isSplitDay)) return warningsFor(trip, timelines, lang);
+  const found = new Map<string, Map<string, { issue: Issue; who: string[] }>>();
+  for (const person of Object.keys(trip.travellers ?? {})) {
+    const own = timelines.map((tl) => dayFor(tl, person));
+    for (const [id, issues] of warningsFor(trip, own, lang)) {
+      const byMessage = found.get(id) ?? new Map<string, { issue: Issue; who: string[] }>();
+      found.set(id, byMessage);
+      for (const issue of issues) {
+        const same = byMessage.get(issue.message);
+        if (same) same.who.push(person);
+        else byMessage.set(issue.message, { issue, who: [person] });
+      }
+    }
+  }
+  const goes = new Map(timelines.flatMap((tl) => tl.entries.map((e) => [e.itemId, e.who?.length ?? Object.keys(trip.travellers ?? {}).length] as const)));
+  return new Map(
+    [...found].map(([id, byMessage]) => [
+      id,
+      // Named when it does not concern everybody who goes.
+      [...byMessage.values()].map(({ issue, who }) =>
+        who.length === goes.get(id) ? issue : { ...issue, message: `${whoText(trip, who)}: ${issue.message}` },
+      ),
+    ]),
+  );
+}
+
+function warningsFor(trip: Trip, timelines: DayTimeline[], lang: Lang): Map<string, Issue[]> {
   const t = translator(lang);
   const out = new Map<string, Issue[]>();
   const add = (id: string, issue: Issue) => {

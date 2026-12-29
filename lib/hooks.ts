@@ -6,6 +6,7 @@ import { ApiError, postJSON } from "./api";
 import { routeKey } from "./geo";
 import type { Rates } from "./money";
 import { isoDate } from "./time";
+import { waysOf } from "./participants";
 import { getLeg, type DayTimeline } from "./timeline";
 import { legRouteTime } from "./transit";
 import { useRatesFrom, useTripBudgetFrom, type FetchRates } from "./useRates";
@@ -67,7 +68,7 @@ const isUnavailable = (err: unknown) => err instanceof ApiError && (err.status =
 function legsToRoute(trip: Trip, timelines: DayTimeline[]): { from: Item; to: Item; time?: RouteTime }[] {
   const today = isoDate(new Date());
   return timelines.flatMap((tl) =>
-    [...tl.entries, ...(tl.back ? [tl.back] : [])].flatMap((e) => {
+    waysOf(tl).flatMap((e) => {
       const from = e.fromId ? trip.items[e.fromId] : undefined;
       const to = trip.items[e.itemId];
       if (!from || !to) return [];

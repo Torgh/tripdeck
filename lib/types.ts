@@ -134,6 +134,11 @@ export interface StayDetails {
   checkIn?: string;
   /** Latest check-out "HH:MM" on the morning after the last night. */
   checkOut?: string;
+  /** Reception's number, for the emergency card. */
+  phone?: string;
+  /** Its name and address in the local language and script, to show to a driver. */
+  localName?: string;
+  localAddress?: string;
 }
 
 export type RentalVehicle = "car" | "scooter" | "motorbike" | "bicycle";
@@ -201,6 +206,8 @@ export interface Booking {
   paid?: boolean;
   /** The traveller (id) who paid it. */
   paidBy?: string;
+  /** Everybody shares the cost, although only some take part (`Item.who`); otherwise those who do. */
+  sharedByAll?: boolean;
   /**
    * Still to pay at the place itself, as written with its currency: "600 MXN" (a cenote's entrance,
    * a park fee). Counted in the budget as still to pay, apart from `price`.
@@ -256,6 +263,8 @@ export interface Item {
   tour?: TourDetails;
   meeting?: Meeting;
   booking?: Booking;
+  /** The travellers (ids) who take part, when not everybody does; read it with `participantsOf`. */
+  who?: string[];
   tips?: AiTips;
   /** Set when the card came from an AI suggestion. */
   aiReason?: string;
@@ -439,6 +448,72 @@ export interface Traveller {
   name: string;
 }
 
+export const EMERGENCY_KINDS = ["general", "ambulance", "police", "tourist_police", "fire", "sea_rescue"] as const;
+export type EmergencyKind = (typeof EMERGENCY_KINDS)[number];
+
+export interface EmergencyNumber {
+  kind: EmergencyKind;
+  phone: string;
+  /** e.g. "speaks English". */
+  note?: string;
+}
+
+/** Somebody to call: an embassy, a dive hotline, a decompression chamber. */
+export interface EmergencyContact {
+  name: string;
+  phone: string;
+  address?: string;
+  note?: string;
+  /** Typed in here rather than researched: shown without "checked". */
+  typed?: boolean;
+}
+
+/** A sentence to show on the screen: in the local language, and what it says. */
+export interface EmergencyPhrase {
+  local: string;
+  meaning: string;
+}
+
+/** Whom to call in one country, researched on the web by Claude (or typed in) – never from memory. */
+export interface EmergencyCountry {
+  /** ISO 3166-1 alpha-2. */
+  code: string;
+  numbers: EmergencyNumber[];
+  /** The embassies or consulates of the travellers' passports. */
+  embassies?: EmergencyContact[];
+  /** "Please take me to this address." */
+  driver?: EmergencyPhrase;
+  sources: EntrySource[];
+  checkedAt: string;
+}
+
+export interface Insurance {
+  insurer?: string;
+  policy?: string;
+  /** The insurer's 24-hour assistance line. */
+  phone?: string;
+}
+
+/** For the trip's dives: the hotline and the nearest decompression chamber. */
+export interface EmergencyDiving {
+  hotline?: EmergencyContact;
+  chamber?: EmergencyContact;
+  sources?: EntrySource[];
+  checkedAt?: string;
+}
+
+/**
+ * What the phone's emergency card shows. Medicines, allergies and relatives are not here on purpose:
+ * they stay on the phone they were typed on (mobile/src/health.ts) and never sync.
+ */
+export interface TripEmergency {
+  /** By country code. */
+  countries?: Record<string, EmergencyCountry>;
+  /** By traveller id; `SOLO` on a trip without named travellers. */
+  insurance?: Record<string, Insurance>;
+  diving?: EmergencyDiving;
+}
+
 export type PackGroup = "documents" | "clothes" | "health" | "tech" | "dive" | "other";
 
 /** One thing to pack: a suggestion (`key`, named in the app's language) or one typed in (`label`). */
@@ -491,6 +566,8 @@ export interface Trip {
   expenses?: Record<string, Expense>;
   /** Who goes, keyed by id. */
   travellers?: Record<string, Traveller>;
+  /** Whom to call when something goes wrong. */
+  emergency?: TripEmergency;
   /** What to pack, keyed by id. */
   packing?: Record<string, PackItem>;
   /** The journal: a note on how a day went, by day id. Its photos are kept with the vouchers (lib/journal.ts). */

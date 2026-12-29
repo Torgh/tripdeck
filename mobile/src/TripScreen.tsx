@@ -31,6 +31,8 @@ import { addAttachment, AttachContext, AttachmentError, useAttachments } from ".
 import { scrollToCard } from "@/lib/scrollToCard";
 import { AttachmentSheet } from "./AttachmentSheet";
 import { EntryView } from "./EntryView";
+import { dayFor, isSplitDay } from "@/lib/participants";
+import { usePerson } from "@/lib/usePerson";
 import { remindersOf } from "./notify";
 import { RemindersView } from "./RemindersView";
 import { DayView, IdeasView, type PlanActions } from "./DayView";
@@ -175,9 +177,11 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
     }
   };
   const dayId = selected < 0 ? null : trip.days[selected].id;
+  /** Whose day is shown where the group splits up. */
+  const person = usePerson(trip);
   const layers = useMemo(
-    () => (dayId ? buildLayers(trip, dayId) : buildLayers(trip, null, new Set(trip.ideas))),
-    [trip, dayId],
+    () => (dayId ? buildLayers(trip, dayId, undefined, person) : buildLayers(trip, null, new Set(trip.ideas))),
+    [trip, dayId, person],
   );
   // A card added, moved away or given a place changes what the map has to show; their order does not.
   const pinsKey = layers.markers.map((m) => `${m.position.lat},${m.position.lng}`).sort().join(";");
@@ -192,11 +196,11 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
   // Today: the first card not over yet, by the phone's clock (it is where the trip is).
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const nextId =
-    selected >= 0 && selected === today ? timelines[selected].entries.find((e) => e.end > nowMin)?.itemId : undefined;
+    selected >= 0 && selected === today ? dayFor(timelines[selected], person).entries.find((e) => e.end > nowMin)?.itemId : undefined;
   // Today is over (in the evening): tomorrow's first card, so you know when to set off.
   const tomorrow =
     selected >= 0 && selected === today && !nextId && selected < trip.days.length - 1
-      ? timelines[selected + 1].entries[0]
+      ? dayFor(timelines[selected + 1], person).entries[0]
       : undefined;
   const entryTodo = useMemo(() => (ended ? 0 : entryActions(trip).length), [trip, ended]);
   const reminders = useMemo(() => remindersOf(trip, lang, now), [trip, lang, now]);
@@ -320,6 +324,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
 
   const touch = useRef<{ x: number; y: number } | null>(null);
   const last = trip.days.length - 1;
+  const split = selected >= 0 && isSplitDay(timelines[selected]);
   const located = selected >= 0 ? trip.days[selected].itemIds.filter((id) => trip.items[id]?.location).length : 0;
   const onTouchEnd = (e: React.TouchEvent) => {
     const start = touch.current;
@@ -581,6 +586,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
               {
                 title: t("phone.menuTrip"),
                 actions: [
+                  { icon: "call", label: t("emergency.title"), onSelect: () => setDialog({ kind: "emergency" }) },
                   trip.days.length > 0 && { icon: "book", label: t("journal.title").replace(/^\P{L}+/u, ""), onSelect: () => setDialog({ kind: "journal" }) },
                   !!trip.startDate && { icon: "bell", label: t("reminders.tab"), count: reminders.length, onSelect: () => select(REMINDERS_TAB) },
                   {
@@ -638,8 +644,8 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
               {
                 icon: "navigate",
                 label: t("board.bestOrder"),
-                hint: located < 2 ? t("board.needsTwo") : undefined,
-                disabled: located < 2,
+                hint: split ? t("participants.noOptimize") : located < 2 ? t("board.needsTwo") : undefined,
+                disabled: split || located < 2,
                 onSelect: () => setDialog({ kind: "optimize", dayId: container }),
               },
               { icon: "book", label: t("journal.menuDay"), onSelect: () => setDialog({ kind: "journal", day: selected }) },
@@ -677,6 +683,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
               dialog={dialog}
               trip={trip}
               timelines={timelines}
+              now={now}
               budget={budget}
               todos={todos}
               warnings={warnList}

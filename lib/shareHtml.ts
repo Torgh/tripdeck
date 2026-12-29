@@ -1,5 +1,6 @@
 import { translator, type Lang, LOCALE } from "./i18n";
 import { tripDates, tripDayTitle } from "./itinerary";
+import { participantsOf, whoText } from "./participants";
 import { nightsOf } from "./stays";
 import { formatHm } from "./time";
 import { endText, type DayTimeline } from "./timeline";
@@ -35,7 +36,7 @@ h1{margin:0;font-size:1.5rem}h2{margin:0 0 8px;font-size:1.05rem}
 main{max-width:760px;margin:0 auto;padding:12px 16px 32px}
 section{margin:18px 0}ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:4.2em 1fr;gap:2px 10px}
-time{grid-row:span 5;font-variant-numeric:tabular-nums;color:var(--muted);font-size:.9em}time b{color:var(--text)}
+time{grid-row:span 6;font-variant-numeric:tabular-nums;color:var(--muted);font-size:.9em}time b{color:var(--text)}
 .t{font-weight:600}.s,.muted{color:var(--muted);font-size:.9em}.b{font-size:.9em;color:var(--accent)}.n{white-space:pre-line;font-size:.9em;margin:2px 0 0}
 .night{margin:8px 0 0;padding:6px 12px;border-radius:10px;background:var(--card);border:1px dashed var(--line);font-size:.9em}
 .ideas li{grid-template-columns:1fr}footer{color:var(--muted);font-size:.85em;margin-top:28px}
@@ -69,10 +70,12 @@ export function tripShareHtml(trip: Trip, timelines: DayTimeline[], options: Sha
       options.prices && b?.onSite && `${t("ics.onSite")}: ${b.onSite}${b.cash ? ` (${t("ics.cash")})` : ""}`,
     ].filter(Boolean) as string[];
     const sub = itemSubtitle(item);
+    const who = whoText(trip, participantsOf(trip, item));
     return [
       "<li>",
       times ? `<time><b>${times.fixed ? "" : "~"}${formatHm(times.start)}</b><br>${endText(times)}</time>` : "",
       `<div class="t">${itemIcon(item)} ${e(item.title)}</div>`,
+      who ? `<div class="s">${e(`${t("participants.legend")}: ${who}`)}</div>` : "",
       sub ? `<div class="s">${e(sub)}</div>` : "",
       meetingText(item) ? `<div class="s">${e(`${t("meeting.title")}: ${meetingText(item)}`)}</div>` : "",
       booking.length ? `<div class="b">${e(booking.join(" · "))}</div>` : "",

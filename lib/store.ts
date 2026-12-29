@@ -118,7 +118,7 @@ export const useStore = create<State>()(
           return { trips: { ...s.trips, [tripId]: ops.touch(fn(trip)) } };
         });
       /** A change of which cards follow which: routes between cards no longer next to each other go. */
-      const reorder = (tripId: string, fn: (trip: Trip) => Trip) => mutate(tripId, (t) => ops.pruneLegs(fn(t)));
+      const reorder = (tripId: string, fn: (trip: Trip) => Trip) => mutate(tripId, (t) => ops.tidy(fn(t)));
 
       return {
         trips: {},
@@ -167,7 +167,8 @@ export const useStore = create<State>()(
         updateTrip: (tripId, patch) => mutate(tripId, (t) => ({ ...t, ...patch })),
         addItem: (tripId, item, container, index) => reorder(tripId, (t) => ops.addItem(t, item, container, index)),
         updateItem: (tripId, itemId, patch) =>
-          mutate(tripId, (t) =>
+          // Somebody taking part or not changes who comes from where, like moving the card does.
+          ("who" in patch ? reorder : mutate)(tripId, (t) =>
             t.items[itemId] ? { ...t, items: { ...t.items, [itemId]: { ...t.items[itemId], ...patch } } } : t,
           ),
         removeItem: (tripId, itemId) => reorder(tripId, (t) => ops.removeItem(t, itemId)),

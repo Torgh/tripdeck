@@ -1,10 +1,13 @@
 import { decodePolyline, FOCUS_MAX_KM, haversineM } from "./geo";
+import { participantsOf, takesPart, travellerSlot, waysOf } from "./participants";
 import { computeDayTimeline, findBase, freshRoute } from "./timeline";
 import { headsFor, IDEAS, leavesFrom, meetingText, type Item, type LatLng, type Trip } from "./types";
 
 /** What the trip maps draw – shared by the desktop board and the phone app. */
 
 export const DAY_COLORS = ["#0e7490", "#c2410c", "#7c3aed", "#15803d", "#be185d", "#1d4ed8", "#a16207", "#475569"];
+/** One colour a traveller, for the ways of a day the group splits up; the same as --person-0…3 in app/palette.css. */
+export const PERSON_COLORS = ["#9d174d", "#1e40af", "#166534", "#854d0e"];
 export const dayColor = (index: number) => DAY_COLORS[index % DAY_COLORS.length];
 /** Pins closer than this draw on top of each other. */
 const SAME_SPOT_M = 50;
@@ -164,12 +167,14 @@ function legLines(trip: Trip, from: Item, to: Item, straight: LatLng[], d: numbe
 
 /**
  * The pins and lines of a map: of every day and the Ideas (`days` null), or of the days named, a day id
- * or a list of day ids – a list may name IDEAS for the unscheduled cards too.
+ * or a list of day ids – a list may name IDEAS for the unscheduled cards too. With `person`, only what
+ * that traveller takes part in. On a single day the group splits up, everybody has a colour of their own.
  */
-export function buildLayers(trip: Trip, days: string | readonly string[] | null, onlyItemIds?: Set<string>) {
+export function buildLayers(trip: Trip, days: string | readonly string[] | null, onlyItemIds?: Set<string>, person?: string) {
   const only = days === null ? null : new Set(typeof days === "string" ? [days] : days);
   const selectedDayId = only?.size === 1 ? [...only][0] : null;
-  const visible = (id: string) => !onlyItemIds || onlyItemIds.has(id);
+  const goes = (id: string) => !person || (trip.items[id] && (participantsOf(trip, trip.items[id])?.includes(person) ?? true));
+  const visible = (id: string) => (!onlyItemIds || onlyItemIds.has(id)) && goes(id);
   const markers: Marker[] = [];
   const lines: Line[] = [];
   const shown = new Set<string>();
@@ -177,17 +182,29 @@ export function buildLayers(trip: Trip, days: string | readonly string[] | null,
   trip.days.forEach((day, d) => {
     if (only && !only.has(day.id)) return;
     const color = dayColor(d);
-    let prev: Item | undefined = findBase(trip, d);
+    const cards = day.itemIds.map((id) => trip.items[id]).filter((i): i is Item => !!i);
+    const split = cards.some((i) => participantsOf(trip, i));
+    const colorOf = (who: string[] | undefined) =>
+      selectedDayId && who?.length === 1 ? PERSON_COLORS[travellerSlot(trip, who[0])] : color;
+    // Where each traveller comes from; one for the whole group on a day together.
+    const people: (string | undefined)[] = split ? Object.keys(trip.travellers ?? {}) : [undefined];
+    const from = new Map<string | undefined, Item | undefined>(people.map((p) => [p, findBase(trip, d)]));
     let n = 0;
     for (const id of day.itemIds) {
       const item = trip.items[id];
       if (!item?.location) continue;
       n++;
-      if (!visible(id)) {
-        prev = item;
-        continue;
+      const who = participantsOf(trip, item);
+      const going = who ?? people;
+      const before = new Map<Item, string[]>();
+      for (const p of going) {
+        const prev = from.get(p);
+        if (prev && takesPart({ who: person ? [person] : undefined }, p)) before.set(prev, [...(before.get(prev) ?? []), ...(p ? [p] : [])]);
+        from.set(p, item);
       }
+      if (!visible(id)) continue;
       if (!shown.has(id)) {
+        const color = colorOf(who);
         const label = item.type === "stay" ? "🏨" : String(n);
         const tour = tourLayers(item, item.location, label, color);
         const arrival = arrivalLayers(item, label, color);
@@ -196,17 +213,20 @@ export function buildLayers(trip: Trip, days: string | readonly string[] | null,
         lines.push(...tour.lines, ...arrival.lines, ...meeting.lines);
         shown.add(id);
       }
-      const origin = prev && leavesFrom(prev);
-      if (prev && origin && prev.id !== item.id && visible(prev.id)) {
-        lines.push(...legLines(trip, prev, item, [origin, headsFor(item) ?? item.location], d, color));
+      for (const [prev, who] of before) {
+        const origin = leavesFrom(prev);
+        if (!origin || prev.id === item.id || !visible(prev.id)) continue;
+        lines.push(...legLines(trip, prev, item, [origin, headsFor(item) ?? item.location], d, colorOf(who.length < people.length ? who : undefined)));
       }
-      prev = item;
     }
     // Back to where you sleep, only where the way is known: a straight line home says nothing.
     const back = computeDayTimeline(trip, d).back;
-    const [last, stay] = back?.fromId ? [trip.items[back.fromId], trip.items[back.itemId]] : [];
-    if (last && stay && visible(last.id) && visible(stay.id) && freshRoute(trip, last, stay)?.polyline) {
-      lines.push(...legLines(trip, last, stay, [], d, color));
+    for (const way of back ? waysOf({ entries: [], back }) : []) {
+      if (!way.fromId || !takesPart(way, person)) continue;
+      const [last, stay] = [trip.items[way.fromId], trip.items[way.itemId]];
+      if (last && stay && visible(last.id) && visible(stay.id) && freshRoute(trip, last, stay)?.polyline) {
+        lines.push(...legLines(trip, last, stay, [], d, colorOf(way.who)));
+      }
     }
   });
 

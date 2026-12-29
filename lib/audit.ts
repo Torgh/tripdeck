@@ -2,6 +2,7 @@ import { computeClockNotes } from "./clock";
 import { computeDiveWarnings } from "./diveSafety";
 import { entryState } from "./entry";
 import { tripBudget } from "./money";
+import { waysOf } from "./participants";
 import { nightsOf } from "./stays";
 import type { DayTimeline } from "./timeline";
 import { getLeg } from "./timeline";
@@ -125,18 +126,19 @@ export function auditTrip(trip: Trip, timelines: DayTimeline[]): Finding[] {
     for (const e of tl.entries) {
       const item = trip.items[e.itemId];
       if (!item) continue;
-      if (e.fromId && e.legEstimated && (e.legMin ?? 0) >= 1) {
-        const from = trip.items[e.fromId];
-        const leg = getLeg(trip, e.fromId, e.itemId);
+      for (const way of waysOf({ ...tl, entries: [e], back: undefined })) {
+        if (!way.fromId || !way.legEstimated || (way.legMin ?? 0) < 1) continue;
+        const from = trip.items[way.fromId];
+        const leg = getLeg(trip, way.fromId, e.itemId);
         out.push({
           level: "check",
           kind: "estimated-leg",
-          message: `Day ${d + 1}: ${from?.title ?? e.fromId} → ${item.title} by ${MODE_LABEL[leg.mode]} is only estimated (~${Math.round(e.legMin!)} min) – no route was found${leg.mode === "TRANSIT" ? " by public transport" : ""}.`,
+          message: `Day ${d + 1}: ${from?.title ?? way.fromId} → ${item.title} by ${MODE_LABEL[leg.mode]} is only estimated (~${Math.round(way.legMin!)} min) – no route was found${leg.mode === "TRANSIT" ? " by public transport" : ""}.`,
           itemId: item.id,
           dayIndex: d,
           fix:
             leg.mode === "TRANSIT"
-              ? `set_leg ${e.fromId} → ${item.id} DRIVE (taxi), or check the bus or colectivo and keep it`
+              ? `set_leg ${way.fromId} → ${item.id} DRIVE (taxi), or check the bus or colectivo and keep it`
               : "open the board so it fetches the route, or set_leg another mode",
         });
       }

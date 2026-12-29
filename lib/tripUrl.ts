@@ -1,7 +1,7 @@
 import type { ContainerId } from "./types";
 
 /** The dialogs of a trip that a link or a reload opens again: those that hold nothing typed. */
-export const LINKED_DIALOGS = ["settings", "todo", "budget", "entry", "climate", "journal", "summary", "packing", "outline", "share"] as const;
+export const LINKED_DIALOGS = ["settings", "todo", "budget", "entry", "emergency", "climate", "journal", "summary", "packing", "outline", "share"] as const;
 export type LinkedDialog = (typeof LINKED_DIALOGS)[number];
 
 /** What a trip's page shows, as kept in its address. */

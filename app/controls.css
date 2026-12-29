@@ -101,3 +101,285 @@ input[aria-invalid="true"] {
   margin-right: auto;
   align-self: center;
 }
+
+/* ---------- Days the group splits up (components/People.tsx) ---------- */
+
+.person-0 {
+  --person: var(--person-0);
+  --person-soft: var(--person-0-soft);
+}
+.person-1 {
+  --person: var(--person-1);
+  --person-soft: var(--person-1-soft);
+}
+.person-2 {
+  --person: var(--person-2);
+  --person-soft: var(--person-2-soft);
+}
+.person-3 {
+  --person: var(--person-3);
+  --person-soft: var(--person-3-soft);
+}
+.avatars {
+  display: inline-flex;
+  flex: none;
+  vertical-align: middle;
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--person);
+  color: var(--person-soft);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.avatar + .avatar {
+  margin-left: -5px;
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+.person-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.kind .avatars {
+  margin-left: 6px;
+}
+.person-switch button {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.person-switch button[aria-pressed="true"] {
+  background: var(--surface);
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+.stretch,
+.stretch-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.apart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  margin: 10px 2px 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.make-it {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ok);
+  font-weight: 500;
+}
+.lane {
+  margin-bottom: 8px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--person-soft);
+  box-shadow: inset 3px 0 0 var(--person);
+}
+.lane-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  color: var(--person);
+  font-size: 13px;
+}
+.lane-time {
+  margin-left: auto;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.person-leg {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.person-leg .leg {
+  flex: 1;
+  min-width: 0;
+}
+.spare {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+.spare-idea,
+.meanwhile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.spare-idea .grow {
+  flex: 1;
+  min-width: 0;
+}
+.meanwhile {
+  margin: 6px 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.who-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.who-chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.who-chips button.all {
+  padding-left: 14px;
+}
+.who-chips button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 600;
+}
+.who-chips button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.who-chips .add {
+  padding-inline: 10px 14px;
+  border: 1px dashed var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+/* .modal: dialogs make their fields as wide as they are. */
+.modal .who-chips input:not([type="checkbox"]) {
+  width: 130px;
+  min-height: 36px;
+}
+.who-chips .add-person {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.who-chips .add-person .btn {
+  padding-inline: 14px;
+  border-radius: 8px;
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.who-chips .add-person .btn:disabled {
+  opacity: 0.5;
+}
+.who-chips .traveller {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+}
+.who-chips .traveller button {
+  border: 0;
+  background: none;
+}
+.who-chips .traveller .off {
+  padding: 0 12px 0 0;
+  color: var(--muted);
+}
+
+/* ---------- Emergency card ---------- */
+
+.em-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.em-state.missing {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.em-ask,
+.em-private {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--ai-soft);
+}
+.em-private {
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 13px;
+}
+.em-ask .icon,
+.em-private .icon {
+  flex: none;
+}
+.em-ask .grow,
+.em-rows .grow {
+  flex: 1;
+  min-width: 0;
+}
+.em-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.em-rows li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.em-rows li:first-child {
+  border-top: none;
+}
+.em-rows .grow > * {
+  display: block;
+  overflow-wrap: anywhere;
+}

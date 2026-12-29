@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ON_DARK, onDark, themed } from "./colors";
-import { DAY_COLORS } from "./mapLayers";
+import { DAY_COLORS, PERSON_COLORS } from "./mapLayers";
 
 /** The palette's tokens as [light, dark]. */
 const tokens = Object.fromEntries(
@@ -40,6 +40,11 @@ describe("palette", () => {
     ["ai", "ai-soft"],
     ["sun-text", "sun-soft"],
     ["sun-text", "sun-line"],
+    ...[0, 1, 2, 3].flatMap((n) => [
+      [`person-${n}`, `person-${n}-soft`],
+      ["text", `person-${n}-soft`],
+      ["muted", `person-${n}-soft`],
+    ]),
   ])("%s is readable on %s in both themes", (text, on) => {
     for (const theme of [0, 1]) expect(contrast(tokens[text][theme], tokens[on][theme])).toBeGreaterThanOrEqual(4.5);
   });
@@ -48,6 +53,7 @@ describe("palette", () => {
 describe("colours on dark", () => {
   it("has a dark variant for every day, all of them clear of the dark surface", () => {
     for (const c of DAY_COLORS) expect(ON_DARK[c]).toBeDefined();
+    PERSON_COLORS.forEach((c, n) => expect([c, ON_DARK[c]]).toEqual(tokens[`person-${n}`]));
     for (const c of Object.values(ON_DARK)) expect(contrast(c, tokens.surface[1])).toBeGreaterThanOrEqual(4.5);
   });
 

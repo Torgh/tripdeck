@@ -12,7 +12,7 @@ import { undoable } from "@/lib/undo";
 import { newId, useStore } from "@/lib/store";
 import { tripDayDate, tripDayLabel, tripDayTitle } from "@/lib/itinerary";
 import { formatDuration, formatHm, isoDate, parseHm } from "@/lib/time";
-import { AIRPORT_EXIT_MIN, AIRPORT_MIN, durationOf } from "@/lib/timeline";
+import { AIRPORT_EXIT_MIN, AIRPORT_MIN, computeDayTimeline, durationOf } from "@/lib/timeline";
 import {
   DEFAULT_DURATION_MIN,
   IDEAS,
@@ -39,12 +39,15 @@ import {
 } from "@/lib/types";
 import { useDestination } from "@/lib/useDestination";
 import { useLang, useT } from "@/lib/useLang";
-import type { Lang } from "@/lib/i18n";
+import type { Lang, T } from "@/lib/i18n";
 import type { PlaceResult } from "@/lib/server/google";
 import { Modal, Spinner } from "./Modal";
 import { PlaceSearch } from "./PlaceSearch";
 import { bookingChoices, bookingHolder, bookingParts } from "@/lib/sharedBooking";
 import { NewVouchers, Vouchers } from "./Vouchers";
+import { participantsOf, splitType, stretchesOf, whoText } from "@/lib/participants";
+import { travellersOf } from "@/lib/split";
+import { AddPerson, Avatars } from "./People";
 import { addVoucher } from "@/lib/useVouchers";
 
 export type EditorTarget =
@@ -136,7 +139,7 @@ export function ItemEditor({
   const showBooking =
     bookingOpen ||
     !BOOKING_OPTIONAL.has(draft.type) ||
-    Object.values(draft.booking ?? {}).some((v) => v !== undefined && v !== "" && v !== false);
+    Object.entries(draft.booking ?? {}).some(([k, v]) => k !== "sharedByAll" && v !== undefined && v !== "" && v !== false);
   const holder = bookingHolder(trip, draft);
   const choices = bookingChoices(trip, draft.id);
   const parts = bookingParts(trip, draft.id);
@@ -539,6 +542,10 @@ export function ItemEditor({
             )}
           </div>}
 
+          {splitType(draft.type) && (
+            <WhoField trip={trip} draft={draft} dayId={dayIndex >= 0 ? trip.days[dayIndex].id : container} set={set} />
+          )}
+
           {MEETING_TYPES.has(draft.type) &&
             // At the airport one checks in, there is no guide to meet.
             (draft.transport?.kind !== "flight" || draft.type !== "transport" || !!draft.meeting) &&
@@ -821,6 +828,33 @@ export function ItemEditor({
                   />
                 </label>
               </div>
+              <div className="grid2">
+                <label>
+                  {t("emergency.phone")}
+                  <input
+                    type="tel"
+                    maxLength={40}
+                    value={draft.stay?.phone ?? ""}
+                    onChange={(e) => set({ stay: { nights: 1, ...draft.stay, phone: e.target.value || undefined } })}
+                  />
+                </label>
+                <label>
+                  {t("emergency.localName")}
+                  <input
+                    maxLength={160}
+                    value={draft.stay?.localName ?? ""}
+                    onChange={(e) => set({ stay: { nights: 1, ...draft.stay, localName: e.target.value || undefined } })}
+                  />
+                </label>
+              </div>
+              <label>
+                {t("emergency.localAddress")}
+                <input
+                  maxLength={300}
+                  value={draft.stay?.localAddress ?? ""}
+                  onChange={(e) => set({ stay: { nights: 1, ...draft.stay, localAddress: e.target.value || undefined } })}
+                />
+              </label>
               <div className="small muted">
                 {stayRange(trip, dayIndex >= 0 ? dayIndex : trip.days.findIndex((d) => d.id === container), draft.stay?.nights ?? 1, lang)}
                 {t("editor.stayHint")}
@@ -912,6 +946,70 @@ export function ItemEditor({
 }
 
 /** "Lotnisko Chopina (WAW)" is WAW on a card, as on the ticket. */
+
+/** Everybody, or only some of the travellers; then what the others do and where they meet again. */
+function WhoField({ trip, draft, dayId, set }: { trip: Trip; draft: Item; dayId: string; set: (patch: Partial<Item>) => void }) {
+  const t = useT();
+  const updateTrip = useStore((s) => s.updateTrip);
+  const people = travellersOf(trip);
+  const who = participantsOf(trip, draft);
+  const toggle = (id: string) => {
+    const next = !who ? [id] : who.includes(id) ? who.filter((p) => p !== id) : [...who, id];
+    set({ who: next.length && next.length < people.length ? next : undefined });
+  };
+  const others = who && people.filter((p) => !who.includes(p.id)).map((p) => p.id);
+  return (
+    <fieldset>
+      <legend>{t("participants.legend")}</legend>
+      <div className="who-chips">
+        <button type="button" className="all" aria-pressed={!who} onClick={() => set({ who: undefined })}>
+          {t("participants.everyone")}
+        </button>
+        {people.map((p) => (
+          <button type="button" key={p.id} disabled={people.length < 2} aria-pressed={!!who?.includes(p.id)} onClick={() => toggle(p.id)}>
+            <Avatars trip={trip} who={[p.id]} named />
+            {p.name}
+          </button>
+        ))}
+        <AddPerson people={trip.travellers} onAdd={(p) => updateTrip(trip.id, { travellers: { ...trip.travellers, [p.id]: p } })} />
+      </div>
+      <div className="small muted" aria-live="polite">
+        {others ? [t("participants.hintSome", { who: whoText(trip, others) ?? "" }), meetHint(trip, draft, dayId, t)].filter(Boolean).join(" ") : t(people.length > 1 ? "participants.hintAll" : people.length ? "participants.hintOne" : "participants.hintNobody")}
+      </div>
+      {who && !draft.booking?.partOf && (
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={!draft.booking?.sharedByAll}
+            onChange={(e) => {
+              const { sharedByAll: _all, ...rest } = draft.booking ?? {};
+              const booking = e.target.checked ? rest : { ...rest, sharedByAll: true };
+              set({ booking: Object.keys(booking).length ? booking : undefined });
+            }}
+          />
+          {t("participants.shareCost")}
+        </label>
+      )}
+    </fieldset>
+  );
+}
+
+/** The next card of the day that is for everybody. */
+function meetHint(trip: Trip, draft: Item, dayId: string, t: T): string | undefined {
+  const dayIndex = trip.days.findIndex((d) => d.id === dayId);
+  if (dayIndex < 0) return undefined;
+  const { itemIds } = trip.days[dayIndex];
+  const as = { ...trip, items: { ...trip.items, [draft.id]: draft } };
+  const after = itemIds.slice(itemIds.indexOf(draft.id) + 1);
+  const next = itemIds.includes(draft.id) ? stretchesOf(as, after).find((s) => s.kind === "together") : undefined;
+  if (next?.kind !== "together") return undefined;
+  const { entries } = computeDayTimeline(as, dayIndex);
+  const entry = entries.find((e) => e.itemId === next.itemIds[0]);
+  const own = entries.find((e) => e.itemId === draft.id);
+  // A shared card that starts before this one ends is a clash the board warns about, not a meeting.
+  if (!entry || !own || entry.start < own.end) return undefined;
+  return t("participants.hintMeet", { title: trip.items[entry.itemId].title, time: formatHm(entry.start) });
+}
 
 /** The lengths offered; any other comes from the end time or from "Other…". */
 const DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];

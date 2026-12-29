@@ -2,6 +2,7 @@ import { entryActions } from "./entry";
 import { translator, type Lang } from "./i18n";
 import { formatMoney, parsePrice } from "./money";
 import { dayDate, formatDayLabel, formatHm, isoDate, parseHm, zonedTimeToUtc } from "./time";
+import { waysOf, whoText } from "./participants";
 import { beThereBy, type DayTimeline } from "./timeline";
 import { itemIcon, meetingText, type Item, type Trip } from "./types";
 import { withSharedBooking } from "./sharedBooking";
@@ -77,6 +78,8 @@ export function tripReminders(trip: Trip, timelines: DayTimeline[], lang: Lang =
   const start = trip.startDate;
   const out: Reminder[] = [];
   const dateOf = (i: number) => shift(start, i);
+  /** The card's name, and whom it is for when not everybody goes. */
+  const named = (item: Item, who: string[] | undefined) => (who ? `${item.title} (${whoText(trip, who)})` : item.title);
   const dayTitle = (i: number) => `${t("common.day", { day: i + 1 })} · ${formatDayLabel(dayDate(start, i), lang)}`;
 
   timelines.forEach((tl, d) => {
@@ -91,7 +94,7 @@ export function tripReminders(trip: Trip, timelines: DayTimeline[], lang: Lang =
         key: `checkin:${item.id}`,
         kind: "checkin",
         at: new Date(leaves.getTime() - CHECKIN_BEFORE_MIN * 60_000),
-        title: t("reminders.checkinTitle", { title: item.title }),
+        title: t("reminders.checkinTitle", { title: named(item, e.who) }),
         body: [
           t("reminders.checkinBody", { time: formatHm(e.start) }),
           item.booking?.reference && t("reminders.reference", { reference: item.booking.reference }),
@@ -109,23 +112,26 @@ export function tripReminders(trip: Trip, timelines: DayTimeline[], lang: Lang =
       const meeting = !!item.meeting?.time;
       const by = e.due;
       if (!e.fixed || by === undefined || !(meeting || mustBeOnTime(item))) continue;
-      // Changing planes: you are at the airport already.
-      const from = e.fromId ? trip.items[e.fromId] : undefined;
-      if (!meeting && item.transport?.kind === "flight" && from?.transport?.kind === "flight") continue;
-      const leaves = e.leaveBy ?? by - Math.round(e.legMin ?? 0);
-      out.push({
-        key: `${meeting ? "meeting" : "leave"}:${item.id}`,
-        kind: meeting ? "meeting" : "leave",
-        at: wallTime(dateOf(d), leaves - MEETING_BEFORE_MIN, item.location?.timeZone),
-        title: `${itemIcon(item)} ${item.title}`,
-        body: [
-          meeting ? `${t("meeting.title")}: ${meetingText(item)}` : t("reminders.startsAt", { time: formatHm(e.start) }),
-          leaves < by && t("reminders.leaveBy", { time: formatHm(leaves) }),
-        ]
-          .filter(Boolean)
-          .join(" · "),
-        itemId: item.id,
-        dayIndex: d,
+      // One for each part of the group that comes from somewhere else: they leave at different times.
+      waysOf({ entries: [e] }).forEach((way, n) => {
+        // Changing planes: you are at the airport already.
+        const from = way.fromId ? trip.items[way.fromId] : undefined;
+        if (!meeting && item.transport?.kind === "flight" && from?.transport?.kind === "flight") return;
+        const leaves = way.leaveBy ?? by - Math.round(way.legMin ?? 0);
+        out.push({
+          key: `${meeting ? "meeting" : "leave"}:${item.id}${n ? `:${way.who?.join("+")}` : ""}`,
+          kind: meeting ? "meeting" : "leave",
+          at: wallTime(dateOf(d), leaves - MEETING_BEFORE_MIN, item.location?.timeZone),
+          title: `${itemIcon(item)} ${named(item, e.ways ? way.who : e.who)}`,
+          body: [
+            meeting ? `${t("meeting.title")}: ${meetingText(item)}` : t("reminders.startsAt", { time: formatHm(e.start) }),
+            leaves < by && t("reminders.leaveBy", { time: formatHm(leaves) }),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          itemId: item.id,
+          dayIndex: d,
+        });
       });
     }
 
@@ -133,7 +139,7 @@ export function tripReminders(trip: Trip, timelines: DayTimeline[], lang: Lang =
     const fixed = items.filter(({ e, item }) => e.fixed && item.type !== "stay");
     const cash = cashFor(items.map((x) => x.item), lang);
     if (fixed.length || cash.length) {
-      const first = fixed.slice(0, 3).map(({ e, item }) => `${formatHm(beThereBy(item) !== undefined ? beThereBy(item)! + (e.shift ?? 0) : e.start)} ${itemIcon(item)} ${item.title}`);
+      const first = fixed.slice(0, 3).map(({ e, item }) => `${formatHm(beThereBy(item) !== undefined ? beThereBy(item)! + (e.shift ?? 0) : e.start)} ${itemIcon(item)} ${named(item, e.who)}`);
       out.push({
         key: `tomorrow:${tl.dayId}`,
         kind: "tomorrow",

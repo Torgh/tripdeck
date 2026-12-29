@@ -2056,3 +2056,149 @@ body:has(.trips-bar) .toast {
   color: var(--muted);
   font-size: 13px;
 }
+
+/* ---------- Emergency card (EmergencyCard.tsx) ---------- */
+
+.em-card {
+  display: grid;
+  gap: 10px;
+}
+.em-countries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.em-countries [aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.em-numbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.em-numbers a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-decoration: none;
+}
+.em-numbers a > span {
+  display: grid;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.em-numbers strong {
+  font-size: 21px;
+}
+.em-numbers .icon {
+  flex: none;
+}
+/* The same red in both themes: it has to be found at once. */
+.em-numbers .first {
+  grid-column: 1 / -1;
+  min-height: 76px;
+  border: 0;
+  background: #b91c1c;
+  color: #fff;
+}
+.em-numbers .first strong {
+  font-size: 28px;
+}
+.em-section {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.em-head,
+.em-line,
+.em-lock,
+.em-driver-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.em-section .em-head h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+}
+.em-line .grow {
+  flex: 1;
+  min-width: 0;
+}
+.em-line .grow > * {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.em-call {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.em-add {
+  flex: none;
+  border: 1px dashed var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.em-checked {
+  margin: 0;
+  text-align: center;
+}
+.em-driver {
+  display: grid;
+  gap: 28px;
+}
+.em-local {
+  display: grid;
+  gap: 20px;
+  padding-top: 24px;
+  font-size: 26px;
+  line-height: 1.5;
+}
+.em-local p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.em-local strong {
+  font-size: 40px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.em-means {
+  display: grid;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.em-driver-actions > .btn {
+  flex: 1;
+  justify-content: center;
+}
+
+.person-switch {
+  margin-bottom: 10px;
+}
+
+/* Finger-sized, as the other controls of the card's editor. */
+.who-chips button,
+.who-chips input {
+  min-height: 44px;
+}

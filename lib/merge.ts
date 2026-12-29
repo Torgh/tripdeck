@@ -26,6 +26,7 @@ export function mergeTrips(base: Trip, local: Trip, remote: Trip): Trip {
     legs: mergeRecords(base.legs, local.legs, remote.legs),
     expenses: mergeOptional(base.expenses, local.expenses, remote.expenses),
     travellers: mergeOptional(base.travellers, local.travellers, remote.travellers),
+    emergency: mergeOptional(base.emergency as Plain, local.emergency as Plain, remote.emergency as Plain) as Trip["emergency"],
     packing: mergeOptional(base.packing, local.packing, remote.packing),
     journal: mergeOptional(base.journal, local.journal, remote.journal),
     days,
@@ -33,6 +34,8 @@ export function mergeTrips(base: Trip, local: Trip, remote: Trip): Trip {
   };
   return placeItems(merged, base, local, remote);
 }
+
+type Plain = Record<string, unknown> | undefined;
 
 /** Records a trip may not have, e.g. expenses: what was added here and by Claude at the same time is both kept. */
 function mergeOptional<T>(base?: Record<string, T>, local?: Record<string, T>, remote?: Record<string, T>): Record<string, T> | undefined {

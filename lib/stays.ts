@@ -1,3 +1,4 @@
+import { participantsOf } from "./participants";
 import { parseHm } from "./time";
 import { durationOf, findBase } from "./timeline";
 import type { Item, Trip } from "./types";
@@ -25,6 +26,13 @@ function throughTheNight(item: Item): boolean {
   return item.durationMin === undefined ? start >= NIGHT_DEPARTURE_MIN : start + durationOf(item) >= MORNING_MIN;
 }
 
+/** Each traveller's cards of a day when the group splits up, else the day's cards once. */
+function cardsByPerson(trip: Trip, itemIds: string[]): Item[][] {
+  const cards = itemIds.map((id) => trip.items[id]).filter((i): i is Item => !!i);
+  if (!cards.some((i) => participantsOf(trip, i))) return [cards];
+  return Object.keys(trip.travellers ?? {}).map((person) => cards.filter((i) => participantsOf(trip, i)?.includes(person) ?? true));
+}
+
 /** One entry per day: where you sleep after that day. */
 export function nightsOf(trip: Trip): Night[] {
   const checkInDay = new Map<string, number>();
@@ -39,12 +47,12 @@ export function nightsOf(trip: Trip): Night[] {
       return { kind: "stay", stay, night, nights, colorKey: stayColorKey(stay) };
     }
     if (i === trip.days.length - 1) return { kind: "end" };
-    const last = trip.items[day.itemIds[day.itemIds.length - 1]];
-    const nextFirst = trip.items[trip.days[i + 1].itemIds[0]];
-    // Ends the day travelling, or starts the next one before dawn on a flight / boat.
-    if (last?.type === "transport" && throughTheNight(last)) return { kind: "transport", item: last };
-    if (nextFirst?.type === "transport" && (parseHm(nextFirst.startTime) ?? Infinity) < 6 * 60) {
-      return { kind: "transport", item: nextFirst };
+    // Everybody ends the day travelling, or starts the next one before dawn on a flight / boat.
+    const lasts = cardsByPerson(trip, day.itemIds).map((cards) => cards.at(-1));
+    if (lasts.every((last) => last?.type === "transport" && throughTheNight(last))) return { kind: "transport", item: lasts[0]! };
+    const firsts = cardsByPerson(trip, trip.days[i + 1].itemIds).map((cards) => cards[0]);
+    if (firsts.every((first) => first?.type === "transport" && (parseHm(first.startTime) ?? Infinity) < 6 * 60)) {
+      return { kind: "transport", item: firsts[0]! };
     }
     return { kind: "none" };
   });

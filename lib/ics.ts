@@ -1,3 +1,4 @@
+import { whoText } from "./participants";
 import { homeTimeZone } from "./clock";
 import { translator, type Lang } from "./i18n";
 import { dayDate, formatHm, isoDate, zonedTimeToUtc } from "./time";
@@ -104,7 +105,7 @@ export function tripCalendar(trip: Trip, timelines: DayTimeline[], { lang = "en"
       const desc = description(item, t);
       const where = headsFor(item)?.address;
       const common = [
-        `SUMMARY:${icsText(`${itemIcon(item)} ${item.title}`)}`,
+        `SUMMARY:${icsText(`${itemIcon(item)} ${item.title}${e.who ? ` (${whoText(trip, e.who)})` : ""}`)}`,
         ...(where ? [`LOCATION:${icsText(where)}`] : []),
         ...(desc ? [`DESCRIPTION:${icsText(desc)}`] : []),
         ...(item.booking?.url && /^https?:\/\//.test(item.booking.url) ? [`URL:${item.booking.url}`] : []),

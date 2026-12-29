@@ -91,3 +91,62 @@ test("a file that is not a trip is refused", async ({ page }) => {
   await expect(page.getByText("This file is not a TripDeck trip.")).toBeVisible();
   await expect(page).toHaveURL("/");
 });
+
+test("the emergency card keeps a policy typed in, and counts what is left", async ({ page }) => {
+  await page.goto("/");
+  await createTrip(page, { destination: "Lisbon, Portugal", name: "Lisbon weekend", days: 2 });
+  await page.getByRole("button", { name: /^Emergency card/ }).click();
+  const card = page.getByRole("dialog", { name: /^Emergency card/ });
+  // 112 is known in the EU; the embassy and the insurance are not.
+  await expect(card).toContainText("112");
+  await expect(card).toContainText("2 to fill in");
+  await card.getByRole("button", { name: "Add: Insurance" }).click();
+  const edit = page.getByRole("dialog", { name: "Insurance" });
+  await edit.getByLabel("Policy number").fill("DEMO-1234");
+  await edit.getByLabel("24-hour phone").fill("call us");
+  await edit.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(edit.getByRole("alert")).toBeVisible();
+  await edit.getByLabel("24-hour phone").fill("+48 22 000 00 00");
+  await edit.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card).toContainText("DEMO-1234");
+  await expect(card).toContainText("1 to fill in");
+});
+
+test("people added on a card split its day, and are in the trip settings", async ({ page }) => {
+  await page.goto("/");
+  await createTrip(page, TRIP);
+  await day(page, 1).getByRole("button", { name: "Add a card" }).first().click();
+  const card = page.getByRole("dialog", { name: "Add to trip" });
+  await card.getByLabel("Title").fill("Morning yoga");
+  await card.getByRole("button", { name: "Add a person" }).click();
+  const name = card.getByRole("textbox", { name: "Name", exact: true });
+  await name.fill("Ala");
+  await name.press("Enter");
+  // One person cannot split up.
+  await expect(card.getByRole("button", { name: "Ala" })).toBeDisabled();
+  await name.fill("ala");
+  await expect(card.getByRole("alert")).toBeVisible();
+  await name.fill("Tomek");
+  await name.press("Enter");
+  await card.getByRole("button", { name: "Ala" }).click();
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card).toBeHidden();
+  await expect(day(page, 1).getByRole("button", { name: "Tomek" })).toBeVisible();
+
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Trip settings" }).click();
+  const settings = page.getByRole("dialog", { name: "Trip settings" });
+  // Ala has a card of her own already, Tomek nothing.
+  await expect(settings.getByRole("button", { name: "Remove Tomek" })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Remove Ala" })).toHaveCount(0);
+  await settings.getByRole("button", { name: "Change the name: Tomek" }).click();
+  await settings.getByLabel("Change the name: Tomek").fill("Tom");
+  await settings.getByLabel("Change the name: Tomek").press("Enter");
+  // A name left in the field is saved too.
+  await settings.getByRole("button", { name: "Add a person" }).click();
+  await settings.getByRole("textbox", { name: "Name", exact: true }).fill("Ola");
+  await settings.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(settings).toBeHidden();
+  await expect(day(page, 1).getByRole("button", { name: "Tom", exact: true })).toBeVisible();
+  await expect(day(page, 1).getByRole("button", { name: "Ola" })).toBeVisible();
+});
