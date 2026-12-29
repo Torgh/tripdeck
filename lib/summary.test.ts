@@ -39,6 +39,12 @@ describe("tripSummary", () => {
     expect(tripSummary(trip, computeTripTimeline(trip)).km).toMatchObject({ walk: 7, transit: 7, road: 14, bike: 0 });
   });
 
+  it("adds up the dives in the log", () => {
+    const log = [{ maxDepthM: 18, durationMin: 40, life: ["Turtle"] }, { maxDepthM: 27.4, durationMin: 45, life: ["Turtle", "Moray"] }];
+    const trip = tripWith([[at("d", "dive", 1, 1, { dive: { dives: 2, gas: "air", log } })]]);
+    expect(tripSummary(trip, computeTripTimeline(trip)).logged).toEqual({ dives: 2, minutes: 85, deepestM: 27.4, life: ["Turtle", "Moray"] });
+  });
+
   it("prefers the countries of the entry check", () => {
     const trip = tripWith([[at("a", "place", 1, 1)]]);
     trip.entry = {

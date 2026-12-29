@@ -128,7 +128,7 @@ export function copyTrip(trip: Trip, name: string): Trip {
     }),
   );
   // The same things to pack, none of them packed yet.
-  const packing = plan.packing && Object.fromEntries(Object.values(plan.packing).map(({ done: _done, ...p }) => [p.id, p]));
+  const packing = plan.packing && Object.fromEntries(Object.values(plan.packing).filter((p) => !p.diveDeck).map(({ done: _done, ...p }) => [p.id, p]));
   // Your own to-dos again, open and without the old dates; not the countdown's ticks or DiveDeck's list.
   const tasks = Object.fromEntries(
     Object.values(oldTasks ?? {})

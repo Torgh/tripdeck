@@ -254,7 +254,8 @@ function itemLine(trip: Trip, item: Item, fullNotes = false): string {
     if (item.dive.endedAt) bits.push(`really ended ${item.dive.endedAt}`);
     const changed = prepChanges(trip, item);
     if (changed.length) bits.push(`⚠️ prepared for an older plan (changed: ${changed.join(", ")})`);
-    if (prep) bits.push(`dive prep: ${DIVE_PREP_LABEL[prep.status].toLowerCase()} – ${prep.summary}${prep.url ? ` (${prep.url})` : ""}${prep.details ? " · full text saved" : " · no full text (details) yet"}`);
+    if (prep?.first) bits.push(`only DiveDeck's first check from the log: ${prep.status === "ready" ? "nothing against it" : prep.summary} – not prepared yet`);
+    else if (prep) bits.push(`dive prep: ${DIVE_PREP_LABEL[prep.status].toLowerCase()} – ${prep.summary}${prep.url ? ` (${prep.url})` : ""}${prep.details ? " · full text saved" : " · no full text (details) yet"}`);
   }
   if (item.transport) {
     const to = item.transport.toLocation;
@@ -496,7 +497,7 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
   lines.push(...entryLines(trip));
   lines.push(...emergencyLines(trip));
   const packing = Object.values(trip.packing ?? {});
-  if (packing.length) lines.push("## Packing list", ...packing.map((p) => `- ${p.done ? "☑️" : "☐"} ${packLabel(p, trip, "en")}${packBits(trip, p)} [${p.id}]`), ...bagLines(trip), "");
+  if (packing.length) lines.push("## Packing list", ...packing.map((p) => `- ${p.done ? "☑️" : "☐"} ${packLabel(p, trip, "en")}${p.diveDeck ? " · from DiveDeck" : ""}${packBits(trip, p)} [${p.id}]`), ...bagLines(trip), "");
   const journal = trip.days.flatMap((d, i) => (trip.journal?.[d.id] ? [`- Day ${i + 1}: ${trip.journal[d.id].note.replace(/\s+/g, " ")}`] : []));
   if (journal.length) lines.push("## Journal", ...journal, "");
   const nights = nightsOf(trip);
@@ -2038,7 +2039,10 @@ server.registerTool(
       }
       for (const id of a.tick ?? []) packing[id] = { ...packing[id], done: true };
       for (const id of a.untick ?? []) packing[id] = { ...packing[id], done: false };
-      for (const id of a.remove ?? []) delete packing[id];
+      for (const id of a.remove ?? []) {
+        if (packing[id].diveDeck) throw new HttpError(400, `"${packing[id].label}" comes from the gear set in DiveDeck: take it off the set there.`);
+        delete packing[id];
+      }
       for (const s of a.set ?? []) if (packing[s.id]) packing[s.id] = { ...packing[s.id], ...details(s) };
       for (const { label, group, ...more } of a.add ?? []) {
         const id = ops.newId();
@@ -2073,6 +2077,7 @@ server.registerTool(
       `# ${trip.name} in numbers`,
       `${s.days} days, ${s.nights} nights in ${s.stays} stays · ${s.places} places, meals and activities`,
       s.dives ? `${s.dives} dives on ${s.diveDays} days` : "",
+      s.logged ? `Logged: ${s.logged.dives} dives, ${s.logged.minutes} min under water, deepest ${s.logged.deepestM} m${s.logged.life.length ? `; seen: ${s.logged.life.join(", ")}` : ""}` : "",
       `${s.flights} flights, ${s.ferries} ferries / boats, ${s.trains} trains`,
       km ? `Distance: ${km}${s.estimated ? " (partly estimated)" : ""}` : "",
       s.countries.length ? `Countries: ${s.countries.join(", ")}` : "",
@@ -2171,6 +2176,7 @@ server.registerTool(
             duration_min: z.number().positive().max(1440),
             start: hhmm.optional().describe("HH:MM it went down, local time"),
             site: z.string().max(120).optional(),
+            deco: z.boolean().optional().describe("With decompression stops: then 24 h before flying"),
             divedeck_id: z.string().max(100).optional().describe("The dive's id in DiveDeck, when it is from there"),
             profile: z
               .array(z.tuple([z.number().min(0), z.number().min(0)]))
@@ -2195,6 +2201,7 @@ server.registerTool(
         ...(d.site?.trim() ? { site: d.site.trim() } : {}),
         maxDepthM: d.max_depth_m,
         durationMin: Math.round(d.duration_min),
+        ...(d.deco ? { deco: true } : {}),
         ...(d.profile?.length ? { profile: thinProfile(d.profile) } : {}),
       }));
       return { ...t, items: { ...t.items, [item.id]: { ...item, dive: { ...item.dive, log: log.length ? log : undefined } } } };

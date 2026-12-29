@@ -32,6 +32,8 @@ export interface TripSummary {
   places: number;
   dives: number;
   diveDays: number;
+  /** The dives as logged; none until one is. */
+  logged?: { dives: number; minutes: number; deepestM: number; life: string[] };
   flights: number;
   ferries: number;
   trains: number;
@@ -73,6 +75,15 @@ export function tripSummary(trip: Trip, timelines: DayTimeline[]): TripSummary {
 
   for (const day of trip.days) {
     if (day.itemIds.some((id) => trip.items[id]?.type === "dive")) out.diveDays++;
+  }
+  const log = cards.flatMap((i) => i.dive?.log ?? []);
+  if (log.length) {
+    out.logged = {
+      dives: log.length,
+      minutes: log.reduce((n, d) => n + d.durationMin, 0),
+      deepestM: Math.max(...log.map((d) => d.maxDepthM)),
+      life: [...new Set(log.flatMap((d) => d.life ?? []))],
+    };
   }
   for (const item of cards) {
     if (item.type === "stay") {

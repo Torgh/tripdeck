@@ -8,10 +8,11 @@ import type { Item, Trip } from "./types";
 /**
  * Conservative pre-flight surface intervals following DAN's published guidance:
  * at least 12 h after a single no-decompression dive, at least 18 h after multiple dives
- * per day or multiple days of diving. Not a substitute for your dive computer or training.
+ * per day or multiple days of diving, and 24 h after a decompression dive. Not a substitute for your dive computer or training.
  */
 export const NO_FLY_SINGLE_H = 12;
 export const NO_FLY_REPETITIVE_H = 18;
+export const NO_FLY_DECO_H = 24;
 /** Elevation above which going up after diving is treated like flying. */
 export const ALTITUDE_THRESHOLD_M = 300;
 /** A streak of this many dive days in a row triggers a rest-day hint. */
@@ -53,8 +54,8 @@ export function flyFrom(trip: Trip, timelines: DayTimeline[], itemId: string): F
   const people: (string | undefined)[] = timelines.some(isSplitDay) ? (entry.who ?? Object.keys(trip.travellers ?? {})) : [undefined];
   const hours = Math.max(
     ...people.map((p) => {
-      const dives = [dayIndex - 1, dayIndex].map((d) => (timelines[d] ? divesOn(trip, dayFor(timelines[d], p)) : 0));
-      return dives[1] >= 2 || dives[0] > 0 ? NO_FLY_REPETITIVE_H : NO_FLY_SINGLE_H;
+      const [before, that] = [dayIndex - 1, dayIndex].map((d) => (timelines[d] ? dayFor(timelines[d], p) : undefined));
+      return hoursToWait(trip, that, before);
     }),
   );
   const at = endOf(item, entry.end) + hours * 60;
@@ -69,6 +70,15 @@ export function flightSoon(trip: Trip, timelines: DayTimeline[], itemId: string)
     const from = n ? 0 : tl.entries.findIndex((e) => e.itemId === itemId) + 1;
     return tl.entries.slice(from).some((e) => trip.items[e.itemId] && isFlight(trip.items[e.itemId]));
   });
+}
+
+/** Whether a dive logged that day had decompression stops; a plan doesn't say. */
+const decoOn = (trip: Trip, tl: DayTimeline | undefined): boolean => !!tl?.entries.some((e) => trip.items[e.itemId]?.dive?.log?.some((d) => d.deco));
+
+/** Hours before flying after a day's diving, given the day before it. */
+function hoursToWait(trip: Trip, day: DayTimeline | undefined, before: DayTimeline | undefined): number {
+  if (decoOn(trip, day) || decoOn(trip, before)) return NO_FLY_DECO_H;
+  return (day && divesOn(trip, day) >= 2) || (before && divesOn(trip, before) > 0) ? NO_FLY_REPETITIVE_H : NO_FLY_SINGLE_H;
 }
 
 /** How many dives a day has: as logged once there are any, else as planned. */
@@ -129,12 +139,11 @@ function warningsFor(trip: Trip, timelines: DayTimeline[], lang: Lang): Map<stri
     for (const e of tl.entries) {
       const item = trip.items[e.itemId];
       if (item?.type !== "dive") continue;
-      const repetitive = divesPerDay[d] >= 2 || (d > 0 && divesPerDay[d - 1] > 0);
       windows.push({
         itemId: item.id,
         dayIndex: d,
         end: d * 1440 + endOf(item, e.end),
-        noFlyH: repetitive ? NO_FLY_REPETITIVE_H : NO_FLY_SINGLE_H,
+        noFlyH: hoursToWait(trip, tl, timelines[d - 1]),
       });
       if ((item.location?.elevationM ?? 0) >= ALTITUDE_THRESHOLD_M) {
         add(item.id, {

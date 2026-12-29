@@ -1,9 +1,9 @@
 import { StatusChip } from "@/components/StatusChip";
 import { useState } from "react";
 import { DayWeather, WeatherAlert } from "@/components/DayWeather";
-import { prepChanges } from "@/lib/divePrep";
+import { prepChanges, prepLabel } from "@/lib/divePrep";
 import { DiveLog, hasDiveLog } from "@/components/DiveLog";
-import { PrepOutdated } from "@/components/DivePrep";
+import { PrepFirstNote, PrepOutdated } from "@/components/DivePrep";
 import { Icon } from "@/components/Icon";
 import { LeaveBy } from "@/components/LeaveBy";
 import type { DayForecast } from "@/lib/forecast";
@@ -494,7 +494,7 @@ function subtitle(trip: Trip, item: Item, dayIndex: number, t: T, lang: Lang): s
         d.maxDepthM != null && t("phoneDay.maxDepth", { m: d.maxDepthM }),
         diveGas(d) !== "air" && diveGas(d),
         d.center,
-        d.prep && t(prepChanges(trip, item).length ? "divePrep.outdated" : `divePrep.${d.prep.status}`),
+        d.prep && t(prepChanges(trip, item).length ? "divePrep.outdated" : prepLabel(d.prep)),
       ]
         .filter(Boolean)
         .join(" · ");
@@ -695,8 +695,9 @@ function ItemCard({ handle, trip, item, dayIndex, timelines, entry, issues, high
           {prep && (
             <div className={`prep prep-${prep.status}`}>
               <p>
-                <Icon name={prep.status === "ready" ? "check" : "warn"} size={14} /> <b>{t(`divePrep.${prep.status}`)}:</b> {prep.summary}
+                <Icon name={prep.status === "ready" ? "check" : "warn"} size={14} /> <b>{t(prepLabel(prep))}{prep.summary && ":"}</b> {prep.summary}
               </p>
+              <PrepFirstNote prep={prep} />
               <PrepOutdated changes={outdated} />
               {prep.details && <p className="notes small">{prep.details}</p>}
             </div>

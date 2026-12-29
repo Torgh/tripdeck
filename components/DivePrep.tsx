@@ -1,5 +1,6 @@
 import { Icon } from "./Icon";
 import type { PrepChange } from "@/lib/divePrep";
+import { prepLabel } from "@/lib/divePrep";
 import { divePrepUrl, type DivePrep } from "@/lib/types";
 import { useT } from "@/lib/useLang";
 
@@ -10,7 +11,7 @@ export function DivePrepBadge({ prep, outdated }: { prep: DivePrep; /** The card
   const url = divePrepUrl(prep);
   const label = (
     <>
-      <Icon name={status === "ready" ? "check" : "warn"} size={12} /> {t(outdated ? "divePrep.outdated" : `divePrep.${prep.status}`)}
+      <Icon name={status === "ready" ? "check" : "warn"} size={12} /> {t(outdated ? "divePrep.outdated" : prepLabel(prep))}
     </>
   );
   const className = `badge prep-${status}`;
@@ -20,7 +21,7 @@ export function DivePrepBadge({ prep, outdated }: { prep: DivePrep; /** The card
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      title={`${prep.summary}\n${t("divePrepBadge.open")}`}
+      title={[prep.summary, prep.first && t("divePrep.firstNote"), t("divePrepBadge.open")].filter(Boolean).join("\n")}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
     >
@@ -31,6 +32,12 @@ export function DivePrepBadge({ prep, outdated }: { prep: DivePrep; /** The card
       {label}
     </span>
   );
+}
+
+/** That nobody has prepared the dive yet: this is only what the dive log says. */
+export function PrepFirstNote({ prep }: { prep: DivePrep }) {
+  const t = useT();
+  return prep.first ? <p className="muted small" style={{ margin: "4px 0 0" }}>{t("divePrep.firstNote")}</p> : null;
 }
 
 /** What changed on the card since the dive was prepared. */

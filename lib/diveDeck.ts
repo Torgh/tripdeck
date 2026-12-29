@@ -3,8 +3,10 @@ import { prepBasis } from "./divePrep";
 import { haversineM } from "./geo";
 import { tripDayDate } from "./itinerary";
 import { equal } from "./merge";
+import { tripBudget } from "./money";
+import { participantsOf } from "./participants";
 import { dayDate, isoDate } from "./time";
-import { diveGas, type DiveDetails, type DiveLogEntry, type DivePrep, type Item, type Trip, type TripTask } from "./types";
+import { diveGas, type DiveDetails, type DiveLogEntry, type DivePrep, type Item, type PackItem, type Trip, type TripTask } from "./types";
 
 /**
  * The optional connection with DiveDeck on the same computer: what TripDeck reads from it and sends to
@@ -21,6 +23,8 @@ export interface DiveDeckCard {
   gas?: string;
   dives?: number;
   verdict?: { status: DivePrep["status"]; summary: string; savedAt: string };
+  /** Its first check from the log, for a card without a verdict. */
+  check?: { status: DivePrep["status"]; reasons: string[] };
   prep?: { markdown: string; savedAt: string };
   /** The dive site's position. */
   at?: { lat: number; lng: number };
@@ -33,7 +37,11 @@ export interface DiveDeckTrip {
   url: string;
   dives: DiveDeckCard[];
   todos: { id: string; text: string; done: boolean }[];
+  /** The diver's own gear for this trip. */
+  bag?: { id: string; name: string; weightKg?: number; packed: boolean }[];
   flights: { date: string; time?: string }[];
+  /** Sites of the diver's wish list sent to this trip. */
+  wishes?: { cardId: string; name: string; location?: string; lat?: number; lng?: number; maxDepthM?: number; notes?: string }[];
   emergency?: { chamber?: string; chamberPhone?: string; danPhone?: string; source?: string; savedAt: string };
 }
 
@@ -44,6 +52,8 @@ export interface DiveDeckPlan {
   startDate?: string;
   endDate?: string;
   flights: { date: string; time?: string; from?: string; to?: string }[];
+  /** What the dive cards cost one diver; null when no price says it. */
+  diveCost?: { amount: number; currency: string } | null;
   dives: {
     itemId: string;
     title: string;
@@ -58,6 +68,19 @@ export interface DiveDeckPlan {
     gas?: string;
     dives?: number;
   }[];
+}
+
+/**
+ * What the dive cards on the days cost one diver. Only when their prices are in one currency: exchange
+ * rates move, and each new one would be a new plan to send.
+ */
+export function diveCost(trip: Trip): { amount: number; currency: string } | null {
+  const lines = tripBudget(trip).lines.filter((l) => l.item.type === "dive");
+  const currency = lines[0]?.price.currency;
+  if (!currency || lines.some((l) => l.price.currency !== currency)) return null;
+  const everybody = Math.max(1, Object.keys(trip.travellers ?? {}).length);
+  const amount = lines.reduce((sum, l) => sum + l.price.amount / (participantsOf(trip, l.item)?.length ?? everybody), 0);
+  return amount > 0 ? { amount: Math.round(amount * 100) / 100, currency } : null;
 }
 
 /** What to send; undefined for a trip without dives, which DiveDeck has no use for. */
@@ -104,6 +127,7 @@ export function diveDeckPlan(trip: Trip): DiveDeckPlan | undefined {
     startDate: trip.startDate,
     endDate: trip.startDate && isoDate(dayDate(trip.startDate, Math.max(0, trip.days.length - 1))),
     flights,
+    diveCost: diveCost(trip),
     dives,
   };
 }
@@ -130,9 +154,11 @@ const taskId = (id: string) => `divedeck-${id}`;
 
 function withPrep(trip: Trip, item: Item, card: DiveDeckCard, snap: DiveDeckTrip): DivePrep | undefined {
   const old = item.dive?.prep;
-  if (!card.verdict) return old;
-  const savedAt = card.prep && card.prep.savedAt > card.verdict.savedAt ? card.prep.savedAt : card.verdict.savedAt;
-  if ((old && old.updatedAt >= savedAt) || (item.dive?.prepRemovedAt ?? "") >= savedAt) return old;
+  const byLog = !card.verdict && card.check && (!old || old.first) && !item.dive?.prepRemovedAt ? card.check : undefined;
+  if (!card.verdict && !byLog) return old;
+  const savedAt = !card.verdict ? "" : card.prep && card.prep.savedAt > card.verdict.savedAt ? card.prep.savedAt : card.verdict.savedAt;
+  // A first check gives way to any verdict.
+  if (!byLog && ((old && !old.first && old.updatedAt >= savedAt) || (item.dive?.prepRemovedAt ?? "") >= savedAt)) return old;
   const flight = card.date
     ? snap.flights
         .map((f) => [f.date, f.time].filter(Boolean).join(" "))
@@ -142,9 +168,14 @@ function withPrep(trip: Trip, item: Item, card: DiveDeckCard, snap: DiveDeckTrip
   const basis = { date: card.date, startTime: card.startTime, site: card.site, maxDepthM: card.maxDepthM, gas: card.gas, dives: card.dives, flight };
   // The card as DiveDeck had it: a change made here since then shows. Without a date it knows nothing of the plan.
   const known = card.date ? Object.fromEntries(Object.entries(basis).filter(([, v]) => v !== undefined)) : prepBasis(trip, item);
+  if (!card.verdict) {
+    const { status, reasons } = byLog!;
+    const first: DivePrep = { status, summary: reasons.join(" "), url: `${snap.url}#card-${item.id}`, updatedAt: old?.updatedAt ?? new Date().toISOString(), first: true, basis: known };
+    return old && equal(first, old) ? old : { ...first, updatedAt: new Date().toISOString() };
+  }
   return {
     status: card.verdict.status,
-    summary: card.verdict.summary || old?.summary || "",
+    summary: card.verdict.summary || (old?.first ? "" : old?.summary) || "",
     url: `${snap.url}#card-${item.id}`,
     details: card.prep ? plainText(card.prep.markdown) || undefined : old?.details,
     updatedAt: savedAt,
@@ -169,7 +200,7 @@ function withLog(dive: DiveDetails, card: DiveDeckCard): DiveLogEntry[] | undefi
  * dives as logged, its to-dos and the diving contacts – and the ticks to send back: made here since
  * DiveDeck's list was last seen. The very same trip when there is nothing new.
  */
-export function applyDiveDeck(trip: Trip, snap: DiveDeckTrip): { trip: Trip; ticks: { id: string; done: boolean }[] } {
+export function applyDiveDeck(trip: Trip, snap: DiveDeckTrip): { trip: Trip; ticks: { id: string; done: boolean }[]; packed: { name: string; done: boolean }[] } {
   let next = trip;
   for (const card of snap.dives) {
     const item = trip.items[card.itemId];
@@ -197,6 +228,40 @@ export function applyDiveDeck(trip: Trip, snap: DiveDeckTrip): { trip: Trip; tic
   }
   if (!equal(tasks, trip.tasks ?? {})) next = { ...next, tasks };
 
+  // An older DiveDeck sends no gear: what is on the list stays.
+  const packed: { name: string; done: boolean }[] = [];
+  if (snap.bag) {
+    const packing: Record<string, PackItem> = Object.fromEntries(Object.entries(trip.packing ?? {}).filter(([, p]) => !p.diveDeck));
+    for (const gear of snap.bag) {
+      const id = taskId(gear.id);
+      const old = trip.packing?.[id];
+      const tickedHere = !!old?.diveDeck && !!old.done !== old.diveDeck.done && !!old.done !== gear.packed;
+      if (tickedHere) packed.push({ name: gear.name, done: !!old.done });
+      const weightG = gear.weightKg ? Math.round(gear.weightKg * 1000) : undefined;
+      // A weight changed here is the traveller's own.
+      const own = old?.diveDeck && old.weightG !== old.diveDeck.weightG;
+      const { weightG: _weight, ...kept } = old ?? { id, group: "dive" as const };
+      const weight = own ? old.weightG : weightG;
+      packing[id] = { ...kept, label: gear.name, done: tickedHere ? !!old.done : gear.packed, ...(weight ? { weightG: weight } : {}), diveDeck: { done: gear.packed, ...(weightG ? { weightG } : {}) } };
+    }
+    if (!equal(packing, trip.packing ?? {})) next = { ...next, packing };
+  }
+
+  // DiveDeck forgets a sent wish once the card is in the plan it gets.
+  for (const wish of snap.wishes ?? []) {
+    if (next.items[wish.cardId]) continue;
+    const location = wish.lat != null && wish.lng != null ? { lat: wish.lat, lng: wish.lng, ...(wish.location ? { address: wish.location } : {}) } : undefined;
+    const item: Item = {
+      id: wish.cardId,
+      type: "dive",
+      title: wish.name,
+      ...(location ? { location } : {}),
+      ...(wish.notes ? { notes: wish.notes } : {}),
+      dive: { dives: 1, gas: "air", site: wish.name, ...(wish.maxDepthM ? { maxDepthM: wish.maxDepthM } : {}) },
+    };
+    next = { ...next, items: { ...next.items, [item.id]: item }, ideas: [...next.ideas, item.id] };
+  }
+
   const { emergency } = snap;
   if (emergency) {
     const diving = { ...trip.emergency?.diving };
@@ -214,5 +279,5 @@ export function applyDiveDeck(trip: Trip, snap: DiveDeckTrip): { trip: Trip; tic
       next = { ...next, emergency: { ...next.emergency, diving: { ...diving, sources: diving.sources ?? source, checkedAt: diving.checkedAt ?? emergency.savedAt } } };
     }
   }
-  return { trip: next, ticks };
+  return { trip: next, ticks, packed };
 }

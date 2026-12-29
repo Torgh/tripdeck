@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
+import { prepLabel } from "@/lib/divePrep";
 import { hasServer, postJSON } from "@/lib/api";
 import { tripBias, tripCenter } from "@/lib/geo";
 import { endLabel, journeyTitle, retitle } from "@/lib/journey";
@@ -690,7 +691,7 @@ export function ItemEditor({
               </div>
               {draft.dive?.prep && (
                 <div className={`small prep prep-${draft.dive.prep.status}`}>
-                  <Icon name={draft.dive.prep.status === "ready" ? "check" : "warn"} size={14} /> <strong>{t(`divePrep.${draft.dive.prep.status}`)}:</strong> {draft.dive.prep.summary}{" "}
+                  <Icon name={draft.dive.prep.status === "ready" ? "check" : "warn"} size={14} /> <strong>{t(prepLabel(draft.dive.prep))}:</strong> {draft.dive.prep.summary}{" "}
                   {divePrepUrl(draft.dive.prep) && (
                     <a href={divePrepUrl(draft.dive.prep)} target="_blank" rel="noopener noreferrer">
                       {t("editor.openDiveDeck")}

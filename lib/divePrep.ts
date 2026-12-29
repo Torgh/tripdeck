@@ -1,6 +1,9 @@
 import { tripDayDate } from "./itinerary";
 import { isoDate } from "./time";
-import { diveGas, type DivePrepBasis, type Item, type Trip } from "./types";
+import { diveGas, type DivePrep, type DivePrepBasis, type Item, type Trip } from "./types";
+
+/** The name of a preparation's status; a first check never says "prepared". */
+export const prepLabel = (prep: DivePrep) => (prep.first && prep.status === "ready" ? "divePrep.firstReady" : `divePrep.${prep.status}`) as "divePrep.firstReady" | `divePrep.${DivePrep["status"]}`;
 
 /** The next flight after a card, "YYYY-MM-DD HH:MM" (the date alone while its time is open). */
 function nextFlight(trip: Trip, dayIndex: number, itemId: string): string | undefined {

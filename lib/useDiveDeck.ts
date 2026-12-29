@@ -7,6 +7,7 @@ import { applyDiveDeck, diveDeckPlan, type DiveDeckTrip } from "./diveDeck";
 import { useStore } from "./store";
 import { touch } from "./tripOps";
 import type { Trip } from "./types";
+import { readLang } from "./useLang";
 
 /** While the trip is open, DiveDeck is asked this often; and whenever one comes back to the page. */
 const EVERY_MS = 60_000;
@@ -33,6 +34,7 @@ async function exchange(tripId: string): Promise<void> {
   const profiles = Object.values(trip.items).flatMap((i) => (i.dive?.log ?? []).flatMap((d) => (d.id && d.profile ? [d.id] : [])));
   const answer = await postJSON<{ trip: DiveDeckTrip | null; sent?: boolean }>(`/api/divedeck/${encodeURIComponent(tripId)}`, {
     profiles,
+    lang: readLang(),
     ...(sentPlans()[tripId] === text ? {} : { plan }),
   });
   if (answer.sent) {
@@ -45,9 +47,9 @@ async function exchange(tripId: string): Promise<void> {
   // The trip may have changed meanwhile.
   const now = useStore.getState().trips[tripId];
   if (!answer.trip || !now) return;
-  const { trip: next, ticks } = applyDiveDeck(now, answer.trip);
+  const { trip: next, ticks, packed } = applyDiveDeck(now, answer.trip);
   if (next !== now) useStore.getState().saveTrip(touch(next));
-  if (ticks.length) await postJSON(`/api/divedeck/${encodeURIComponent(tripId)}`, { profiles, ticks });
+  if (ticks.length || packed.length) await postJSON(`/api/divedeck/${encodeURIComponent(tripId)}`, { profiles, ticks, packed });
 }
 
 /** Keeps the open trip and DiveDeck on this computer in step, when the connection is on in the settings. */

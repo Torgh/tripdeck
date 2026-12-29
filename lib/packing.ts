@@ -68,6 +68,8 @@ export function packingSuggestions(trip: Trip, climate: MonthClimate[] = []): Su
   const hot = climate.some((c) => c.highC >= HOT_C);
   const cold = climate.some((c) => c.lowC <= COLD_C);
   const wet = climate.some((c) => c.rainDays >= WET_DAYS);
+  // The diver's own gear is on the list piece by piece.
+  const gear = Object.values(trip.packing ?? {}).some((p) => p.diveDeck);
   const wanted: Record<SuggestionKey, boolean> = {
     id: true,
     insurance: true,
@@ -89,8 +91,8 @@ export function packingSuggestions(trip: Trip, climate: MonthClimate[] = []): Su
     adapter: flight && !samePlugs(trip),
     divingCard: dives,
     diveInsurance: dives,
-    diveComputer: dives,
-    maskAndFins: dives,
+    diveComputer: dives && !gear,
+    maskAndFins: dives && !gear,
   };
   const listed = new Set(Object.values(trip.packing ?? {}).map((p) => p.key));
   return (Object.keys(wanted) as SuggestionKey[]).filter((key) => wanted[key] && !listed.has(key));

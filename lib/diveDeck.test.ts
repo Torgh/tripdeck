@@ -27,6 +27,17 @@ describe("what goes to DiveDeck", () => {
     });
   });
 
+  it("says what the diving costs one diver, in one currency only", () => {
+    const t = trip();
+    expect(diveDeckPlan(t)!.diveCost).toBeNull();
+    t.items.d = { ...t.items.d, booking: { price: "3000 THB" } };
+    t.travellers = { a: { id: "a", name: "A" }, b: { id: "b", name: "B" } };
+    expect(diveDeckPlan(t)!.diveCost).toEqual({ amount: 1500, currency: "THB" });
+    t.items.d2 = { ...dive, id: "d2", booking: { price: "50 EUR" } };
+    t.days[1].itemIds.push("d2");
+    expect(diveDeckPlan(t)!.diveCost).toBeNull();
+  });
+
   it("is nothing for a trip without dives", () => {
     expect(diveDeckPlan(tripWith([[flight]]))).toBeUndefined();
   });
@@ -48,6 +59,26 @@ describe("what comes from DiveDeck", () => {
     expect(prepChanges(t, t.items.d)).toEqual(["maxDepthM"]);
   });
 
+  it("shows the first check until there is a verdict, and only once", () => {
+    const check = { status: "check" as const, reasons: ["Too deep.", "No nitrox card."] };
+    const { trip: t } = applyDiveDeck(trip(), snap([card({ check })]));
+    expect(t.items.d.dive!.prep).toMatchObject({ status: "check", summary: "Too deep. No nitrox card.", first: true });
+    expect(applyDiveDeck(t, snap([card({ check })])).trip).toBe(t);
+    expect(applyDiveDeck(t, snap([card({ check: { status: "ready", reasons: [] } })])).trip.items.d.dive!.prep).toMatchObject({ status: "ready", summary: "", first: true });
+    const { prep } = applyDiveDeck(t, snap([card({ check, verdict: { ...verdict, savedAt: "2020-01-01" } })])).trip.items.d.dive!;
+    expect(prep).toMatchObject({ status: "ready", summary: "Good to go" });
+    expect(prep).not.toHaveProperty("first");
+  });
+
+  it("leaves a companion's preparation, and a card it was taken off, without a first check", () => {
+    const check = { status: "ready" as const, reasons: [] };
+    const t = trip();
+    t.items.d = { ...dive, dive: { ...dive.dive!, prepRemovedAt: "2026-05-03T00:00:00Z" } };
+    expect(applyDiveDeck(t, snap([card({ check })])).trip).toBe(t);
+    t.items.d = { ...dive, dive: { ...dive.dive!, prep: { status: "check", summary: "Ask", updatedAt: "2026-05-04T00:00:00Z" } } };
+    expect(applyDiveDeck(t, snap([card({ check })])).trip).toBe(t);
+  });
+
   it("does not bring back an older preparation or one taken off the card", () => {
     const t = trip();
     t.items.d = { ...dive, dive: { ...dive.dive!, prepRemovedAt: "2026-05-03T00:00:00Z" } };
@@ -55,6 +86,32 @@ describe("what comes from DiveDeck", () => {
     const newer = { status: "check" as const, summary: "Saved by Claude", updatedAt: "2026-05-04T00:00:00Z" };
     t.items.d = { ...dive, dive: { ...dive.dive!, prep: newer } };
     expect(applyDiveDeck(t, snap([card({ verdict })])).trip).toBe(t);
+  });
+
+  it("puts the diver's gear on the packing list with its weight, and sends ticks back", () => {
+    const bag = [{ id: "wing", name: "Wing", weightKg: 4.2, packed: false }, { id: "fins", name: "Fins", packed: true }];
+    const t = trip();
+    t.packing = { a: { id: "a", label: "Book", group: "other" } };
+    const { trip: one, packed } = applyDiveDeck(t, snap([card()], { bag }));
+    expect(packed).toEqual([]);
+    expect(Object.keys(one.packing!)).toEqual(["a", "divedeck-wing", "divedeck-fins"]);
+    expect(one.packing!["divedeck-wing"]).toMatchObject({ label: "Wing", group: "dive", weightG: 4200, done: false });
+    expect(applyDiveDeck(one, snap([card()], { bag })).trip).toBe(one);
+    // Ticked, weighed and put in the cabin bag here.
+    const mine = { ...one, packing: { ...one.packing, "divedeck-wing": { ...one.packing!["divedeck-wing"], done: true, weightG: 4500, cabin: true } } };
+    const two = applyDiveDeck(mine, snap([card()], { bag: [{ ...bag[0], weightKg: 4 }] }));
+    expect(two.packed).toEqual([{ name: "Wing", done: true }]);
+    expect(two.trip.packing).toEqual({ a: t.packing.a, "divedeck-wing": expect.objectContaining({ done: true, weightG: 4500, cabin: true }) });
+    // An older DiveDeck says nothing about gear.
+    expect(applyDiveDeck(one, snap([card()])).trip).toBe(one);
+  });
+
+  it("puts a wished site in Ideas, once", () => {
+    const wishes = [{ cardId: "wish-blue-hole", name: "Blue Hole", location: "Dahab", lat: 28.57, lng: 34.54, maxDepthM: 30 }];
+    const { trip: t } = applyDiveDeck(trip(), snap([card()], { wishes }));
+    expect(t.ideas).toEqual(["wish-blue-hole"]);
+    expect(t.items["wish-blue-hole"]).toMatchObject({ type: "dive", title: "Blue Hole", location: { lat: 28.57, address: "Dahab" }, dive: { site: "Blue Hole", maxDepthM: 30 } });
+    expect(applyDiveDeck(t, snap([card()], { wishes })).trip).toBe(t);
   });
 
   it("fills in the site's position only where there is none", () => {

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { createTrip, expect, test } from "./fixtures";
 
 test("a trip made on the phone is still there after a restart", async ({ page }) => {
@@ -50,4 +51,22 @@ test("medicines typed into the emergency card stay out of the trip", async ({ pa
   await open();
   await expect(card).toContainText("allergic to penicillin");
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("penicillin");
+});
+
+test("the dives go to DiveDeck's phone app and come back as they went", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Try ›/ }).click();
+  const download = page.waitForEvent("download");
+  await page.locator("header button").last().click();
+  await page.getByRole("menuitem", { name: /Send the dives to DiveDeck/ }).click();
+  const sent = JSON.parse(await readFile(await (await download).path(), "utf8"));
+  expect(sent).toMatchObject({ format: "tripdeck/dive-plan", version: 1 });
+
+  const { itemId, date } = sent.plan.dives[0];
+  const logged = [{ id: "x", start: `${date}T09:12:00`, maxDepthM: 17.6, durationMin: 41 }];
+  const back = { format: "divedeck/trip", version: 1, id: sent.id, name: sent.plan.name, trip: { own: false, dives: [{ itemId, date, logged }] } };
+  await page.goto("/");
+  await page.locator('input[type="file"]').first().setInputFiles({ name: "back.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(back)) });
+  await expect(page.getByRole("status").filter({ hasText: "has what DiveDeck knows" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).toContain("17.6");
 });

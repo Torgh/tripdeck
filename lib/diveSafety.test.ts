@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { demoTrip } from "./demo";
-import { computeDiveWarnings } from "./diveSafety";
+import { computeDiveWarnings, flyFrom } from "./diveSafety";
 import { tripWith } from "./testUtils";
 import { computeTripTimeline } from "./timeline";
 import type { Item, Trip } from "./types";
@@ -34,6 +34,15 @@ describe("computeDiveWarnings", () => {
     const w = warnings(tripWith([[dive("d", "12:00", 2)], [flight("f", "06:00")]])); // 16 h
     expect(w.get("f")?.[0].message).toMatch(/18 h/);
     expect(w.get("d")?.[0].level).toBe("warn");
+  });
+
+  it("uses 24 h after a dive with decompression, also one of the day before", () => {
+    const deco = { ...dive("d", "08:00"), dive: { dives: 1, gas: "air" as const, log: [{ start: "08:00", maxDepthM: 42, durationMin: 60, deco: true }] } };
+    expect(warnings(tripWith([[deco], [flight("f", "07:00")]])).get("f")?.[0].message).toMatch(/24 h/); // 22 h
+    const easy = dive("e", "08:00");
+    expect(warnings(tripWith([[deco], [easy], [flight("f", "06:00")]])).get("f")?.[0].message).toMatch(/24 h/); // 20 h
+    const trip = tripWith([[deco], []]);
+    expect(flyFrom(trip, computeTripTimeline(trip), "d")).toMatchObject({ hours: 24, actual: true });
   });
 
   it("flags altitude after diving and long dive streaks", () => {
