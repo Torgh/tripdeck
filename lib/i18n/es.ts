@@ -1083,6 +1083,13 @@ export const es: Messages = {
     editHint: "Los números que escribes se marcan como escritos a mano, no como comprobados.",
   },
   participants: {
+    addPerson: "Añadir persona",
+    taken: "Esta persona ya está en el viaje.",
+    hintNobody: "La tarjeta es para todos. Añade personas si os separáis durante el día.",
+    hintOne: "Añade al menos una persona más para indicar quién participa.",
+    travellers: "Quién viaja",
+    travellersHint: "Haz clic en un nombre para cambiarlo. Son las mismas personas en las tarjetas, el presupuesto y la tarjeta de emergencia.",
+    rename: "Cambiar el nombre: {name}",
     show: "El día de",
     everyone: "Todos",
     apartMorning: "Por la mañana, por separado",

@@ -1073,6 +1073,13 @@ export const en = {
     editHint: "Numbers you type in are marked as typed in, not as checked.",
   },
   participants: {
+    addPerson: "Add a person",
+    taken: "This name is already on the trip.",
+    hintNobody: "The card is for everybody. Add people if you split up during the day.",
+    hintOne: "Add at least one more person to say who takes part.",
+    travellers: "Who is going",
+    travellersHint: "Click a name to change it. The same people are on the cards, in the budget and on the emergency card.",
+    rename: "Change the name: {name}",
     show: "Whose day",
     everyone: "Everyone",
     apartMorning: "Apart in the morning",

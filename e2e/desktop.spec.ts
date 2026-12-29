@@ -111,3 +111,42 @@ test("the emergency card keeps a policy typed in, and counts what is left", asyn
   await expect(card).toContainText("DEMO-1234");
   await expect(card).toContainText("1 to fill in");
 });
+
+test("people added on a card split its day, and are in the trip settings", async ({ page }) => {
+  await page.goto("/");
+  await createTrip(page, TRIP);
+  await day(page, 1).getByRole("button", { name: "Add a card" }).first().click();
+  const card = page.getByRole("dialog", { name: "Add to trip" });
+  await card.getByLabel("Title").fill("Morning yoga");
+  await card.getByRole("button", { name: "Add a person" }).click();
+  const name = card.getByRole("textbox", { name: "Name", exact: true });
+  await name.fill("Ala");
+  await name.press("Enter");
+  // One person cannot split up.
+  await expect(card.getByRole("button", { name: "Ala" })).toBeDisabled();
+  await name.fill("ala");
+  await expect(card.getByRole("alert")).toBeVisible();
+  await name.fill("Tomek");
+  await name.press("Enter");
+  await card.getByRole("button", { name: "Ala" }).click();
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card).toBeHidden();
+  await expect(day(page, 1).getByRole("button", { name: "Tomek" })).toBeVisible();
+
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Trip settings" }).click();
+  const settings = page.getByRole("dialog", { name: "Trip settings" });
+  // Ala has a card of her own already, Tomek nothing.
+  await expect(settings.getByRole("button", { name: "Remove Tomek" })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Remove Ala" })).toHaveCount(0);
+  await settings.getByRole("button", { name: "Change the name: Tomek" }).click();
+  await settings.getByLabel("Change the name: Tomek").fill("Tom");
+  await settings.getByLabel("Change the name: Tomek").press("Enter");
+  // A name left in the field is saved too.
+  await settings.getByRole("button", { name: "Add a person" }).click();
+  await settings.getByRole("textbox", { name: "Name", exact: true }).fill("Ola");
+  await settings.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(settings).toBeHidden();
+  await expect(day(page, 1).getByRole("button", { name: "Tom", exact: true })).toBeVisible();
+  await expect(day(page, 1).getByRole("button", { name: "Ola" })).toBeVisible();
+});

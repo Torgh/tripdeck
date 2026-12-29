@@ -1118,6 +1118,13 @@ export const pl: Messages = {
     editHint: "Numery wpisane ręcznie są tak oznaczone, a nie jako sprawdzone.",
   },
   participants: {
+    addPerson: "Dodaj osobę",
+    taken: "Ta osoba już jest w podróży.",
+    hintNobody: "Karta jest dla wszystkich. Dodaj osoby, jeśli dzielicie się w ciągu dnia.",
+    hintOne: "Dodaj jeszcze co najmniej jedną osobę, żeby wskazać, kto bierze udział.",
+    travellers: "Kto jedzie",
+    travellersHint: "Kliknij imię, żeby je poprawić. Te same osoby są na kartach, w Budżecie i na karcie alarmowej.",
+    rename: "Zmień imię: {name}",
     show: "Czyj dzień",
     everyone: "Wszyscy",
     apartMorning: "Rano osobno",

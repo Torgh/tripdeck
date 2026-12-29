@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { VEHICLE_MODE } from "@/lib/rentals";
-import { useStore } from "@/lib/store";
+import { travellerNamed } from "@/lib/split";
+import { newId, useStore } from "@/lib/store";
 import { dayDate, daysBetween, isoDate } from "@/lib/time";
 import * as ops from "@/lib/tripOps";
 import { ROUTABLE_MODES, type TravelMode, type Trip } from "@/lib/types";
 import { useT } from "@/lib/useLang";
 import { Modal } from "./Modal";
+import { TravellersField } from "./People";
 
 const MAX_DAYS = 60;
 
@@ -37,6 +39,9 @@ export function TripSettings({
     interests: trip.interests,
     defaultMode: trip.defaultMode,
   });
+  const [travellers, setTravellers] = useState(trip.travellers);
+  /** A name typed in but not added: saving means it too. */
+  const [typing, setTyping] = useState("");
   const [datesOpen, setDatesOpen] = useState(!trip.startDate);
   const [timing, setTiming] = useState(trip.timing ?? "");
   const [endDate, setEndDate] = useState(isoDate(dayDate(form.startDate, Math.max(1, trip.days.length) - 1)));
@@ -97,7 +102,11 @@ export function TripSettings({
             className="btn primary"
             disabled={!validRange}
             onClick={() => {
-              const { startDate, ...details } = form;
+              const { startDate, ...fields } = form;
+              const last = typing.trim() && !travellerNamed({ travellers }, typing) ? { id: newId(), name: typing.trim() } : undefined;
+              const everybody = last ? { ...travellers, [last.id]: last } : travellers;
+              // Untouched, they stay as they are now: somebody may have been added elsewhere meanwhile.
+              const details = everybody === trip.travellers ? fields : { ...fields, travellers: everybody };
               if (datesOpen) {
                 const { days, ideas } = ops.clearDates(trip, timing);
                 updateTrip(trip.id, { ...details, startDate: undefined, timing: timing.trim() || undefined, days, ideas });
@@ -184,6 +193,7 @@ export function TripSettings({
                 (movedCards ? t("tripSettings.cardsMove", { n: movedCards }) : "")
               : "")}
       </p>
+      <TravellersField trip={trip} value={travellers} onChange={setTravellers} onTyping={setTyping} />
       <label>
         {t("tripSettings.interests")}
         <input value={form.interests} onChange={(e) => setForm({ ...form, interests: e.target.value })} />

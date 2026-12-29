@@ -45,9 +45,9 @@ import { Modal, Spinner } from "./Modal";
 import { PlaceSearch } from "./PlaceSearch";
 import { bookingChoices, bookingHolder, bookingParts } from "@/lib/sharedBooking";
 import { NewVouchers, Vouchers } from "./Vouchers";
-import { canSplit, participantsOf, splitType, stretchesOf, whoText } from "@/lib/participants";
+import { participantsOf, splitType, stretchesOf, whoText } from "@/lib/participants";
 import { travellersOf } from "@/lib/split";
-import { Avatars } from "./People";
+import { AddPerson, Avatars } from "./People";
 import { addVoucher } from "@/lib/useVouchers";
 
 export type EditorTarget =
@@ -542,7 +542,7 @@ export function ItemEditor({
             )}
           </div>}
 
-          {canSplit(trip) && splitType(draft.type) && (
+          {splitType(draft.type) && (
             <WhoField trip={trip} draft={draft} dayId={dayIndex >= 0 ? trip.days[dayIndex].id : container} set={set} />
           )}
 
@@ -950,6 +950,7 @@ export function ItemEditor({
 /** Everybody, or only some of the travellers; then what the others do and where they meet again. */
 function WhoField({ trip, draft, dayId, set }: { trip: Trip; draft: Item; dayId: string; set: (patch: Partial<Item>) => void }) {
   const t = useT();
+  const updateTrip = useStore((s) => s.updateTrip);
   const people = travellersOf(trip);
   const who = participantsOf(trip, draft);
   const toggle = (id: string) => {
@@ -965,14 +966,15 @@ function WhoField({ trip, draft, dayId, set }: { trip: Trip; draft: Item; dayId:
           {t("participants.everyone")}
         </button>
         {people.map((p) => (
-          <button type="button" key={p.id} aria-pressed={!!who?.includes(p.id)} onClick={() => toggle(p.id)}>
+          <button type="button" key={p.id} disabled={people.length < 2} aria-pressed={!!who?.includes(p.id)} onClick={() => toggle(p.id)}>
             <Avatars trip={trip} who={[p.id]} named />
             {p.name}
           </button>
         ))}
+        <AddPerson people={trip.travellers} onAdd={(p) => updateTrip(trip.id, { travellers: { ...trip.travellers, [p.id]: p } })} />
       </div>
       <div className="small muted" aria-live="polite">
-        {others ? [t("participants.hintSome", { who: whoText(trip, others) ?? "" }), meetHint(trip, draft, dayId, t)].filter(Boolean).join(" ") : t("participants.hintAll")}
+        {others ? [t("participants.hintSome", { who: whoText(trip, others) ?? "" }), meetHint(trip, draft, dayId, t)].filter(Boolean).join(" ") : t(people.length > 1 ? "participants.hintAll" : people.length ? "participants.hintOne" : "participants.hintNobody")}
       </div>
       {who && !draft.booking?.partOf && (
         <label className="row">
@@ -1000,8 +1002,13 @@ function meetHint(trip: Trip, draft: Item, dayId: string, t: T): string | undefi
   const as = { ...trip, items: { ...trip.items, [draft.id]: draft } };
   const after = itemIds.slice(itemIds.indexOf(draft.id) + 1);
   const next = itemIds.includes(draft.id) ? stretchesOf(as, after).find((s) => s.kind === "together") : undefined;
-  const entry = next && computeDayTimeline(as, dayIndex).entries.find((e) => e.itemId === (next as { itemIds: string[] }).itemIds[0]);
-  return entry && t("participants.hintMeet", { title: trip.items[entry.itemId].title, time: formatHm(entry.start) });
+  if (next?.kind !== "together") return undefined;
+  const { entries } = computeDayTimeline(as, dayIndex);
+  const entry = entries.find((e) => e.itemId === next.itemIds[0]);
+  const own = entries.find((e) => e.itemId === draft.id);
+  // A shared card that starts before this one ends is a clash the board warns about, not a meeting.
+  if (!entry || !own || entry.start < own.end) return undefined;
+  return t("participants.hintMeet", { title: trip.items[entry.itemId].title, time: formatHm(entry.start) });
 }
 
 /** The lengths offered; any other comes from the end time or from "Other…". */

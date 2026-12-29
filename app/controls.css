@@ -276,6 +276,51 @@ input[aria-invalid="true"] {
   box-shadow: inset 0 0 0 1px var(--accent);
   font-weight: 600;
 }
+.who-chips button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.who-chips .add {
+  padding-inline: 10px 14px;
+  border: 1px dashed var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+/* .modal: dialogs make their fields as wide as they are. */
+.modal .who-chips input:not([type="checkbox"]) {
+  width: 130px;
+  min-height: 36px;
+}
+.who-chips .add-person {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.who-chips .add-person .btn {
+  padding-inline: 14px;
+  border-radius: 8px;
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.who-chips .add-person .btn:disabled {
+  opacity: 0.5;
+}
+.who-chips .traveller {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+}
+.who-chips .traveller button {
+  border: 0;
+  background: none;
+}
+.who-chips .traveller .off {
+  padding: 0 12px 0 0;
+  color: var(--muted);
+}
 
 /* ---------- Emergency card ---------- */
 

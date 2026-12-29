@@ -2196,3 +2196,9 @@ body:has(.trips-bar) .toast {
 .person-switch {
   margin-bottom: 10px;
 }
+
+/* Finger-sized, as the other controls of the card's editor. */
+.who-chips button,
+.who-chips input {
+  min-height: 44px;
+}

@@ -1,13 +1,13 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { spareTimes, type SpareTime } from "@/lib/ideaFit";
 import { dayFor, stretchesOf, travellerSlot, waysOf, whoText, type Lane, type Way } from "@/lib/participants";
-import { travellersOf } from "@/lib/split";
-import { useStore } from "@/lib/store";
+import { isTravellerUsed, travellerNamed, travellersOf } from "@/lib/split";
+import { newId, useStore } from "@/lib/store";
 import { formatDuration, formatHm } from "@/lib/time";
 import { dueAt, endText, type DayTimeline, type TimelineEntry } from "@/lib/timeline";
-import { itemIcon, type Trip } from "@/lib/types";
+import { itemIcon, type Traveller, type Trip } from "@/lib/types";
 import { undoable } from "@/lib/undo";
 import { useLang, useT } from "@/lib/useLang";
 import { pickPerson } from "@/lib/usePerson";
@@ -249,4 +249,113 @@ function Meanwhile({ trip, timeline, lanes, person }: { trip: Trip; timeline: Da
         </p>,
       ];
     });
+}
+
+/** Adds people one after another, where they are needed: Enter keeps the field open for the next name. */
+export function AddPerson({ people, onAdd, onTyping }: { people: Trip["travellers"]; onAdd: (person: Traveller) => void; /** The name not added yet. */ onTyping?: (name: string) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const taken = !!name.trim() && !!travellerNamed({ travellers: people }, name);
+  const type = (value: string) => {
+    setName(value);
+    onTyping?.(value);
+  };
+  const add = () => {
+    if (!name.trim() || taken) return;
+    onAdd({ id: newId(), name: name.trim() });
+    type("");
+  };
+  if (!open) {
+    return (
+      <button type="button" className="add" onClick={() => setOpen(true)}>
+        <Icon name="plus" size={16} /> {t("participants.addPerson")}
+      </button>
+    );
+  }
+  return (
+    <span className="add-person">
+      <input
+        autoFocus
+        maxLength={40}
+        value={name}
+        placeholder={t("split.addPerson")}
+        aria-label={t("split.addPerson")}
+        aria-invalid={taken || undefined}
+        onChange={(e) => type(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          add();
+        }}
+      />
+      <button type="button" className="btn primary" disabled={!name.trim() || taken} onClick={add}>
+        {t("common.add")}
+      </button>
+      {taken && (
+        <span className="error small" role="alert">
+          {t("participants.taken")}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Everybody on the trip: added, renamed and – while nothing is theirs yet – taken off. */
+export function TravellersField({ trip, value, onChange, onTyping }: { trip: Trip; value: Trip["travellers"]; onChange: (next: Trip["travellers"]) => void; onTyping: (name: string) => void }) {
+  const t = useT();
+  const [renaming, setRenaming] = useState<Traveller>();
+  const rename = () => {
+    const name = renaming?.name.trim();
+    const other = name && travellerNamed({ travellers: value }, name);
+    if (renaming && name && (!other || other.id === renaming.id)) onChange({ ...value, [renaming.id]: { ...value?.[renaming.id], id: renaming.id, name } });
+    setRenaming(undefined);
+  };
+  return (
+    <fieldset>
+      <legend>{t("participants.travellers")}</legend>
+      <div className="who-chips">
+        {travellersOf({ travellers: value }).map((p) =>
+          renaming?.id === p.id ? (
+            <input
+              key={p.id}
+              autoFocus
+              maxLength={40}
+              aria-label={t("participants.rename", { name: p.name })}
+              value={renaming.name}
+              onChange={(e) => setRenaming({ ...renaming, name: e.target.value })}
+              onBlur={rename}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                rename();
+              }}
+            />
+          ) : (
+            <span key={p.id} className="traveller">
+              <button type="button" aria-label={t("participants.rename", { name: p.name })} onClick={() => setRenaming(p)}>
+                <Avatars trip={{ travellers: value }} who={[p.id]} named />
+                {p.name}
+              </button>
+              {!isTravellerUsed(trip, p.id) && (
+                <button
+                  type="button"
+                  className="off"
+                  aria-label={t("split.remove", { name: p.name })}
+                  onClick={() => {
+                    const { [p.id]: _off, ...rest } = value ?? {};
+                    onChange(rest);
+                  }}
+                >
+                  <Icon name="close" size={14} />
+                </button>
+              )}
+            </span>
+          ),
+        )}
+        <AddPerson people={value} onAdd={(p) => onChange({ ...value, [p.id]: p })} onTyping={onTyping} />
+      </div>
+      <div className="small muted">{t("participants.travellersHint")}</div>
+    </fieldset>
+  );
 }
