@@ -16,6 +16,7 @@ Free and open source, runs on your own computer, and needs no account and no API
 - **It checks the plan for you.** Arriving late for a booking, a museum closed on that day, a night without a bed, a flight too soon after a dive: TripDeck says so, often with a fix one click away.
 - **It knows how you get there.** Travel times between all stops by car, on foot, by bike or scooter, and by public transport with the actual lines when you add a Google Maps key. Flights know where they land and what the clocks do on the way.
 - **It keeps the bookings together.** Stays, rentals, tickets and vouchers sit on their day, with their numbers, prices and status, and one list shows what is still to book, confirm or apply for.
+- **It lets you split up.** One goes diving, the other to the market: each has their own times and route that day, and TripDeck checks that you all make it to where you meet again.
 - **It knows what the trip costs.** Prices in any currency, paid and still to pay, what you spend on the way, and who owes whom at the end.
 - **It works before you have dates.** Collect ideas, sketch the route, compare the climate month by month, and set the dates later.
 - **It teams up with your dive log.** Going diving? [DiveDeck](#better-together-with-divedeck), its sister app, checks every planned dive against the dives you have done.
@@ -78,9 +79,9 @@ One question, and the verdicts are on your TripDeck board, on the phone too. How
 
 ## On your phone
 
-The Android app shows today's plan with the next stop on top, and *Navigate* and the voucher one tap away. It works without internet, reminds you when to leave, takes expenses and journal notes, and stays in sync with the computer through Google Drive.
+The Android app shows today's plan with the next stop on top, and *Navigate* and the voucher one tap away. It works without internet, reminds you when to leave, takes expenses and journal notes, and stays in sync with the computer through Google Drive. An emergency card keeps the numbers to call, your insurance and tonight's address for a driver at hand; medicines, allergies and your relatives' contact stay on the phone only.
 
-![TripDeck on the phone: the trip list, today with the next card and its Navigate button, the next day with its map in dark mode, and the trip's menu](docs/phone.png)
+![TripDeck on the phone: the trip list, today with the next card and its Navigate button, the next day with its map in dark mode, and the emergency card](docs/phone.png)
 
 There is no ready-made download yet: you build the app yourself, with Android Studio. [Phone app](https://github.com/Torgh/tripdeck/wiki/Phone-app) explains how, and how to connect Google Drive.
 
