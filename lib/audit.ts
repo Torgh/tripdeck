@@ -1,5 +1,8 @@
 import { computeClockNotes } from "./clock";
+import { baggageChecks } from "./baggage";
+import { prepChanges } from "./divePrep";
 import { computeDiveWarnings } from "./diveSafety";
+import { haversineM } from "./geo";
 import { entryState } from "./entry";
 import { tripBudget } from "./money";
 import { waysOf } from "./participants";
@@ -7,7 +10,7 @@ import { nightsOf } from "./stays";
 import type { DayTimeline } from "./timeline";
 import { getLeg } from "./timeline";
 import { missingReference } from "./todo";
-import { MODE_LABEL, type BookingStatus, type Item, type Trip } from "./types";
+import { MODE_LABEL, type BookingStatus, type Item, type LatLng, type Trip } from "./types";
 
 /**
  * A check of the whole plan in one go, for Claude (MCP audit_trip) to go through with the traveller:
@@ -32,6 +35,8 @@ export interface Finding {
     | "dive"
     | "clock"
     | "night"
+    | "meeting"
+    | "baggage"
     | "entry";
   message: string;
   itemId?: string;
@@ -53,6 +58,19 @@ export function statusFromNotes(notes: string | undefined): Exclude<BookingStatu
   if (NOT_BOOKED.test(notes)) return "todo";
   if (NOT_CONFIRMED.test(notes)) return "pending";
   return undefined;
+}
+
+/** Cards one may have to turn up for somewhere else. */
+const MEETS = new Set<Item["type"]>(["activity", "dive", "transport"]);
+const MEET_IN_NOTES = /\b(meeting point|meet (at|in|up)|pick[- ]?up|punto de encuentro|recogida)\b|zbiórk|odbiór z hotelu|miejsce spotkania/i;
+/** Further than this from every pin of the card, a place in its notes is another place. */
+const FAR_M = 2000;
+
+/** "10.0912, 99.8345" in the notes. */
+function coordinatesIn(notes: string | undefined): LatLng[] {
+  return [...(notes ?? "").matchAll(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/g)]
+    .map((m) => ({ lat: Number(m[1]), lng: Number(m[2]) }))
+    .filter((p) => Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180);
 }
 
 export function auditTrip(trip: Trip, timelines: DayTimeline[]): Finding[] {
@@ -107,6 +125,39 @@ export function auditTrip(trip: Trip, timelines: DayTimeline[]): Finding[] {
         itemId: id,
         dayIndex: d,
         fix: "update_item transport.to_place_query (keep kind, from, to and number)",
+      });
+    }
+    if (d !== undefined && !item.meeting && MEETS.has(item.type) && item.transport?.kind !== "flight" && item.notes && MEET_IN_NOTES.test(item.notes)) {
+      out.push({
+        level: "check",
+        kind: "meeting",
+        message: `${name(item)} (${where(d)}): the notes speak of a meeting point or a pick-up, but the card has none, so travel times, navigation and reminders go by the card's own place and start.`,
+        itemId: id,
+        dayIndex: d,
+        fix: "read the notes with get_item and set update_item meeting (time, place, place_query)",
+      });
+    }
+    for (const at of coordinatesIn(item.notes)) {
+      const known = [item.location, item.meeting?.location, item.dive?.siteLocation, item.transport?.toLocation, item.rental?.returnLocation].filter((p) => !!p);
+      if (!known.length || known.some((p) => haversineM(p, at) <= FAR_M)) continue;
+      const km = Math.min(...known.map((p) => haversineM(p, at))) / 1000;
+      out.push({
+        level: "check",
+        kind: "meeting",
+        message: `${name(item)} (${where(d)}): the notes give the place ${at.lat}, ${at.lng}, ${km.toFixed(1)} km from the card's pin.`,
+        itemId: id,
+        dayIndex: d,
+        fix: "ask which one is right, then update_item lat/lng or meeting.lat/lng",
+      });
+    }
+    if (d !== undefined && item.dive && prepChanges(trip, item).length) {
+      out.push({
+        level: "check",
+        kind: "dive",
+        message: `${name(item)} (${where(d)}) was prepared for an older plan; changed since: ${prepChanges(trip, item).join(", ")}.`,
+        itemId: id,
+        dayIndex: d,
+        fix: "prepare the dive again (DiveDeck) and save_dive_prep",
       });
     }
     if (d !== undefined && item.dive?.prep && !item.dive.prep.details?.trim()) {
@@ -169,6 +220,19 @@ export function auditTrip(trip: Trip, timelines: DayTimeline[]): Finding[] {
       itemId: item.id,
       dayIndex,
       fix: 'update_item booking.price with the currency, e.g. "1 500 THB"',
+    });
+  }
+
+  for (const c of baggageChecks(trip)) {
+    if (!c.overG) continue;
+    const who = c.who ? `${trip.travellers?.[c.who]?.name}'s ` : "";
+    out.push({
+      level: "check",
+      kind: "baggage",
+      message: `${name(c.item)} (${where(c.dayIndex)}): ${who}${c.bag === "hold" ? "checked bag" : "cabin bag"} is ${(c.g / 1000).toFixed(1)} kg, ${(c.overG / 1000).toFixed(1)} kg over the limit.`,
+      itemId: c.item.id,
+      dayIndex: c.dayIndex,
+      fix: "move things to the other bag or leave them out (update_packing), or buy more baggage",
     });
   }
 

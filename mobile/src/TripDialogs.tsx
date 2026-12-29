@@ -91,7 +91,7 @@ export function TripDialogs({
     case "share":
       return <ShareDialog trip={trip} timelines={timelines} onClose={close} />;
     case "packing":
-      return <PackingDialog trip={trip} onClose={close} />;
+      return <PackingDialog trip={trip} onEdit={edit} onClose={close} />;
     case "journal":
       return <PhoneJournal trip={trip} day={dialog.day} onClose={close} />;
     case "offlineMap":
@@ -124,6 +124,7 @@ export function TripDialogs({
           onEdit={edit}
           onAddStay={(dayId) => open({ kind: "editor", target: { kind: "new", container: dayId, type: "stay" } })}
           onEntry={() => open({ kind: "entry" })}
+          onStep={(kind) => open({ kind })}
           onClose={close}
         />
       );

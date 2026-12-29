@@ -1,6 +1,6 @@
 import { translator, type Lang } from "./i18n";
 import { navigationUrl, tripDayLabel } from "./itinerary";
-import { waysOf, whoText } from "./participants";
+import { dayFor, waysOf, whoText } from "./participants";
 import { wallTime } from "./reminders";
 import { formatHm, isoDate } from "./time";
 import { beThereBy, computeTripTimeline, getLeg } from "./timeline";
@@ -30,13 +30,14 @@ const LATE_MS = 30 * 60_000;
 /** Enough for a few days without opening the app. */
 const MAX_STOPS = 40;
 
-/** The stops still to come on all dated trips, soonest first. */
-export function widgetStops(trips: Trip[], lang: Lang = "en", now = new Date()): WidgetStop[] {
+/** The stops still to come on all dated trips, soonest first; `personOf`: whose day to follow on a trip. */
+export function widgetStops(trips: Trip[], lang: Lang = "en", now = new Date(), personOf: (trip: Trip) => string | undefined = () => undefined): WidgetStop[] {
   const t = translator(lang);
   const stops: (WidgetStop & { at: number })[] = [];
   for (const trip of trips) {
     if (!trip.startDate) continue;
-    for (const day of computeTripTimeline(trip, lang)) {
+    const person = personOf(trip);
+    for (const day of computeTripTimeline(trip, lang).map((tl) => dayFor(tl, person))) {
       if (!day.date) continue;
       for (const entry of day.entries) {
         const item = trip.items[entry.itemId];
@@ -52,7 +53,7 @@ export function widgetStops(trips: Trip[], lang: Lang = "en", now = new Date()):
           tripId: trip.id,
           day: day.dayIndex,
           until: at + LATE_MS,
-          title: `${itemIcon(item)} ${item.title}${entry.who ? ` (${whoText(trip, entry.who)})` : ""}`,
+          title: `${itemIcon(item)} ${item.title}${entry.who && !(person && entry.who.length === 1) ? ` (${whoText(trip, entry.who)})` : ""}`,
           when: `${tripDayLabel(trip, day.dayIndex, lang)} · ${entry.fixed || item.meeting?.time ? "" : "~"}${formatHm(by)}`,
           detail: [travel > 0 && t("reminders.leaveBy", { time: formatHm((entry.due ?? by) - travel) }), place].filter(Boolean).join(" · "),
           navigate: navigationUrl(item, entry.fromId ? getLeg(trip, entry.fromId, item.id)?.mode : undefined),

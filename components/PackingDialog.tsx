@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { postJSON } from "@/lib/api";
 import { regionsOf, tripMonths, type MonthClimate } from "@/lib/climate";
 import { PACK_GROUPS, packingByGroup, packingProgress, packingSuggestions, packLabel, suggestedItem, suggestionLabel, type SuggestionKey } from "@/lib/packing";
@@ -8,6 +8,7 @@ import { newId, useStore } from "@/lib/store";
 import type { LatLng, PackGroup, PackItem, Trip } from "@/lib/types";
 import { undoable } from "@/lib/undo";
 import { useLang, useT } from "@/lib/useLang";
+import { BaggageSummary, WeightButton, WeightFields } from "./Baggage";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 
@@ -29,7 +30,7 @@ function useTripClimate(trip: Trip): MonthClimate[] {
 }
 
 /** What to pack: ticked off on any device, with suggestions from the plan and the usual weather. */
-export function PackingDialog({ trip, onClose }: { trip: Trip; onClose: () => void }) {
+export function PackingDialog({ trip, onEdit, onClose }: { trip: Trip; /** Opens a journey's card, where its limit is. */ onEdit?: (itemId: string) => void; onClose: () => void }) {
   const t = useT();
   const lang = useLang();
   const updateTrip = useStore((s) => s.updateTrip);
@@ -38,6 +39,8 @@ export function PackingDialog({ trip, onClose }: { trip: Trip; onClose: () => vo
   const { done, total } = packingProgress(trip);
   const [label, setLabel] = useState("");
   const [group, setGroup] = useState<PackGroup>("other");
+  /** The thing whose weight is being typed in. */
+  const [weighing, setWeighing] = useState<string>();
 
   const save = (items: PackItem[]) => updateTrip(trip.id, { packing: { ...trip.packing, ...Object.fromEntries(items.map((p) => [p.id, p])) } });
   const suggest = (keys: SuggestionKey[]) => save(keys.map((key) => suggestedItem(key, newId())));
@@ -54,19 +57,29 @@ export function PackingDialog({ trip, onClose }: { trip: Trip; onClose: () => vo
           <progress value={done} max={total} aria-hidden />
         </div>
       )}
+      <BaggageSummary trip={trip} onEdit={onEdit} />
       {packingByGroup(trip).map(({ group: g, items }) => (
         <section key={g} className="pack-group">
           <h3>{t(`packing.groups.${g}`)}</h3>
           {items.map((item) => (
-            <div key={item.id} className="pack-item">
+            <Fragment key={item.id}>
+            <div className="pack-item">
               <label className={item.done ? "done" : undefined}>
                 <input type="checkbox" checked={!!item.done} onChange={(e) => save([{ ...item, done: e.target.checked }])} />
-                <span>{packLabel(item, trip, lang)}</span>
+                <span>
+                  {packLabel(item, trip, lang)}
+                  {(item.cabin || (item.who && trip.travellers?.[item.who])) && (
+                    <span className="small muted"> · {[item.who && trip.travellers?.[item.who]?.name, item.cabin && t("packing.cabinBag")].filter(Boolean).join(" · ")}</span>
+                  )}
+                </span>
               </label>
+              <WeightButton item={item} name={packLabel(item, trip, lang)} open={weighing === item.id} onToggle={() => setWeighing(weighing === item.id ? undefined : item.id)} />
               <button className="icon-btn" aria-label={t("packing.remove", { item: packLabel(item, trip, lang) })} onClick={() => remove(item)}>
                 <Icon name="close" size={14} />
               </button>
             </div>
+            {weighing === item.id && <WeightFields trip={trip} item={item} onSave={(next) => save([next])} />}
+            </Fragment>
           ))}
         </section>
       ))}

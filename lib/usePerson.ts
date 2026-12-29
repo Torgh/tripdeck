@@ -28,8 +28,18 @@ export function pickPerson(tripId: string, person: string | undefined) {
   }
 }
 
+/** Everybody's pick, to follow a change of any of them. */
+export const usePickedPeople = (): Record<string, string> => usePicked((s) => s.picked);
+
+/** The traveller picked on this device for the trip, outside React. */
+export const personOn = (trip: Trip): string | undefined => valid(trip, usePicked.getState().picked[trip.id]);
+
 /** The traveller whose day is shown on days the group splits up; undefined for everybody. */
 export function usePerson(trip: Trip | undefined): string | undefined {
   const person = usePicked((s) => (trip ? s.picked[trip.id] : undefined));
+  return valid(trip, person);
+}
+
+function valid(trip: Trip | undefined, person: string | undefined): string | undefined {
   return trip && person && canSplit(trip) && trip.travellers?.[person] ? person : undefined;
 }

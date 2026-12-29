@@ -203,7 +203,8 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
       ? dayFor(timelines[selected + 1], person).entries[0]
       : undefined;
   const entryTodo = useMemo(() => (ended ? 0 : entryActions(trip).length), [trip, ended]);
-  const reminders = useMemo(() => remindersOf(trip, lang, now), [trip, lang, now]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `person`: it asks who is picked itself
+  const reminders = useMemo(() => remindersOf(trip, lang, now), [trip, lang, now, person]);
   const packed = packingProgress(trip);
   const { byItem: attachments, reload: reloadAttachments } = useAttachments(trip.id);
   useVoucherSyncFor(trip.id);
@@ -536,7 +537,8 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
             <DayView
               {...actions}
               key={selected}
-              forecast={forecast.get(trip.days[selected].id)}
+              forecasts={forecast}
+              timelines={timelines}
               free={freeDays.get(trip.days[selected].id)}
               trip={trip}
               timeline={timelines[selected]}

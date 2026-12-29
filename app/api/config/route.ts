@@ -5,7 +5,8 @@ import { z } from "zod";
 import { aiConfigured } from "@/lib/server/claude";
 import { DATA_DIR, envOverrides, readConfig, writeConfig, type AppConfig } from "@/lib/server/config";
 import { cloudAccount, GOOGLE_DRIVE_FILE_SCOPE, hasScope, oauthClient } from "@/lib/server/cloudAuth";
-import { assertLocal, handle, readBody } from "@/lib/server/http";
+import { diveDeckUrl, localOrigin } from "@/lib/server/diveDeck";
+import { assertLocal, handle, HttpError, readBody } from "@/lib/server/http";
 import { mapsProvider } from "@/lib/server/maps";
 import { oneDriveTripsFolder, tripStore } from "@/lib/server/tripStore";
 import type { ConfigStatus } from "@/lib/configStatus";
@@ -21,6 +22,7 @@ export const GET = handle(async (req) => {
     // The browser key is public by design (restrict it by HTTP referrer in Google Cloud).
     googleMapsBrowserKey: config.googleMapsBrowserKey,
     googleMapId: config.googleMapId,
+    diveDeckUrl: diveDeckUrl(),
     cloud: {
       google: {
         clientConfigured: !!oauthClient("google"),
@@ -59,10 +61,17 @@ const schema = z.object({
   googleMapsBrowserKey: field,
   googleMapId: field,
   anthropicApiKey: field,
+  diveDeckUrl: field,
 }) satisfies z.ZodType<Partial<Omit<AppConfig, "storage">>>;
 
 export const POST = handle(async (req) => {
   assertLocal(req);
-  writeConfig(await readBody(req, schema));
+  const patch = await readBody(req, schema);
+  if (patch.diveDeckUrl?.trim()) {
+    const origin = localOrigin(patch.diveDeckUrl);
+    if (!origin) throw new HttpError(400, "DiveDeck has to be on this computer: http://localhost:3001.", "diveDeckLocal");
+    patch.diveDeckUrl = origin;
+  }
+  writeConfig(patch);
   return { ok: true };
 });

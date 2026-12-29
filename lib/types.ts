@@ -70,10 +70,42 @@ export interface DivePrep {
    */
   details?: string;
   updatedAt: string;
+  /** What the card said when it was made: a later change makes it out of date (lib/divePrep.ts). */
+  basis?: DivePrepBasis;
+}
+
+/** The parts of a dive's plan a preparation is worked out from. */
+export interface DivePrepBasis {
+  /** Taken from the card here: what is missing was not set, rather than not known. */
+  full?: boolean;
+  /** "YYYY-MM-DD". */
+  date?: string;
+  startTime?: string;
+  site?: string;
+  maxDepthM?: number;
+  gas?: string;
+  dives?: number;
+  /** The next flight's departure, "YYYY-MM-DD HH:MM". */
+  flight?: string;
+}
+
+/** One dive as it went: typed in, or from the dive log in DiveDeck. */
+export interface DiveLogEntry {
+  /** The dive's id in DiveDeck; none when typed in here. */
+  id?: string;
+  /** "HH:MM" it went down. */
+  start?: string;
+  site?: string;
+  maxDepthM: number;
+  durationMin: number;
+  /** A few dozen points of the profile: minutes from the start, metres deep. */
+  profile?: [number, number][];
 }
 
 export interface DiveDetails {
   site?: string;
+  /** Where the dive itself is, when not at the card's place (the dive centre, the pier). */
+  siteLocation?: Location;
   center?: string;
   /** Number of dives in this outing (e.g. a two-tank boat trip = 2). */
   dives: number;
@@ -82,6 +114,12 @@ export interface DiveDetails {
   /** The mix, once known: "EAN32", "Tx 18/45". `gas` stays its kind. */
   mix?: string;
   prep?: DivePrep;
+  /** When the preparation was taken off the card here: DiveDeck brings back only a newer one. */
+  prepRemovedAt?: string;
+  /** "HH:MM" the last dive really ended: no-fly time counts from it instead of from the plan. */
+  endedAt?: string;
+  /** The dives as they went. */
+  log?: DiveLogEntry[];
 }
 
 /** The gas as divers write it: the mix when known, else its kind. */
@@ -124,6 +162,9 @@ export interface TransportDetails {
   airportMin?: number;
   /** Flights: minutes from landing to leaving the airport; `AIRPORT_EXIT_MIN` when not set. */
   exitMin?: number;
+  /** What one person may take, kg: in the hold (or on board a boat), and in the cabin. */
+  bagKg?: number;
+  cabinKg?: number;
   /** Where it arrives (airport, port, station). The card's own location is the departure; travel to the next card starts here. */
   toLocation?: Location;
 }
@@ -253,6 +294,8 @@ export interface Item {
   location?: Location;
   /** Fixed start time "HH:MM". Without it the planner flows the item after the previous one. */
   startTime?: string;
+  /** The start time is only a guess until the operator confirms it. */
+  startUnsure?: boolean;
   durationMin?: number;
   notes?: string;
   place?: PlaceInfo;
@@ -523,6 +566,25 @@ export interface PackItem {
   label?: string;
   group: PackGroup;
   done?: boolean;
+  weightG?: number;
+  /** Goes in the cabin bag, not the checked one. */
+  cabin?: boolean;
+  /** The traveller (id) whose bag it is in. */
+  who?: string;
+}
+
+/** Something to do before the trip that no card or entry rule asks for: "buy a SIM card". */
+export interface TripTask {
+  id: string;
+  title: string;
+  /** "YYYY-MM-DD": the last day to do it. */
+  due?: string;
+  done?: boolean;
+  createdAt?: string;
+  /** A step of the countdown ticked off (lib/countdown.ts), named by the app and not listed as a task. */
+  step?: string;
+  /** From DiveDeck's list, and whether it was done there when last seen: a tick on either side reaches the other. */
+  diveDeck?: { done: boolean };
 }
 
 export interface JournalEntry {
@@ -570,6 +632,8 @@ export interface Trip {
   emergency?: TripEmergency;
   /** What to pack, keyed by id. */
   packing?: Record<string, PackItem>;
+  /** The traveller's own to-dos, keyed by id. */
+  tasks?: Record<string, TripTask>;
   /** The journal: a note on how a day went, by day id. Its photos are kept with the vouchers (lib/journal.ts). */
   journal?: Record<string, JournalEntry>;
   days: Day[];

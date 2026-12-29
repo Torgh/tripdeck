@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useConfig } from "@/lib/config";
+import { baggageChecks } from "@/lib/baggage";
+import { formatDecimal } from "@/lib/time";
 import { computeClockNotes, mergeIssues } from "@/lib/clock";
 import { dayWarnings } from "@/lib/dayRail";
 import { computeDiveWarnings } from "@/lib/diveSafety";
@@ -24,6 +26,7 @@ import { packingProgress } from "@/lib/packing";
 import { tripTodos } from "@/lib/todo";
 import { readTripUrl, tripQuery } from "@/lib/tripUrl";
 import { IDEAS, type ContainerId, type Item } from "@/lib/types";
+import { useDiveDeck } from "@/lib/useDiveDeck";
 import { useForecast } from "@/lib/useForecast";
 import { useLang, useT } from "@/lib/useLang";
 import { usePerson } from "@/lib/usePerson";
@@ -156,6 +159,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
   usePrefetchDialogs();
   useElevations(trip);
   useTimeZones(trip);
+  useDiveDeck(trip);
 
   const warnings = useMemo(
     () => (trip && !ended ? mergeIssues(computeDiveWarnings(trip, timelines, lang), computeClockNotes(trip, timelines, lang)) : new Map()),
@@ -255,6 +259,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
   // The trip's own views, a click away under the days instead of in the "…" menu.
   const openEntry = entryActions(trip).length;
   const packed = packingProgress(trip);
+  const tooHeavy = ended ? 0 : Math.max(0, ...baggageChecks(trip).map((c) => c.overG));
   const missing = emergencyMissing(trip);
   const copy = () => {
     const copied = copyTrip(trip, t("trip.copyName", { name: trip.name }));
@@ -308,7 +313,8 @@ export function TripView({ tripId }: { tripId: string | null }) {
       key: "packing",
       icon: "bag",
       label: t("packing.menu"),
-      detail: packed.total ? t("packing.progress", packed) : undefined,
+      detail: tooHeavy ? t("packing.over", { n: formatDecimal(tooHeavy / 1000, lang) }) : packed.total ? t("packing.progress", packed) : undefined,
+      attention: !ended && tooHeavy > 0,
       onOpen: () => setDialog({ kind: "packing" }),
     },
     ...(hasPlaces || trip.destination.trim()
@@ -389,11 +395,12 @@ export function TripView({ tripId }: { tripId: string | null }) {
           <button className="btn icon-only" onClick={() => setDialog({ kind: "find" })} aria-label={t("trip.find")} title={`${t("trip.find")} (Ctrl+K)`}>
             <Icon name="search" />
           </button>
-          {sortOut > 0 && (
-            <button className="btn sort-out" onClick={() => setDialog({ kind: "todo" })} title={t("trip.sortOut")}>
-              <Icon name="warn" />
+          {/* Always there before the trip ends: own to-dos are added in it. */}
+          {!ended && (
+            <button className={`btn${sortOut ? " sort-out" : ""}`} onClick={() => setDialog({ kind: "todo" })} title={t("trip.sortOut")}>
+              <Icon name={sortOut ? "warn" : "check"} />
               <span className="label">{t("trip.sortOut")}</span>
-              <span className="count">{sortOut}</span>
+              {sortOut > 0 && <span className="count">{sortOut}</span>}
             </button>
           )}
           <button className="btn" onClick={() => setDialog({ kind: "import" })} title={t("trip.importBooking")}>
@@ -517,7 +524,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
       {dialog?.kind === "emergency" && <EmergencyDialog trip={trip} onClose={close} />}
       {dialog?.kind === "outline" && <OutlineDialog trip={trip} onClose={close} />}
       {dialog?.kind === "share" && <ShareDialog trip={trip} timelines={timelines} onClose={close} />}
-      {dialog?.kind === "packing" && <PackingDialog trip={trip} onClose={close} />}
+      {dialog?.kind === "packing" && <PackingDialog trip={trip} onEdit={(itemId) => setDialog({ kind: "editor", target: { kind: "edit", itemId } })} onClose={close} />}
       {dialog?.kind === "journal" && <WebJournal trip={trip} day={dialog.day} onClose={close} />}
       {dialog?.kind === "climate" && <ClimateDialog trip={trip} onClose={close} />}
       {dialog?.kind === "summary" && <SummaryDialog trip={trip} timelines={timelines} budget={budget} onClose={close} />}
@@ -543,6 +550,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
           onEdit={(itemId) => setDialog({ kind: "editor", target: { kind: "edit", itemId } })}
           onAddStay={(dayId) => setDialog({ kind: "editor", target: { kind: "new", container: dayId, type: "stay" } })}
           onEntry={() => setDialog({ kind: "entry" })}
+          onStep={(kind) => setDialog({ kind })}
           onClose={close}
         />
       )}

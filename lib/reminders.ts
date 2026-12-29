@@ -2,10 +2,11 @@ import { entryActions } from "./entry";
 import { translator, type Lang } from "./i18n";
 import { formatMoney, parsePrice } from "./money";
 import { dayDate, formatDayLabel, formatHm, isoDate, parseHm, zonedTimeToUtc } from "./time";
-import { waysOf, whoText } from "./participants";
+import { dayFor, participantsOf, waysOf, whoText } from "./participants";
 import { beThereBy, type DayTimeline } from "./timeline";
 import { itemIcon, meetingText, type Item, type Trip } from "./types";
 import { withSharedBooking } from "./sharedBooking";
+import { ownTasks } from "./todo";
 
 /**
  * A reminder for the traveller's phone: online check-in, tomorrow's early start, a rental to take back,
@@ -22,7 +23,7 @@ export interface Reminder {
   dayIndex?: number;
 }
 
-export type ReminderKind = "checkin" | "leave" | "meeting" | "tomorrow" | "return" | "entry" | "booking";
+export type ReminderKind = "checkin" | "leave" | "meeting" | "tomorrow" | "return" | "entry" | "booking" | "task";
 
 /** Online check-in usually opens 24 h before a flight (some airlines 23 h, some 48 h). */
 export const CHECKIN_BEFORE_MIN = 24 * 60;
@@ -32,6 +33,8 @@ export const MEETING_BEFORE_MIN = 30;
 export const EVENING = "19:00";
 /** Formalities: this many days before their deadline. */
 export const ENTRY_DAYS_BEFORE = 3;
+/** The traveller's own to-dos: this many days before they are due, and again on the day. */
+export const TASK_DAYS_BEFORE = 1;
 /** Bookings still to make or confirm: this many days before their day. */
 export const BOOKING_DAYS_BEFORE = 7;
 /** A rental: this long before it has to be back. */
@@ -71,15 +74,20 @@ function cashFor(items: Item[], lang: Lang): string[] {
   return [...sums].map(([currency, amount]) => formatMoney(amount, currency, lang));
 }
 
-/** Every reminder of a dated trip after `now`, soonest first. An early plan with open dates has none. */
-export function tripReminders(trip: Trip, timelines: DayTimeline[], lang: Lang = "en", now = new Date()): Reminder[] {
+/**
+ * Every reminder of a dated trip after `now`, soonest first. An early plan with open dates has none.
+ * With `person`, only what that traveller takes part in, by their own way there.
+ */
+export function tripReminders(trip: Trip, everybodys: DayTimeline[], lang: Lang = "en", now = new Date(), person?: string): Reminder[] {
   if (!trip.startDate) return [];
+  const timelines = everybodys.map((tl) => dayFor(tl, person));
+  const mine = (item: Item) => !person || (participantsOf(trip, item)?.includes(person) ?? true);
   const t = translator(lang);
   const start = trip.startDate;
   const out: Reminder[] = [];
   const dateOf = (i: number) => shift(start, i);
   /** The card's name, and whom it is for when not everybody goes. */
-  const named = (item: Item, who: string[] | undefined) => (who ? `${item.title} (${whoText(trip, who)})` : item.title);
+  const named = (item: Item, who: string[] | undefined) => (who && !(person && who.length === 1) ? `${item.title} (${whoText(trip, who)})` : item.title);
   const dayTitle = (i: number) => `${t("common.day", { day: i + 1 })} · ${formatDayLabel(dayDate(start, i), lang)}`;
 
   timelines.forEach((tl, d) => {
@@ -160,7 +168,7 @@ export function tripReminders(trip: Trip, timelines: DayTimeline[], lang: Lang =
     for (const id of trip.days[d]?.itemIds ?? []) {
       const item = trip.items[id];
       const status = item?.booking?.status;
-      if (!item || (status !== "todo" && status !== "pending")) continue;
+      if (!item || !mine(item) || (status !== "todo" && status !== "pending")) continue;
       out.push({
         key: `booking:${item.id}`,
         kind: "booking",
@@ -208,6 +216,19 @@ export function tripReminders(trip: Trip, timelines: DayTimeline[], lang: Lang =
       title: `🛂 ${r.title}`,
       body: t("reminders.entryBody", { country: country.name, date: formatDayLabel(dayDate(r.dueBy, 0), lang) }),
     });
+  }
+
+  for (const task of ownTasks(trip)) {
+    if (!task.due || task.done) continue;
+    for (const before of [TASK_DAYS_BEFORE, 0]) {
+      out.push({
+        key: `task:${task.id}${before ? ":before" : ""}`,
+        kind: "task",
+        at: wallTime(shift(task.due, -before), 10 * 60),
+        title: `📝 ${task.title}`,
+        body: t(before ? "reminders.taskTomorrow" : "reminders.taskToday"),
+      });
+    }
   }
 
   return out.filter((r) => r.at > now).sort((a, b) => a.at.getTime() - b.at.getTime());

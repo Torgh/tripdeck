@@ -148,3 +148,27 @@ describe("helpers", () => {
     expect(n).toBeLessThan(2 ** 31);
   });
 });
+
+describe("reminders for one's own things", () => {
+  const people = { a: { id: "a", name: "Ala" }, t: { id: "t", name: "Tomek" } };
+  const own: Trip = {
+    ...tripWith([[{ ...tour, id: "x", title: "Yoga", who: ["a"] }, { ...tour, id: "y", title: "Dive", who: ["t"] }], []]),
+    travellers: people,
+    tasks: { s: { id: "s", title: "Buy a SIM card", due: "2026-05-20" }, d: { id: "d", title: "Done", due: "2026-05-21", done: true } },
+  };
+  const all = (person?: string) => tripReminders(own, computeTripTimeline(own), "en", new Date(2026, 4, 1), person);
+
+  it("come the day before a to-do's last day and on it", () => {
+    const tasks = all().filter((r) => r.kind === "task");
+    expect(tasks.map((r) => r.at.getDate())).toEqual([19, 20]);
+    expect(JSON.stringify(tasks)).toContain("Buy a SIM card");
+  });
+
+  it("leave out what the picked person does not go to", () => {
+    const text = (person?: string) => JSON.stringify(all(person));
+    expect(text()).toContain("Yoga");
+    expect(text()).toContain("Dive");
+    expect(text("a")).toContain("Yoga");
+    expect(text("a")).not.toContain("Dive");
+  });
+});

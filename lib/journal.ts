@@ -1,3 +1,5 @@
+import { sortedLog } from "./diveLog";
+import { formatDecimal } from "./time";
 import { translator, type Lang } from "./i18n";
 import { tripDates, tripDayTitle } from "./itinerary";
 import { escapeHtml } from "./shareHtml";
@@ -32,6 +34,14 @@ function highlights(trip: Trip, itemIds: string[]): Item[] {
   return itemIds.map((id) => trip.items[id]).filter((i) => i && i.type !== "stay" && i.type !== "rental");
 }
 
+/** "28.4 m · 47 min, 18 m · 52 min": a card's dives as they went, for its line in the journal. */
+export function divesLine(item: Item, lang: Lang): string {
+  const t = translator(lang);
+  return sortedLog(item.dive?.log)
+    .map((d) => t("diveLog.line", { depth: formatDecimal(d.maxDepthM, lang), min: Math.round(d.durationMin) }))
+    .join(", ");
+}
+
 const STYLE = `
 :root{color-scheme:light}*{box-sizing:border-box}
 body{margin:0;background:#fffaf5;color:#1f2937;font:17px/1.6 Georgia,"Times New Roman",serif}
@@ -57,7 +67,7 @@ export function journalHtml(trip: Trip, photos: Map<string, string[]>, lang: Lan
     const note = trip.journal?.[day.id]?.note.trim();
     const pictures = photos.get(day.id) ?? [];
     if (!note && !pictures.length) return [];
-    const held = highlights(trip, day.itemIds).map((item) => `${itemIcon(item)} ${e(item.title)}`);
+    const held = highlights(trip, day.itemIds).map((item) => `${itemIcon(item)} ${e([item.title, divesLine(item, lang)].filter(Boolean).join(" – "))}`);
     return [
       [
         `<section><h2>${e(tripDayTitle(trip, i, lang))}</h2>`,

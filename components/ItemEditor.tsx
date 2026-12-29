@@ -532,7 +532,7 @@ export function ItemEditor({
               <input
                 type="time"
                 value={draft.startTime ?? ""}
-                onChange={(e) => set({ startTime: e.target.value || undefined })}
+                onChange={(e) => set({ startTime: e.target.value || undefined, ...(e.target.value ? {} : { startUnsure: undefined }) })}
               />
             </label>
             {draft.type === "transport" && draft.startTime ? (
@@ -541,6 +541,12 @@ export function ItemEditor({
               <DurationField draft={draft} onDuration={(durationMin) => set({ durationMin })} />
             )}
           </div>}
+          {draft.type !== "stay" && draft.startTime && (
+            <label className="check">
+              <input type="checkbox" checked={!!draft.startUnsure} onChange={(e) => set({ startUnsure: e.target.checked || undefined })} />
+              {t("editor.fixedStartShort")}: {t("editor.startUnsure")}
+            </label>
+          )}
 
           {splitType(draft.type) && (
             <WhoField trip={trip} draft={draft} dayId={dayIndex >= 0 ? trip.days[dayIndex].id : container} set={set} />
@@ -657,6 +663,31 @@ export function ItemEditor({
                   />
                 </label>
               </div>
+              <div className="field-group">
+                <span className="field-label">{t("editor.siteAt")}</span>
+                <PlaceSearch
+                  bias={draft.dive?.siteLocation ?? draft.location ?? near}
+                  onPick={(p) =>
+                    set({
+                      dive: { ...draft.dive!, site: draft.dive?.site || p.name, siteLocation: { lat: p.lat, lng: p.lng, address: p.address, placeId: p.placeId } },
+                    })
+                  }
+                  onCoordinates={(p) => set({ dive: { ...draft.dive!, siteLocation: { lat: p.lat, lng: p.lng } } })}
+                />
+                {draft.dive?.siteLocation ? (
+                  <div className="row small">
+                    <span className="grow">
+                      <Icon name="pin" size={13} />{" "}
+                      {draft.dive.siteLocation.address ?? `${draft.dive.siteLocation.lat.toFixed(5)}, ${draft.dive.siteLocation.lng.toFixed(5)}`}
+                    </span>
+                    <button className="btn small ghost" onClick={() => set({ dive: { ...draft.dive!, siteLocation: undefined } })}>
+                      {t("editor.clear")}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="small muted">{t("editor.siteAtHint")}</div>
+                )}
+              </div>
               {draft.dive?.prep && (
                 <div className={`small prep prep-${draft.dive.prep.status}`}>
                   <Icon name={draft.dive.prep.status === "ready" ? "check" : "warn"} size={14} /> <strong>{t(`divePrep.${draft.dive.prep.status}`)}:</strong> {draft.dive.prep.summary}{" "}
@@ -665,7 +696,7 @@ export function ItemEditor({
                       {t("editor.openDiveDeck")}
                     </a>
                   )}{" "}
-                  <button type="button" className="linklike" onClick={() => set({ dive: { ...draft.dive!, prep: undefined } })}>
+                  <button type="button" className="linklike" onClick={() => set({ dive: { ...draft.dive!, prep: undefined, prepRemovedAt: new Date().toISOString() } })}>
                     {t("common.remove")}
                   </button>
                   {draft.dive.prep.details && (
@@ -736,6 +767,19 @@ export function ItemEditor({
                   </label>
                   </>
                 )}
+                {(["bagKg", "cabinKg"] as const).map((key) => (
+                  <label key={key}>
+                    {t(`editor.${key}`)}
+                    <input
+                      type="number"
+                      min={0}
+                      max={200}
+                      step={0.5}
+                      value={draft.transport?.[key] ?? ""}
+                      onChange={(e) => setTransport({ [key]: Number(e.target.value) > 0 ? Math.min(200, Number(e.target.value)) : undefined })}
+                    />
+                  </label>
+                ))}
               </div>
             </fieldset>
           )}

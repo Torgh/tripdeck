@@ -8,15 +8,18 @@ import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { isOverdue, type Todo } from "@/lib/todo";
 import { itemIcon, type Booking, type Item, type Trip } from "@/lib/types";
+import { hasCountdown, type CountdownStep } from "@/lib/countdown";
 import { undoable } from "@/lib/undo";
 import { useLang, useT } from "@/lib/useLang";
 import { Icon } from "./Icon";
 import { StatusChip } from "./StatusChip";
 import { Modal } from "./Modal";
+import { AddTask, Countdown, DoneTasks, TaskRow } from "./Tasks";
 
 /**
- * Warnings on the days' cards, visas and forms to apply for, bookings still to make or confirm, and
- * nights without a bed – each one click from being sorted out.
+ * Warnings on the days' cards, visas and forms to apply for, the traveller's own to-dos, bookings still
+ * to make or confirm, and nights without a bed – each one click from being sorted out. Before the trip
+ * also day by day, with the usual last steps.
  */
 export function TodoDialog({
   trip,
@@ -26,6 +29,7 @@ export function TodoDialog({
   onEdit,
   onAddStay,
   onEntry,
+  onStep,
   onClose,
 }: {
   trip: Trip;
@@ -36,6 +40,8 @@ export function TodoDialog({
   onEdit: (itemId: string) => void;
   onAddStay: (dayId: string) => void;
   onEntry: () => void;
+  /** Opens what a step of the countdown is about. */
+  onStep: (open: NonNullable<CountdownStep["open"]>) => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -44,8 +50,37 @@ export function TodoDialog({
   const updateItem = useStore((s) => s.updateItem);
   const book = (item: Item, change: Partial<Booking>) =>
     undoable(trip.id, t("undo.edited", { title: item.title }), () => updateItem(trip.id, item.id, { booking: { ...item.booking, ...change } }));
+  const [now] = useState(() => new Date());
+  const [byDay, setByDay] = useState(false);
+  const counting = hasCountdown(trip, now);
+  const openTodo = (todo: Todo) => {
+    if (todo.kind === "entry") onEntry();
+    else if (todo.kind === "night") onAddStay(trip.days[todo.dayIndex].id);
+    else if (todo.kind !== "task") onEdit(todo.item.id);
+  };
+  const tabs = counting && (
+    <div className="person-switch seg" role="group" aria-label={t("todoDialog.view")}>
+      <button type="button" aria-pressed={!byDay} onClick={() => setByDay(false)}>
+        {t("todoDialog.list")}
+      </button>
+      <button type="button" aria-pressed={byDay} onClick={() => setByDay(true)}>
+        {t("todoDialog.byDay")}
+      </button>
+    </div>
+  );
+  if (counting && byDay) {
+    return (
+      <Modal title={t("todoDialog.title")} onClose={onClose}>
+        {tabs}
+        <AddTask trip={trip} />
+        <Countdown trip={trip} now={now} onTodo={openTodo} onStep={onStep} />
+      </Modal>
+    );
+  }
   return (
     <Modal title={t("todoDialog.title")} onClose={onClose}>
+      {tabs}
+      <AddTask trip={trip} />
       {todos.length === 0 && warnings.length === 0 && <p className="muted">{t("todoDialog.empty")}</p>}
       {warnings.length > 0 && (
         <>
@@ -89,6 +124,33 @@ export function TodoDialog({
                 <button className="btn small" onClick={onEntry}>
                   {t("todoDialog.details")}
                 </button>
+              </li>
+            ) : todo.kind === "task" ? (
+              <li key={`task-${todo.task.id}`}>
+                <TaskRow trip={trip} task={todo.task} />
+                {isOverdue(todo.task.due) && <DueBadge dueBy={todo.task.due!} />}
+              </li>
+            ) : todo.kind === "time" ? (
+              <li key={`time-${todo.item.id}`}>
+                <span className="grow">
+                  {itemIcon(todo.item)} <strong>{todo.item.title}</strong>
+                  <span className="muted"> · {day(todo.dayIndex)}</span>
+                  <br />
+                  <span className="badge">{t("todoDialog.timeUnsure", { time: todo.item.startTime ?? "" })}</span>
+                </span>
+                <span className="todo-actions">
+                  <button
+                    className="btn small primary"
+                    aria-label={`${t("todoDialog.timeSure")}: ${todo.item.title}`}
+                    onClick={() => undoable(trip.id, t("undo.edited", { title: todo.item.title }), () => updateItem(trip.id, todo.item.id, { startUnsure: undefined }))}
+                  >
+                    <Icon name="check" size={14} />
+                    {t("todoDialog.timeSure")}
+                  </button>
+                  <button className="btn small" onClick={() => onEdit(todo.item.id)}>
+                    {t("common.edit")}
+                  </button>
+                </span>
               </li>
             ) : todo.kind === "reference" ? (
               <li key={`ref-${todo.item.id}`}>
@@ -150,6 +212,7 @@ export function TodoDialog({
           )}
         </ul>
       )}
+      <DoneTasks trip={trip} />
     </Modal>
   );
 }

@@ -7,7 +7,8 @@ export type ConfigKey =
   | "googleMapsServerKey"
   | "googleMapsBrowserKey"
   | "googleMapId"
-  | "anthropicApiKey";
+  | "anthropicApiKey"
+  | "diveDeckUrl";
 
 /**
  * Where trips are kept: this PC, the TripDeck folder inside the OneDrive folder on this PC (the
@@ -44,6 +45,8 @@ export interface ConfigStatus {
   mapsProvider: "google" | "osm";
   googleMapsBrowserKey?: string;
   googleMapId?: string;
+  /** DiveDeck's address on this computer, when connected. */
+  diveDeckUrl?: string;
   cloud: Record<CloudProvider, CloudAccountStatus>;
   /** The TripDeck folder inside OneDrive on this PC; undefined when no OneDrive folder was found. */
   oneDriveFolder?: string;

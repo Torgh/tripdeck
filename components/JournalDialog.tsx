@@ -3,7 +3,7 @@
 import { Icon } from "@/components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { download, fileBase } from "@/lib/download";
-import { journalHtml, withJournalNote } from "@/lib/journal";
+import { divesLine, journalHtml, withJournalNote } from "@/lib/journal";
 import { defaultDayIndex, tripDayTitle } from "@/lib/itinerary";
 import { shrinkPhoto } from "@/lib/photo";
 import { useStore } from "@/lib/store";
@@ -89,6 +89,14 @@ export function JournalDialog({ trip, day, photos, onClose }: { trip: Trip; day?
             ))}
           </select>
           <DayNote key={current.id} trip={trip} dayId={current.id} />
+          {current.itemIds
+            .map((id) => trip.items[id])
+            .filter((item) => item?.dive?.log?.length)
+            .map((item) => (
+              <div key={item.id} className="small">
+                🤿 <strong>{item.title}</strong>: {divesLine(item, lang)}
+              </div>
+            ))}
           {shown.length > 0 && (
             <div className="journal-photos">
               {shown.map((p) => (

@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { translator, type Lang } from "@/lib/i18n";
 import type { Trip } from "@/lib/types";
+import { personOn } from "@/lib/usePerson";
 import { widgetStops } from "@/lib/widget";
 
 /** WidgetPlugin.java. */
@@ -18,7 +19,7 @@ export async function syncWidget(trips: Trip[], lang: Lang): Promise<void> {
   if (!hasWidget()) return;
   const t = translator(lang);
   try {
-    await Widget.set({ stops: JSON.stringify(widgetStops(trips, lang)), navigate: t("phoneDay.navigateShort"), empty: t("phoneDay.widgetEmpty") });
+    await Widget.set({ stops: JSON.stringify(widgetStops(trips, lang, new Date(), personOn)), navigate: t("phoneDay.navigateShort"), empty: t("phoneDay.widgetEmpty") });
   } catch (err) {
     console.warn("Could not update the widget:", err);
   }

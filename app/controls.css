@@ -383,3 +383,251 @@ input[aria-invalid="true"] {
   display: block;
   overflow-wrap: anywhere;
 }
+
+/* A tick box with its words beside it. */
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text);
+  cursor: pointer;
+}
+label.check.done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+/* A heading for something inside a fieldset that is no single field. */
+.field-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.field-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Own to-dos and the days before the trip (components/Tasks.tsx) */
+.task-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.task-add > input {
+  flex: 1 1 280px;
+  width: auto;
+}
+.task-add > label {
+  flex: 0 1 150px;
+}
+.task-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 36px;
+}
+.task-row > .check {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.task-row > input[type="date"] {
+  flex: none;
+  width: auto;
+}
+.task-row .icon-btn,
+.dive-line .icon-btn {
+  background: none;
+  color: var(--muted);
+}
+.tasks-done summary {
+  cursor: pointer;
+}
+.days-left {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.days-left section {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.days-left h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.days-left h3 .muted {
+  font-weight: 400;
+}
+.days-left p {
+  margin: 0;
+}
+.days-left-todo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.days-left-todo:hover {
+  text-decoration: underline;
+}
+
+/* What to do instead in bad weather (components/DayWeather.tsx) */
+.plan-b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.plan-b .btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+/* The bags against their limits (components/Baggage.tsx) */
+.bags {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.bags h3 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.bag {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+}
+.bag-check {
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.bag-check:disabled {
+  cursor: default;
+}
+.bag-check > .icon {
+  color: var(--ok);
+}
+.bag-check.over,
+.bag-check.over > .icon {
+  color: var(--warn);
+}
+.pack-weight {
+  flex: none;
+  min-height: 32px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pack-weight.none {
+  color: var(--muted);
+}
+.pack-weight:hover,
+.pack-weight[aria-expanded="true"] {
+  background: var(--accent-soft);
+}
+.pack-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin: 2px 0 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.pack-fields > label:not(.check) {
+  flex: 0 1 130px;
+}
+.pack-fields > .check {
+  min-height: 36px;
+}
+
+/* The dives as they went (components/DiveLog.tsx) */
+.dive-log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.dive-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dive-profile {
+  flex: none;
+  width: 110px;
+  height: 34px;
+}
+.dive-profile path {
+  fill: none;
+  stroke: var(--info);
+  stroke-width: 1.5;
+}
+.dive-ended {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+.dive-ended input {
+  width: auto;
+}
+/* Also on the phone's cards, outside a dialog. */
+.dive-log input {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.dive-fly {
+  margin: 0;
+}
+.dive-add {
+  justify-self: start;
+}
+.dive-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  align-items: end;
+  gap: 8px;
+}
+.prep-outdated {
+  margin: 4px 0;
+  color: var(--warn);
+}

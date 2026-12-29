@@ -28,6 +28,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { memo, useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DivePrepBadge } from "@/components/DivePrep";
+import { prepChanges } from "@/lib/divePrep";
 import { daySummary } from "@/lib/dayRail";
 import { routeKey } from "@/lib/geo";
 import { titleSaysRoute } from "@/lib/types";
@@ -658,7 +659,7 @@ function DayColumn(
           onOpen={() => props.onJournal(dayIndex)}
         />
       )}
-      <WeatherAlert trip={trip} day={day} forecast={props.forecast.get(day.id)} />
+      <WeatherAlert trip={trip} day={day} timelines={props.timelines} forecasts={props.forecast} />
       {props.rentals?.filter((r) => r.phase !== "pickup").map((r) => (
         <RentalStrip key={r.rental.id} rental={r} color={props.rentalColors.get(r.rental.id)} onReveal={props.onReveal} />
       ))}
@@ -900,6 +901,7 @@ function SortableItem(
         toDays={props.toDays}
         choices={props.choices}
         who={participantsOf(trip, item)}
+        prepOutdated={prepChanges(trip, item).length > 0}
         travellers={trip.travellers}
         onHighlight={props.onHighlight}
         onEdit={props.onEdit}
@@ -936,6 +938,8 @@ interface CardProps extends Pick<BoardHandlers, "onHighlight" | "onEdit" | "onOp
   /** Who goes, when not everybody. */
   who?: string[];
   travellers: Trip["travellers"];
+  /** The dive was prepared for an older version of the card. */
+  prepOutdated: boolean;
 }
 
 const sameIssues = (a: Issue[], b: Issue[]) =>
@@ -949,6 +953,7 @@ const sameIssues = (a: Issue[], b: Issue[]) =>
 function sameCard(a: CardProps, b: CardProps) {
   return (
     a.tripId === b.tripId &&
+    a.prepOutdated === b.prepOutdated &&
     a.item === b.item &&
     a.holder === b.holder &&
     a.vouchers?.length === b.vouchers?.length &&
@@ -986,6 +991,7 @@ const ItemCard = memo(function ItemCard({
   choices,
   who,
   travellers,
+  prepOutdated,
   onHighlight,
   onEdit,
   onOpen,
@@ -1110,6 +1116,7 @@ const ItemCard = memo(function ItemCard({
           <span title={t(entry.fixed ? "board.fixedStart" : "board.estimated")}>
             {entry.fixed ? <Icon name="lock" size={11} /> : "~"}
             {formatHm(entry.start)}–{endText(entry)}
+            {entry.fixed && item.startUnsure && <span title={t("editor.startUnsure")}> (?)</span>}
           </span>
         )}
         {!entry && item.startTime && (
@@ -1128,7 +1135,7 @@ const ItemCard = memo(function ItemCard({
             {item.dive.maxDepthM ? ` · ${item.dive.maxDepthM} m` : ""} · {diveGas(item.dive)}
           </span>
         )}
-        {item.dive?.prep && <DivePrepBadge prep={item.dive.prep} />}
+        {item.dive?.prep && <DivePrepBadge prep={item.dive.prep} outdated={prepOutdated} />}
         {item.stay && <span>{t("board.nights", { n: item.stay.nights })}</span>}
         {item.stay?.checkIn && <span>{t("board.in", { time: item.stay.checkIn })}</span>}
         {item.stay?.checkOut && <span>{t("board.out", { time: item.stay.checkOut })}</span>}
