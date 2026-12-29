@@ -16,6 +16,8 @@ Free and open source, runs on your own computer, and needs no account and no API
 - **It checks the plan for you.** Arriving late for a booking, a museum closed on that day, a night without a bed, a flight too soon after a dive: TripDeck says so, often with a fix one click away.
 - **It knows how you get there.** Travel times between all stops by car, on foot, by bike or scooter, and by public transport with the actual lines when you add a Google Maps key. Flights know where they land and what the clocks do on the way.
 - **It keeps the bookings together.** Stays, rentals, tickets and vouchers sit on their day, with their numbers, prices and status, and one list shows what is still to book, confirm or apply for.
+- **It gets you out of the door.** Your own to-dos with a last day, the last two weeks day by day, and a packing list that knows when your bag is too heavy for the next flight.
+- **It has a plan B.** When the forecast spoils a day, it offers a better day to swap with, or an idea nearby.
 - **It lets you split up.** One goes diving, the other to the market: each has their own times and route that day, and TripDeck checks that you all make it to where you meet again.
 - **It knows what the trip costs.** Prices in any currency, paid and still to pay, what you spend on the way, and who owes whom at the end.
 - **It works before you have dates.** Collect ideas, sketch the route, compare the climate month by month, and set the dates later.
@@ -75,7 +77,7 @@ TripDeck has a sister app for divers: [**DiveDeck**](https://github.com/Torgh/di
 
 > *“Get me ready for the dives in Dahab.”*
 
-One question, and the verdicts are on your TripDeck board, on the phone too. How it works: [Working with DiveDeck](https://github.com/Torgh/tripdeck/wiki/Working-with-DiveDeck).
+One question, and the verdicts are on your TripDeck board, on the phone too. On the same computer the two can also exchange the plan, to-dos and logged dives by themselves; you switch that on in TripDeck's settings. How it works: [Working with DiveDeck](https://github.com/Torgh/tripdeck/wiki/Working-with-DiveDeck).
 
 ## On your phone
 
