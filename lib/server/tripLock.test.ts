@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import fsAsync from "node:fs/promises";
 import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import type { Trip } from "../types";
@@ -45,6 +46,16 @@ const trip = (updatedAt: string, name: string): Trip => ({
 });
 
 describe("saving a trip from two places at once", () => {
+  it("waits out Windows' no access to a lock just being removed, but not a real lack of access", async () => {
+    const denied = Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM" });
+    const write = vi.spyOn(fsAsync, "writeFile").mockRejectedValueOnce(denied).mockRejectedValueOnce(denied);
+    expect(await withTripLock("w", async () => "ran")).toBe("ran");
+    expect(write).toHaveBeenCalledTimes(3);
+    write.mockRejectedValue(denied);
+    await expect(withTripLock("w", async () => "ran")).rejects.toBe(denied);
+    write.mockRestore();
+  });
+
   it("lets exactly one save through and hands the other the newer trip", async () => {
     const store = slowStore(trip("v0", "start"));
     // The browser (via the web app) and Claude (via MCP) both edited version v0.

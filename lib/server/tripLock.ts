@@ -8,6 +8,12 @@ import type { TripStore } from "./tripStore";
 /** A lock older than this was left behind by a crashed process. Real saves take a few seconds on Google Drive. */
 const STALE_MS = 30_000;
 const WAIT_MS = 20_000;
+/**
+ * While a lock is being removed, Windows answers "no access" instead of "it exists". That passes in a
+ * moment; one that lasts this long is a real lack of access.
+ */
+const DENIED_MS = 2_000;
+const DENIED = ["EPERM", "EACCES", "EBUSY"];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -22,12 +28,21 @@ export async function withTripLock<T>(tripId: string, fn: () => Promise<T>): Pro
   await fs.mkdir(dir, { recursive: true });
   const file = path.join(dir, `${tripId}.lock`);
   const deadline = Date.now() + WAIT_MS;
+  let deniedSince: number | undefined;
   for (;;) {
     try {
       await fs.writeFile(file, `${process.pid} ${new Date().toISOString()}`, { flag: "wx" });
       break;
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+      const code = (err as NodeJS.ErrnoException).code ?? "";
+      if (DENIED.includes(code)) {
+        deniedSince ??= Date.now();
+        if (Date.now() - deniedSince > DENIED_MS) throw err;
+        await sleep(20 + Math.random() * 40);
+        continue;
+      }
+      if (code !== "EEXIST") throw err;
+      deniedSince = undefined;
       const stat = await fs.stat(file).catch(() => undefined);
       if (stat && Date.now() - stat.mtimeMs > STALE_MS) {
         await fs.rm(file, { force: true });
