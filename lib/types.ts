@@ -102,6 +102,8 @@ export interface DiveLogEntry {
   durationMin: number;
   /** With decompression stops: 24 h before flying. */
   deco?: boolean;
+  /** Marine life seen, from DiveDeck. */
+  life?: string[];
   /** A few dozen points of the profile: minutes from the start, metres deep. */
   profile?: [number, number][];
 }

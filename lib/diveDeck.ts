@@ -3,6 +3,8 @@ import { prepBasis } from "./divePrep";
 import { haversineM } from "./geo";
 import { tripDayDate } from "./itinerary";
 import { equal } from "./merge";
+import { tripBudget } from "./money";
+import { participantsOf } from "./participants";
 import { dayDate, isoDate } from "./time";
 import { diveGas, type DiveDetails, type DiveLogEntry, type DivePrep, type Item, type PackItem, type Trip, type TripTask } from "./types";
 
@@ -38,6 +40,8 @@ export interface DiveDeckTrip {
   /** The diver's own gear for this trip. */
   bag?: { id: string; name: string; weightKg?: number; packed: boolean }[];
   flights: { date: string; time?: string }[];
+  /** Sites of the diver's wish list sent to this trip. */
+  wishes?: { cardId: string; name: string; location?: string; lat?: number; lng?: number; maxDepthM?: number; notes?: string }[];
   emergency?: { chamber?: string; chamberPhone?: string; danPhone?: string; source?: string; savedAt: string };
 }
 
@@ -48,6 +52,8 @@ export interface DiveDeckPlan {
   startDate?: string;
   endDate?: string;
   flights: { date: string; time?: string; from?: string; to?: string }[];
+  /** What the dive cards cost one diver; null when no price says it. */
+  diveCost?: { amount: number; currency: string } | null;
   dives: {
     itemId: string;
     title: string;
@@ -62,6 +68,19 @@ export interface DiveDeckPlan {
     gas?: string;
     dives?: number;
   }[];
+}
+
+/**
+ * What the dive cards on the days cost one diver. Only when their prices are in one currency: exchange
+ * rates move, and each new one would be a new plan to send.
+ */
+export function diveCost(trip: Trip): { amount: number; currency: string } | null {
+  const lines = tripBudget(trip).lines.filter((l) => l.item.type === "dive");
+  const currency = lines[0]?.price.currency;
+  if (!currency || lines.some((l) => l.price.currency !== currency)) return null;
+  const everybody = Math.max(1, Object.keys(trip.travellers ?? {}).length);
+  const amount = lines.reduce((sum, l) => sum + l.price.amount / (participantsOf(trip, l.item)?.length ?? everybody), 0);
+  return amount > 0 ? { amount: Math.round(amount * 100) / 100, currency } : null;
 }
 
 /** What to send; undefined for a trip without dives, which DiveDeck has no use for. */
@@ -108,6 +127,7 @@ export function diveDeckPlan(trip: Trip): DiveDeckPlan | undefined {
     startDate: trip.startDate,
     endDate: trip.startDate && isoDate(dayDate(trip.startDate, Math.max(0, trip.days.length - 1))),
     flights,
+    diveCost: diveCost(trip),
     dives,
   };
 }
@@ -225,6 +245,21 @@ export function applyDiveDeck(trip: Trip, snap: DiveDeckTrip): { trip: Trip; tic
       packing[id] = { ...kept, label: gear.name, done: tickedHere ? !!old.done : gear.packed, ...(weight ? { weightG: weight } : {}), diveDeck: { done: gear.packed, ...(weightG ? { weightG } : {}) } };
     }
     if (!equal(packing, trip.packing ?? {})) next = { ...next, packing };
+  }
+
+  // DiveDeck forgets a sent wish once the card is in the plan it gets.
+  for (const wish of snap.wishes ?? []) {
+    if (next.items[wish.cardId]) continue;
+    const location = wish.lat != null && wish.lng != null ? { lat: wish.lat, lng: wish.lng, ...(wish.location ? { address: wish.location } : {}) } : undefined;
+    const item: Item = {
+      id: wish.cardId,
+      type: "dive",
+      title: wish.name,
+      ...(location ? { location } : {}),
+      ...(wish.notes ? { notes: wish.notes } : {}),
+      dive: { dives: 1, gas: "air", site: wish.name, ...(wish.maxDepthM ? { maxDepthM: wish.maxDepthM } : {}) },
+    };
+    next = { ...next, items: { ...next.items, [item.id]: item }, ideas: [...next.ideas, item.id] };
   }
 
   const { emergency } = snap;

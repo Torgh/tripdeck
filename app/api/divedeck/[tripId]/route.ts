@@ -11,6 +11,7 @@ const planSchema = z.object({
   startDate: short.optional(),
   endDate: short.optional(),
   flights: z.array(z.object({ date: short, time: short.optional(), from: short.optional(), to: short.optional() })).max(100),
+  diveCost: z.object({ amount: z.number(), currency: short }).nullable().optional(),
   dives: z
     .array(
       z.object({

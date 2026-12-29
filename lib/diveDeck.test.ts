@@ -27,6 +27,17 @@ describe("what goes to DiveDeck", () => {
     });
   });
 
+  it("says what the diving costs one diver, in one currency only", () => {
+    const t = trip();
+    expect(diveDeckPlan(t)!.diveCost).toBeNull();
+    t.items.d = { ...t.items.d, booking: { price: "3000 THB" } };
+    t.travellers = { a: { id: "a", name: "A" }, b: { id: "b", name: "B" } };
+    expect(diveDeckPlan(t)!.diveCost).toEqual({ amount: 1500, currency: "THB" });
+    t.items.d2 = { ...dive, id: "d2", booking: { price: "50 EUR" } };
+    t.days[1].itemIds.push("d2");
+    expect(diveDeckPlan(t)!.diveCost).toBeNull();
+  });
+
   it("is nothing for a trip without dives", () => {
     expect(diveDeckPlan(tripWith([[flight]]))).toBeUndefined();
   });
@@ -93,6 +104,14 @@ describe("what comes from DiveDeck", () => {
     expect(two.trip.packing).toEqual({ a: t.packing.a, "divedeck-wing": expect.objectContaining({ done: true, weightG: 4500, cabin: true }) });
     // An older DiveDeck says nothing about gear.
     expect(applyDiveDeck(one, snap([card()])).trip).toBe(one);
+  });
+
+  it("puts a wished site in Ideas, once", () => {
+    const wishes = [{ cardId: "wish-blue-hole", name: "Blue Hole", location: "Dahab", lat: 28.57, lng: 34.54, maxDepthM: 30 }];
+    const { trip: t } = applyDiveDeck(trip(), snap([card()], { wishes }));
+    expect(t.ideas).toEqual(["wish-blue-hole"]);
+    expect(t.items["wish-blue-hole"]).toMatchObject({ type: "dive", title: "Blue Hole", location: { lat: 28.57, address: "Dahab" }, dive: { site: "Blue Hole", maxDepthM: 30 } });
+    expect(applyDiveDeck(t, snap([card()], { wishes })).trip).toBe(t);
   });
 
   it("fills in the site's position only where there is none", () => {

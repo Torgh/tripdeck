@@ -2077,6 +2077,7 @@ server.registerTool(
       `# ${trip.name} in numbers`,
       `${s.days} days, ${s.nights} nights in ${s.stays} stays · ${s.places} places, meals and activities`,
       s.dives ? `${s.dives} dives on ${s.diveDays} days` : "",
+      s.logged ? `Logged: ${s.logged.dives} dives, ${s.logged.minutes} min under water, deepest ${s.logged.deepestM} m${s.logged.life.length ? `; seen: ${s.logged.life.join(", ")}` : ""}` : "",
       `${s.flights} flights, ${s.ferries} ferries / boats, ${s.trains} trains`,
       km ? `Distance: ${km}${s.estimated ? " (partly estimated)" : ""}` : "",
       s.countries.length ? `Countries: ${s.countries.join(", ")}` : "",

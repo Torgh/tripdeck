@@ -57,6 +57,7 @@ const loggedSchema = z.object({
   maxDepthM: z.number().nullish(),
   durationMin: z.number().nullish(),
   deco: z.boolean().nullish(),
+  life: z.array(text).nullish(),
 });
 const tripSchema = z.object({
   own: z.boolean().optional(),
@@ -80,6 +81,9 @@ const tripSchema = z.object({
   todos: z.array(z.object({ id: z.string(), text, done: z.boolean() })).default([]),
   bag: z.array(z.object({ id: z.string(), name: text, weightKg: z.number().nullish(), packed: z.boolean() })).optional(),
   flights: z.array(z.object({ date: z.string(), time: z.string().nullish() })).default([]),
+  wishes: z
+    .array(z.object({ cardId: z.string().regex(/^wish-[\w-]+$/), name: text, location: text.nullish(), lat: z.number().nullish(), lng: z.number().nullish(), maxDepthM: z.number().nullish(), notes: text.nullish() }))
+    .default([]),
   emergency: z
     .object({
       chamber: z.string().nullish(),
@@ -127,7 +131,7 @@ export async function diveDeckTrip(tripId: string, withProfile: string[], lang: 
             : [
                 (async (): Promise<DiveLogEntry> => {
                   const profile = have.has(d.id) ? undefined : await profileOf(d.id);
-                  return known({ id: d.id, start: clock(d.start), site: d.site, maxDepthM: d.maxDepthM!, durationMin: Math.round(d.durationMin!), deco: d.deco || undefined, profile }) as DiveLogEntry;
+                  return known({ id: d.id, start: clock(d.start), site: d.site, maxDepthM: d.maxDepthM!, durationMin: Math.round(d.durationMin!), deco: d.deco || undefined, life: d.life?.length ? d.life : undefined, profile }) as DiveLogEntry;
                 })(),
               ],
         ),
@@ -148,6 +152,7 @@ export async function diveDeckTrip(tripId: string, withProfile: string[], lang: 
     todos: trip.todos,
     ...(trip.bag ? { bag: trip.bag.map(known) } : {}),
     flights: trip.flights.map(known),
+    wishes: trip.wishes.map(known),
     ...(trip.emergency ? { emergency: known(trip.emergency) } : {}),
   } as DiveDeckTrip;
 }
