@@ -1,17 +1,19 @@
 import { errorText } from "@/lib/errorText";
 import { App as NativeApp } from "@capacitor/app";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { demoTrip } from "@/lib/demo";
+import { applyDiveDeck } from "@/lib/diveDeck";
 import { retryLookups } from "@/lib/hooks";
 import { importOnPhone, tripFromPc } from "@/lib/roundTrip";
 import { useStore } from "@/lib/store";
+import { touch } from "@/lib/tripOps";
 import type { Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
 import { removeTripAttachments } from "./attachments";
 import { DriveDialog } from "./DriveDialog";
 import { loadDrive, useDriveSync } from "./drive";
 import { onReminderTap, syncReminders, useRemindersEnabled } from "./notify";
-import { sendTrip, shareDownloads } from "./share";
+import { sendDives, sendTrip, shareDownloads } from "./share";
 import { tidyMaps } from "./offlineMap";
 import { forgetTrip, importFromPc, loadTrips } from "./storage";
 import { TripList } from "./TripList";
@@ -84,10 +86,6 @@ export function App() {
 
   useEffect(() => onWidgetTap(openAt), [openAt]);
 
-  // Shared from Gmail, Maps, the gallery…
-  const [shared, setShared] = useState<Shared>();
-  useEffect(() => (loaded ? onShare(setShared) : undefined), [loaded]);
-
   // Android back button: from a trip back to the list, from the list out of the app.
   const openRef = useRef(openId);
   useEffect(() => {
@@ -124,15 +122,26 @@ export function App() {
     useStore.getState().saveTrip(trip);
     setOpenId(trip.id);
   };
-  const send = (trip: Trip) =>
-    void sendTrip(trip).catch((err) => {
-      console.warn("Could not send the trip:", err);
-      setNotice(t("phone.sendFailed"));
-    });
+  const sendFailed = (err: unknown) => {
+    console.warn("Could not send the trip:", err);
+    setNotice(t("phone.sendFailed"));
+  };
+  const send = (trip: Trip) => void sendTrip(trip).catch(sendFailed);
 
   const importFile = async (file: File) => {
     try {
       const json: unknown = JSON.parse(await file.text());
+      const diveDeck = await import("@/lib/diveDeckFile");
+      if (diveDeck.isDiveDeckFile(json)) {
+        const theirs = await diveDeck.readDiveDeckFile(json);
+        const mine = theirs && useStore.getState().trips[theirs.id];
+        if (!mine) return setNotice(t(theirs ? "phone.diveDeckNoTrip" : "error.diveDeckOld", { name: theirs?.name ?? "" }));
+        const { trip: next } = applyDiveDeck(mine, theirs.trip);
+        if (next !== mine) useStore.getState().saveTrip(touch(next));
+        setNotice(t("phone.diveDeckTaken", { name: mine.name }));
+        setOpenId(mine.id);
+        return;
+      }
       const fromPc = tripFromPc(json);
       const here = useStore.getState().trips[fromPc.id];
       importFromPc(fromPc, (copies) => importOnPhone(json, here, copies));
@@ -142,6 +151,17 @@ export function App() {
       setNotice(e instanceof SyntaxError ? t("phone.notJson") : errorText(e as Error));
     }
   };
+
+  // Shared from Gmail, Maps, the gallery… or, as a JSON file, from DiveDeck or a cloud drive: that one is
+  // imported, not put on a card, and asked about first, as any app can send one.
+  const [shared, setShared] = useState<Shared>();
+  const takeShared = useEffectEvent((what: Shared) => {
+    const [file] = what.files;
+    if (what.files.length === 1 && (file.type === "application/json" || /\.json$/i.test(file.name))) {
+      if (confirm(t("phone.importShared", { name: file.name }))) void importFile(file);
+    } else setShared(what);
+  });
+  useEffect(() => (loaded ? onShare((what) => takeShared(what)) : undefined), [loaded]);
 
   const deleteTrip = (id: string) => {
     setOpenId(null);
@@ -164,6 +184,7 @@ export function App() {
             setOpenDay(undefined);
           }}
           onSend={() => send(open)}
+          onSendDives={() => void sendDives(open).catch(sendFailed)}
           onDeleted={() => deleteTrip(open.id)}
           onCopy={addTrip}
         />

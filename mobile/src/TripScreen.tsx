@@ -96,12 +96,14 @@ interface Props {
   onBack: () => void;
   /** Send the trip to the PC, as a file. */
   onSend: () => void;
+  /** The dives to DiveDeck on this phone. */
+  onSendDives: () => void;
   onDeleted: () => void;
   /** A copy of the trip was made: keep and open it. */
   onCopy: (copy: Trip) => void;
 }
 
-export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }: Props) {
+export function TripScreen({ trip, now, day, onBack, onSend, onSendDives, onDeleted, onCopy }: Props) {
   const t = useT();
   const lang = useLang();
   const [picked, setSelected] = useState(() => day ?? (hasEnded(trip, now) ? AFTER_TAB : defaultDayIndex(trip, now)));
@@ -210,6 +212,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
   useVoucherSyncFor(trip.id);
   const online = useOnline();
   const mapKept = useMapPacks((s) => !!s.packs[trip.id]);
+  const hasDives = Object.values(trip.items).some((i) => i.type === "dive");
   const hasPlaces = Object.values(trip.items).some((i) => i.location);
   const [attachFor, setAttachFor] = useState<string>();
   const attach = useMemo(
@@ -619,6 +622,7 @@ export function TripScreen({ trip, now, day, onBack, onSend, onDeleted, onCopy }
                 actions: [
                   { icon: "export", label: t("exportMenu.share"), onSelect: () => setDialog({ kind: "share" }) },
                   { icon: "export", label: t("phone.sendToPc"), onSelect: onSend },
+                  hasDives && { icon: "export", label: t("phone.sendToDiveDeck"), hint: t("phone.sendToDiveDeckHint"), onSelect: onSendDives },
                   !!trip.startDate && { icon: "bell", label: t("exportMenu.ics"), onSelect: exportCalendar },
                   { icon: "copy", label: t("trip.copyTrip"), onSelect: copy },
                 ],

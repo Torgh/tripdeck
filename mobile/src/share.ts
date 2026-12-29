@@ -51,6 +51,17 @@ export function shareDownloads(onError: () => void) {
   });
 }
 
+/** Sends the trip's dives to DiveDeck's phone app, which takes them as its plan. */
+export async function sendDives(trip: Trip): Promise<void> {
+  const { divePlanFile } = await import("@/lib/diveDeckFile");
+  const file = divePlanFile(trip);
+  if (!file) return;
+  const blob = new Blob([JSON.stringify(file)], { type: "application/json" });
+  const name = `${fileBase(trip.name)}.dives.json`;
+  if (!Capacitor.isNativePlatform()) download(blob, name);
+  else await shareFile(blob, name);
+}
+
 /** Sends the trip to the PC as a file, which TripDeck there merges with its own copy. */
 export async function sendTrip(trip: Trip): Promise<void> {
   const blob = new Blob([JSON.stringify(phoneFile(trip, copiesOf(trip.id)))], { type: "application/json" });
