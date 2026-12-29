@@ -8,6 +8,8 @@ import { defaultModeTo, rentalSummary } from "@/lib/rentals";
 import { bookingHolder, bookingParts, withSharedBooking } from "@/lib/sharedBooking";
 import { formatDecimal, formatDuration, formatHm } from "@/lib/time";
 import { diveGas, divePrepUrl, itemIcon, meetingText, type Item, type Trip } from "@/lib/types";
+import { telHref } from "@/lib/emergency";
+import { participantsOf, whoText } from "@/lib/participants";
 import { useLang, useT } from "@/lib/useLang";
 import { voucherUrl } from "@/lib/useVouchers";
 import type { VoucherInfo } from "@/lib/vouchers";
@@ -138,7 +140,7 @@ function Details({
       </>
     ) : undefined;
   const hasBooking =
-    !!holder || parts.length > 0 || Object.values(booking ?? {}).some((v) => v !== undefined && v !== "" && v !== false);
+    !!holder || parts.length > 0 || Object.entries(booking ?? {}).some(([k, v]) => k !== "sharedByAll" && v !== undefined && v !== "" && v !== false);
 
   return (
     <Modal
@@ -249,6 +251,7 @@ function Details({
       <Section title={t("itemView.details")}>
         <Facts
           rows={[
+            [t("participants.legend"), whoText(trip, participantsOf(trip, item))],
             [t("meeting.title"), meetingText(item)],
             ...(transport
               ? ([
@@ -265,6 +268,8 @@ function Details({
             [t("editor.nights"), stay && Math.max(1, stay.nights)],
             [t("editor.checkIn"), stay?.checkIn],
             [t("editor.checkOut"), stay?.checkOut],
+            [t("emergency.phone"), telHref(stay?.phone) ? <a href={telHref(stay?.phone)}>{stay?.phone}</a> : stay?.phone],
+            [t("emergency.localAddress"), [stay?.localName, stay?.localAddress].filter(Boolean).join(", ")],
             [t("editor.vehicle"), rental && `${t(`vehicle.${rental.vehicle}`)} · ${rentalSummary(trip, item, dayIndex, lang)}`],
             [t("editor.returnPlace"), rental?.returnPlace],
             [t("editor.diveSite"), dive?.site],

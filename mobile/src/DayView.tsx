@@ -30,6 +30,9 @@ import {
   type TravelMode,
   type Trip,
 } from "@/lib/types";
+import { dayFor, isSplitDay, participantsOf, waysOf, type Way } from "@/lib/participants";
+import { Avatars, PersonSwitch, SplitPlan } from "@/components/People";
+import { usePerson } from "@/lib/usePerson";
 import { useLang, useT } from "@/lib/useLang";
 import type { Lang, T } from "@/lib/i18n";
 import { useAttach } from "./attachments";
@@ -86,7 +89,7 @@ function useReorder(trip: Trip, container: ContainerId) {
 
 export function DayView({
   trip,
-  timeline,
+  timeline: whole,
   warnings,
   night,
   rentals,
@@ -105,6 +108,10 @@ export function DayView({
 }: DayProps) {
   const t = useT();
   const lang = useLang();
+  const split = isSplitDay(whole);
+  const picked = usePerson(trip);
+  const person = split ? picked : undefined;
+  const timeline = dayFor(whole, person);
   const { dayIndex, base, entries } = timeline;
   // Rentals picked up today have their own card; the others are reminders.
   const ongoing = rentals.filter((r) => r.phase !== "pickup");
@@ -115,6 +122,26 @@ export function DayView({
   const reorder = useReorder(trip, day.id);
   const updateDay = useStore((s) => s.updateDay);
   const moveItem = useStore((s) => s.moveItem);
+  const cardOf = (entry: TimelineEntry, handle: DragHandle) => {
+    const item = trip.items[entry.itemId];
+    return (
+      item && (
+        <ItemCard
+          handle={handle}
+          {...actions}
+          trip={trip}
+          item={item}
+          dayIndex={dayIndex}
+          entry={entry}
+          lang={lang}
+          issues={[...entry.issues, ...(warnings.get(item.id) ?? [])]}
+          highlighted={item.id === highlightId}
+          next={item.id === nextId}
+          onSelect={onSelect}
+        />
+      )
+    );
+  };
 
   return (
     <>
@@ -177,6 +204,7 @@ export function DayView({
         {cash && <span className="small"><Icon name="wallet" size={13} /> {t("phoneDay.cash", { amount: cash })}</span>}
       </div>
 
+      {split && <PersonSwitch trip={trip} person={person} />}
       <WeatherAlert trip={trip} day={day} forecast={forecast} />
       {base && (
         <div className="strip stay">
@@ -212,7 +240,24 @@ export function DayView({
       )}
 
       <SortableList ids={day.itemIds} nameOf={(id) => trip.items[id]?.title ?? ""} onStart={actions.onDragStart} onMove={reorder}>
-        {entries.map((entry) => {
+        {split && (
+          <SplitPlan
+            list
+            trip={trip}
+            timeline={whole}
+            itemIds={day.itemIds}
+            person={person}
+            leg={(way) => <LegRow trip={trip} entry={way} />}
+            card={(id, entry) =>
+              entry && (
+                <SortableRow key={id} id={id}>
+                  {(handle) => cardOf(entry, handle)}
+                </SortableRow>
+              )
+            }
+          />
+        )}
+        {!split && entries.map((entry) => {
           const item = trip.items[entry.itemId];
           if (!item) return null;
           return (
@@ -223,19 +268,7 @@ export function DayView({
               {entry.fromId && (entry.legMin == null || entry.legMin >= 1) && (
                 <LegRow trip={trip} entry={entry} />
               )}
-              <ItemCard
-                handle={handle}
-                {...actions}
-                trip={trip}
-                item={item}
-                dayIndex={dayIndex}
-                entry={entry}
-                lang={lang}
-                issues={[...entry.issues, ...(warnings.get(item.id) ?? [])]}
-                highlighted={item.id === highlightId}
-                next={item.id === nextId}
-                onSelect={onSelect}
-              />
+              {cardOf(entry, handle)}
                 </>
               )}
             </SortableRow>
@@ -244,7 +277,16 @@ export function DayView({
       </SortableList>
       {timeline.back && (
         <>
-          <LegRow trip={trip} entry={timeline.back} />
+          {waysOf({ entries: [], back: timeline.back }).map((way) =>
+            way.who && !person ? (
+              <div key={way.fromId} className="person-leg">
+                <Avatars trip={trip} who={way.who} />
+                <LegRow trip={trip} entry={way} />
+              </div>
+            ) : (
+              <LegRow key={way.fromId} trip={trip} entry={way} />
+            ),
+          )}
           <p className="way-back muted small">{t("board.backTo", { place: trip.items[timeline.back.itemId]?.title ?? "" })}</p>
         </>
       )}
@@ -344,7 +386,7 @@ function nightLabel(night: Night, t: T): string {
   }
 }
 
-function LegRow({ trip, entry }: { trip: Trip; entry: TimelineEntry }) {
+function LegRow({ trip, entry }: { trip: Trip; entry: Way }) {
   const t = useT();
   const lang = useLang();
   const setLeg = useStore((s) => s.setLeg);
@@ -501,6 +543,7 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
       if (fix.dayStart) updateDay(trip.id, fix.dayStart.dayId, { startTime: fix.dayStart.time });
       if (fix.moveTo) moveItem(trip.id, item.id, fix.moveTo.dayId);
     });
+  const who = participantsOf(trip, item);
   const details = Boolean(item.notes || item.tips || links.length || item.aiReason || prep);
 
   return (
@@ -529,7 +572,7 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
               </div>
             )}
             <div className="card-title">
-              <span aria-hidden>{itemIcon(item)}</span> {item.title}
+              <span aria-hidden>{itemIcon(item)}</span> {item.title} {who && <Avatars trip={trip} who={who} />}
             </div>
             {meetingText(item) && (
               <div className="meet small">

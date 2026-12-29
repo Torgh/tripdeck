@@ -1,5 +1,6 @@
 import { countryOf } from "./entry";
 import { haversineM } from "./geo";
+import { waysOf } from "./participants";
 import { freshRoute, getLeg, type DayTimeline } from "./timeline";
 import { headsFor, isRoutable, leavesFrom, type Item, type TransportKind, type TravelMode, type Trip } from "./types";
 
@@ -100,7 +101,7 @@ export function tripSummary(trip: Trip, timelines: DayTimeline[]): TripSummary {
 
   // Travel between the cards: the route when there is one, else a guess from the straight line.
   for (const tl of timelines) {
-    for (const e of [...tl.entries, ...(tl.back ? [tl.back] : [])]) {
+    for (const e of waysOf(tl)) {
       const from = e.fromId ? trip.items[e.fromId] : undefined;
       const to = trip.items[e.itemId];
       const origin = from && leavesFrom(from);

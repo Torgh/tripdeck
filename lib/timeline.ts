@@ -2,6 +2,7 @@ import { estimateMinutes, haversineM, routeKey } from "./geo";
 import { translator, type Lang } from "./i18n";
 import { defaultModeTo } from "./rentals";
 import { tripDayDate } from "./itinerary";
+import { participantsOf, whoText } from "./participants";
 import { formatDayLabel, formatDuration, formatHm, parseHm } from "./time";
 import {
   DEFAULT_DURATION_MIN,
@@ -56,7 +57,25 @@ export interface TimelineEntry {
   /** Minutes added to the card's own times: 1440 for one meant after midnight ("01:00" at the end of the day). */
   shift?: number;
   fixed: boolean;
+  /** The travellers (ids) it is for, when not everybody goes. */
+  who?: string[];
+  /** The first thing somebody does that day, on a day the group splits up. */
+  opens?: boolean;
+  /**
+   * When people come from different places: each one's way here, the last to arrive first (the entry's
+   * own way is that one). Missing when everybody who goes comes from the same place.
+   */
+  ways?: Arrival[];
   issues: Issue[];
+}
+
+/** How some of the group get to a card, or back to the stay. */
+export interface Arrival extends Pick<TimelineEntry, "fromId" | "legMin" | "legEstimated" | "legAt" | "leaveBy" | "exitMin"> {
+  who: string[];
+  /** When they arrive, minutes after midnight of the day. */
+  at: number;
+  /** Minutes to spare before the card starts, for those who could come sooner. */
+  spareMin: number;
 }
 
 export interface DayTimeline {
@@ -69,7 +88,7 @@ export interface DayTimeline {
   entries: TimelineEntry[];
   /** The way back to the stay you sleep in, after the day's last card; its `itemId` is the stay. */
   back?: TimelineEntry;
-  /** With the way back. */
+  /** With the way back; on a day the group splits up, of whoever is on the road the longest. */
   travelMin: number;
   /** When the plan ends, before the way back. */
   endMin: number;
@@ -331,10 +350,66 @@ function stayIssues(trip: Trip, dayIndex: number, stay: Item, lang: Lang): Issue
   return out;
 }
 
-/** The day's start when its first card has a fixed time: that decides, not the usual start time. */
+/** The day's start when its first card (everybody's first one, when apart) has a fixed time: that decides, not the usual start time. */
 export function fixedDayStart(timeline: DayTimeline | undefined): { start: number } | undefined {
-  const first = timeline?.entries[0];
-  return first?.fixed ? { start: first.start } : undefined;
+  const opening = timeline?.entries.filter((e) => e.opens) ?? [];
+  const first = opening.length ? opening : (timeline?.entries.slice(0, 1) ?? []);
+  return first.length && first.every((e) => e.fixed) ? { start: Math.min(...first.map((e) => e.start)) } : undefined;
+}
+
+/** Where one part of the group is in the day: everybody on most days, one traveller each once they split up. */
+interface Track {
+  /** Undefined for the whole group. */
+  person?: string;
+  cursor: number;
+  prev?: Item;
+  crossedMidnight: boolean;
+  /** Has done something already that day. */
+  started: boolean;
+  /** …at a fixed time. */
+  hadFixed: boolean;
+  travelMin: number;
+}
+
+/** People coming to a card from the same place at the same time. */
+interface Party {
+  tracks: Track[];
+  prev?: Item;
+  exitMin: number;
+  leaveAt: number;
+  legMin?: number;
+  legEstimated: boolean;
+  fromId?: string;
+  at: number;
+}
+
+/** The tracks by where they come from, the last to arrive first; somebody whose day starts here is never late. */
+function partiesTo(trip: Trip, item: Item, tracks: Track[]): Party[] {
+  const parties: Party[] = [];
+  for (const track of tracks) {
+    const same = parties.find((p) => p.tracks[0].cursor === track.cursor && p.prev?.id === track.prev?.id && p.tracks[0].started === track.started);
+    if (same) {
+      same.tracks.push(track);
+      continue;
+    }
+    const { prev } = track;
+    const moves = !!prev && prev.id !== item.id;
+    const exitMin = moves ? exitMinutes(prev, item) : 0;
+    const leaveAt = track.cursor + exitMin;
+    const leg = moves ? legMinutes(trip, prev, item) : undefined;
+    parties.push({
+      tracks: [track],
+      prev,
+      exitMin,
+      leaveAt,
+      legMin: leg?.minutes,
+      legEstimated: leg?.estimated ?? false,
+      fromId: moves ? prev.id : undefined,
+      at: leaveAt + (leg?.minutes ?? 0),
+    });
+  }
+  const timed = item.type !== "stay" && dueAt(item) !== undefined;
+  return parties.sort((a, b) => (timed ? Number(b.tracks[0].started) - Number(a.tracks[0].started) : 0) || b.at - a.at);
 }
 
 export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "en"): DayTimeline {
@@ -344,44 +419,34 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
   // Without dates there is no weekday yet, so opening hours are not checked.
   const weekday = date?.getUTCDay();
   const base = findBase(trip, dayIndex);
-  let cursor = parseHm(day.startTime) ?? 9 * 60;
-  let travelMin = 0;
-  let prev: Item | undefined = base;
-  let crossedMidnight = false;
+  const dayStarts = parseHm(day.startTime) ?? 9 * 60;
+  const split = day.itemIds.some((id) => trip.items[id] && participantsOf(trip, trip.items[id]));
+  const tracks = (split ? Object.keys(trip.travellers ?? {}) : [undefined]).map(
+    (person): Track => ({ person, cursor: dayStarts, prev: base, crossedMidnight: false, started: false, hadFixed: false, travelMin: 0 }),
+  );
   const entries: TimelineEntry[] = [];
 
   for (const id of day.itemIds) {
     const item = trip.items[id];
     if (!item) continue;
     const issues: Issue[] = [];
-    let legMin: number | undefined;
-    let legEstimated = false;
-    let fromId: string | undefined;
-    const planned = cursor;
-    const exitMin = prev && prev.id !== item.id ? exitMinutes(prev, item) : 0;
-    cursor += exitMin;
-    const leaveAt = cursor;
-
-    if (prev && prev.id !== item.id) {
-      const leg = legMinutes(trip, prev, item);
-      legMin = leg.minutes;
-      legEstimated = leg.estimated;
-      fromId = prev.id;
-      if (legMin != null) {
-        cursor += legMin;
-        travelMin += legMin;
-      }
-    }
+    const who = participantsOf(trip, item);
+    const going = who ? tracks.filter((track) => who.includes(track.person!)) : tracks;
+    const parties = partiesTo(trip, item, going);
+    // The last to arrive decides when it can start and whether it is late.
+    const { prev, exitMin, legMin, legEstimated, fromId, leaveAt, at: cursor } = parties[0];
+    const { cursor: planned, crossedMidnight, started, hadFixed } = parties[0].tracks[0];
+    const first = !started;
 
     const dueToday = dueAt(item, prev);
     // With only a meeting time, that is when it starts.
     const startToday = parseHm(item.startTime) ?? dueToday;
     // A stay's time is the earliest check-in, any time after it is fine.
-    const shift = startToday != null && entries.length > 0 && item.type !== "stay" ? nightShift(startToday, planned, crossedMidnight) : 0;
+    const shift = startToday != null && !first && item.type !== "stay" ? nightShift(startToday, planned, crossedMidnight) : 0;
     const due = dueToday != null ? dueToday + shift : undefined;
     const fixedStart = startToday != null ? startToday + shift : undefined;
     let start = cursor;
-    if (fixedStart != null && entries.length === 0) {
+    if (fixedStart != null && first) {
       // The first appointment of the day sets when you leave, whatever the usual start time.
       start = fixedStart;
     } else if (item.type === "stay") {
@@ -395,9 +460,9 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
       if (cursor > due + (softStart(item) ? SOFT_LATE_TOLERANCE_MIN : LATE_TOLERANCE_MIN)) {
         const lateMin = Math.round(cursor - due);
         // Leaving earlier helps only when the delay builds up from the day's start, not from an earlier appointment.
-        const dayStart = (parseHm(day.startTime) ?? 9 * 60) - lateMin;
+        const dayStart = dayStarts - lateMin;
         const fix =
-          !entries.some((e) => e.fixed) && dayStart >= 0
+          !hadFixed && dayStart >= 0
             ? { label: t("issue.fixStart", { time: formatHm(dayStart) }), dayStart: { dayId: day.id, time: formatHm(dayStart) } }
             : undefined;
         const airport = due < fixedStart && beThereBy(item) === fixedStart;
@@ -415,6 +480,9 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
       }
       start = fixedStart;
     }
+    // Which of them is late, when they come from different places.
+    const lateOnes = parties.length > 1 ? whoText(trip, parties[0].tracks.map((track) => track.person!)) : undefined;
+    if (lateOnes) for (const issue of issues) if (issue.level === "warn") issue.message = `${lateOnes}: ${issue.message}`;
     if (item.type === "stay") issues.push(...stayIssues(trip, dayIndex, item, lang));
     if ((item.durationMin ?? 0) < 0) issues.push({ level: "warn", message: t("issue.endsBefore") });
     const end = start + durationOf(item);
@@ -426,7 +494,7 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
       });
     }
 
-    if (entries.length === 0 && legMin != null) {
+    if (first && legMin != null) {
       const late = lateCheckOut(trip, dayIndex, base, Math.floor(((due ?? start) - legMin) / 5) * 5, lang);
       if (late) issues.push(late);
     }
@@ -440,7 +508,6 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
         fix: { label: t("issue.fixMove", { day: name ? formatDayLabel(name, lang) : t("common.day", { day: dayIndex + 2 }) }), moveTo: { dayId: tomorrow.id } },
       });
     }
-    if (item.type === "transport" && end >= DAY_MIN) crossedMidnight = true;
 
     const periods = item.place?.openingPeriods;
     // A ticket for an evening visit knows better than the usual hours; how long a visit takes is a guess until set.
@@ -462,13 +529,35 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
       });
     }
 
-    // The first appointment of the day is planned backwards: be there by its start.
-    const arriveBy = fixedStart != null && entries.length === 0;
-    const legAt = fromId ? { min: arriveBy ? (due ?? fixedStart) : leaveAt, arriveBy } : undefined;
     // Rounded down: a few minutes early is fine, a few late is not.
-    const setOff = due != null && item.type !== "stay" && legMin != null && legMin >= 1 ? Math.floor((due - legMin) / 5) * 5 : undefined;
-    // Only a flight in the small hours is worth leaving for the evening before.
-    const leaveBy = setOff !== undefined && (setOff >= 0 || item.transport?.kind === "flight") ? setOff : undefined;
+    const setOffAt = (due: number | undefined, legMin: number | undefined) => {
+      const at = due != null && item.type !== "stay" && legMin != null && legMin >= 1 ? Math.floor((due - legMin) / 5) * 5 : undefined;
+      // Only a flight in the small hours is worth leaving for the evening before.
+      return at !== undefined && (at >= 0 || item.transport?.kind === "flight") ? at : undefined;
+    };
+    // The first appointment of the day is planned backwards: be there by its start.
+    const arriveBy = fixedStart != null && first;
+    const legAt = fromId ? { min: arriveBy ? (due ?? fixedStart) : leaveAt, arriveBy } : undefined;
+    const leaveBy = setOffAt(due, legMin);
+    // Those who wait for the others: they can take their time, and leave to be there when it starts.
+    const meetAt = due ?? start;
+    const ways =
+      parties.length > 1
+        ? parties.map((p, i): Arrival => {
+            const opening = !p.tracks[0].started;
+            return {
+              who: p.tracks.map((track) => track.person!),
+              fromId: p.fromId,
+              legMin: p.legMin,
+              legEstimated: p.legEstimated,
+              legAt: i === 0 ? legAt : p.fromId ? (opening ? { min: meetAt, arriveBy: true } : { min: p.leaveAt, arriveBy: false }) : undefined,
+              leaveBy: i === 0 ? leaveBy : setOffAt(meetAt, p.legMin),
+              exitMin: p.exitMin || undefined,
+              at: p.at,
+              spareMin: Math.max(0, Math.round(meetAt - p.at)),
+            };
+          })
+        : undefined;
     entries.push({
       itemId: id,
       fromId,
@@ -483,15 +572,62 @@ export function computeDayTimeline(trip: Trip, dayIndex: number, lang: Lang = "e
       end,
       openEnd,
       fixed: fixedStart != null,
+      ...(who && { who }),
+      ...(split && going.some((track) => !track.started) && { opens: true }),
+      ...(ways && { ways }),
       issues,
     });
-    cursor = end;
-    prev = item;
+    for (const party of parties) {
+      for (const track of party.tracks) {
+        track.travelMin += party.legMin ?? 0;
+        track.cursor = end;
+        track.prev = item;
+        track.started = true;
+        track.hadFixed ||= fixedStart != null;
+        track.crossedMidnight ||= item.type === "transport" && end >= DAY_MIN;
+      }
+    }
   }
 
-  const back = wayBack(trip, dayIndex, prev, cursor);
-  if (back) travelMin += back.legMin ?? 0;
-  return { dayId: day.id, dayIndex, date, base, entries, back, travelMin, endMin: cursor };
+  const back = everybodyBack(trip, dayIndex, tracks);
+  const busy = tracks.filter((track) => track.started);
+  const endMin = Math.max(...(busy.length ? busy : tracks).map((track) => track.cursor));
+  return { dayId: day.id, dayIndex, date, base, entries, back, travelMin: Math.max(...tracks.map((track) => track.travelMin)), endMin };
+}
+
+/** The way back of the last to return, with everybody's own (`ways`) when they come from different places. */
+function everybodyBack(trip: Trip, dayIndex: number, tracks: Track[]): TimelineEntry | undefined {
+  const ways: { back: TimelineEntry; tracks: Track[] }[] = [];
+  for (const track of tracks) {
+    // Somebody with nothing planned has not left.
+    if (!track.started && tracks.length > 1) continue;
+    const back = wayBack(trip, dayIndex, track.prev, track.cursor);
+    if (!back) continue;
+    track.travelMin += back.legMin ?? 0;
+    const same = ways.find((w) => w.back.fromId === back.fromId && w.back.end === back.end);
+    if (same) same.tracks.push(track);
+    else ways.push({ back, tracks: [track] });
+  }
+  ways.sort((a, b) => b.back.end - a.back.end);
+  const last = ways[0]?.back;
+  if (!last || ways.length < 2) {
+    // Only some go back from there: the others are at the stay already.
+    const some = ways[0]?.tracks.length;
+    return last && some && some < tracks.length ? { ...last, who: ways[0].tracks.map((track) => track.person!) } : last;
+  }
+  return {
+    ...last,
+    ways: ways.map(({ back, tracks }) => ({
+      who: tracks.map((track) => track.person!),
+      fromId: back.fromId,
+      legMin: back.legMin,
+      legEstimated: back.legEstimated,
+      legAt: back.legAt,
+      exitMin: back.exitMin,
+      at: back.end,
+      spareMin: 0,
+    })),
+  };
 }
 
 export function computeTripTimeline(trip: Trip, lang: Lang = "en"): DayTimeline[] {

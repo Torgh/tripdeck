@@ -1,7 +1,8 @@
 import { haversineM } from "./geo";
+import { dayFor } from "./participants";
 import { dueAt, findBase, type DayTimeline } from "./timeline";
 import { parseHm } from "./time";
-import type { Item, LatLng, Trip } from "./types";
+import { leavesFrom, type Item, type LatLng, type Trip } from "./types";
 
 /** Ideas this close to where the day is spent are worth suggesting for it. */
 export const NEAR_KM = 30;
@@ -77,4 +78,44 @@ export function ideasForFreeDays(trip: Trip, timelines: DayTimeline[]): FreeDay[
       .slice(0, MAX_IDEAS);
     return near.length ? [{ dayIndex: tl.dayIndex, dayId: tl.dayId, ideas: near }] : [];
   });
+}
+
+/** Somebody waiting for the others this long has time for something of their own. */
+export const WAIT_WORTH_MIN = 60;
+/** …close to where they are. */
+const WAIT_NEAR_KM = 5;
+const MAX_WAIT_IDEAS = 2;
+
+/** Time one part of the group has before meeting the others. */
+export interface SpareTime {
+  who: string[];
+  min: number;
+  /** The card they meet at. */
+  meetId: string;
+  /** The last card before it; none when their day starts with it. */
+  afterId?: string;
+  ideas: IdeaNearby[];
+}
+
+/** On a day the group splits up: who waits for the others, how long, and the ideas near where they are. */
+export function spareTimes(trip: Trip, tl: DayTimeline): SpareTime[] {
+  return tl.entries.flatMap((entry) =>
+    (entry.ways ?? []).flatMap((way): SpareTime[] => {
+      if (way.spareMin < WAIT_WORTH_MIN) return [];
+      const mine = dayFor(tl, way.who[0]).entries;
+      const afterId = mine[mine.findIndex((e) => e.itemId === entry.itemId) - 1]?.itemId;
+      const from = way.fromId ? trip.items[way.fromId] : undefined;
+      const at = from && leavesFrom(from);
+      const ideas = !at
+        ? []
+        : trip.ideas
+            .map((id) => trip.items[id])
+            .filter((i): i is Item => !!i?.location && !LOGISTICS.has(i.type))
+            .map((item) => ({ item, km: haversineM(at, item.location!) / 1000 }))
+            .filter((n) => n.km <= WAIT_NEAR_KM)
+            .sort((a, b) => a.km - b.km)
+            .slice(0, MAX_WAIT_IDEAS);
+      return [{ who: way.who, min: way.spareMin, meetId: entry.itemId, afterId, ideas }];
+    }),
+  );
 }

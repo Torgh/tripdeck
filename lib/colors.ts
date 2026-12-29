@@ -9,6 +9,11 @@ export const ON_DARK: Record<string, string> = {
   "#1d4ed8": "#7ea6ff",
   "#a16207": "#d9a441",
   "#475569": "#a9b4c6",
+  // Travellers (PERSON_COLORS)
+  "#9d174d": "#f9a8d4",
+  "#1e40af": "#a5c4ff",
+  "#166534": "#7ee2a8",
+  "#854d0e": "#f3c969",
   // Stays and rentals (Board)
   "#0d9488": "#2dd4bf",
   "#db2777": "#f472b6",

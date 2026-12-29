@@ -9,6 +9,7 @@ import { focusItems, mercatorAspect } from "@/lib/geo";
 import { useHydrated, useTripBudget } from "@/lib/hooks";
 import { budgetSummary, priceText } from "@/lib/money";
 import { rentalsOf, type RentalDay } from "@/lib/rentals";
+import { waysOf, whoText } from "@/lib/participants";
 import { nightsOf, type Night } from "@/lib/stays";
 import { dayColor } from "@/lib/mapLayers";
 import { PRINT_PARTS, PRINT_PRESETS, presetOf, type PrintOptions, type PrintPreset } from "@/lib/printOptions";
@@ -218,16 +219,21 @@ export function TripPrint({ tripId }: { tripId: string | null }) {
                   {tl.entries.map((e) => {
                     const item = trip.items[e.itemId];
                     if (!item) return null;
-                    const from = e.fromId ? trip.items[e.fromId] : undefined;
                     const issues: Issue[] = show.warnings ? [...e.issues, ...(warnings.get(item.id) ?? [])] : [];
                     return (
                       <li key={e.itemId}>
-                        {show.legs && from && e.legMin !== undefined && (
-                          <div className="print-leg">
-                            ↓ {t(`mode.${getLeg(trip, from.id, item.id).mode}`)} {formatDuration(e.legMin, lang)}
-                            {e.legEstimated ? t("print.estimate") : ""}
-                          </div>
-                        )}
+                        {show.legs &&
+                          waysOf({ entries: [e] }).map(
+                            (way) =>
+                              way.fromId &&
+                              way.legMin !== undefined && (
+                                <div key={way.fromId} className="print-leg">
+                                  ↓ {e.ways && `${whoText(trip, way.who)}: `}
+                                  {t(`mode.${getLeg(trip, way.fromId, item.id).mode}`)} {formatDuration(way.legMin, lang)}
+                                  {way.legEstimated ? t("print.estimate") : ""}
+                                </div>
+                              ),
+                          )}
                         <div className="print-entry">
                           <span className="print-time">
                             {e.fixed ? "" : "~"}
@@ -238,6 +244,7 @@ export function TripPrint({ tripId }: { tripId: string | null }) {
                             <strong>
                               {itemIcon(item)} {item.title}
                             </strong>
+                            {e.who && <span className="muted"> · {whoText(trip, e.who)}</span>}
                             <ItemDetails item={withSharedBooking(trip, item)} show={show} />
                             {issues.map((iss, k) => (
                               <div key={k} className={`print-issue ${iss.level}`}>
@@ -253,12 +260,18 @@ export function TripPrint({ tripId }: { tripId: string | null }) {
               ) : (
                 <p className="muted small">{t("print.free")}</p>
               )}
-              {show.legs && tl?.back?.fromId && (
-                <p className="muted small">
-                  ↓ {t(`mode.${getLeg(trip, tl.back.fromId, tl.back.itemId).mode}`)} {formatDuration(tl.back.legMin ?? 0, lang)}
-                  {tl.back.legEstimated ? t("print.estimate") : ""} · {t("board.backAtStay", { time: formatHm(tl.back.end) })}
-                </p>
-              )}
+              {show.legs &&
+                tl?.back &&
+                (tl.back.ways ?? [{ ...tl.back, at: tl.back.end }]).map(
+                  (way) =>
+                    way.fromId && (
+                      <p key={way.fromId} className="muted small">
+                        ↓ {way.who && `${whoText(trip, way.who)}: `}
+                        {t(`mode.${getLeg(trip, way.fromId, tl.back!.itemId).mode}`)} {formatDuration(way.legMin ?? 0, lang)}
+                        {way.legEstimated ? t("print.estimate") : ""} · {t("board.backAtStay", { time: formatHm(way.at) })}
+                      </p>
+                    ),
+                )}
               {nights[i] && nights[i].kind !== "end" && <p className="print-night">🌙 {nightLabel(nights[i], t)}</p>}
             </section>
           );

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer. Medicines, allergies and relatives' contacts stay on this phone (mobile/src/health.ts). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="private/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="private/" />
+    </device-transfer>
+</data-extraction-rules>

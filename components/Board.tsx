@@ -72,6 +72,9 @@ import { Icon, type IconName } from "./Icon";
 import { Menu } from "./Menu";
 import { bookingHolder } from "@/lib/sharedBooking";
 import { voucherUrl } from "@/lib/useVouchers";
+import { dayFor, isSplitDay, participantsOf, waysOf, whoText, type Way } from "@/lib/participants";
+import { usePerson } from "@/lib/usePerson";
+import { Avatars, PersonSwitch, SplitPlan } from "./People";
 import { journalPhotosOf } from "@/lib/journal";
 import { JournalPrompt } from "./JournalPrompt";
 
@@ -562,9 +565,13 @@ function DayColumn(
     );
   const { setNodeRef } = useDroppable({ id: COL + day.id, data: { type: "container" } });
   const entries = new Map(tl?.entries.map((e) => [e.itemId, e]));
+  const split = isSplitDay(tl);
+  const picked = usePerson(trip);
+  const person = split ? picked : undefined;
+  const mine = tl && dayFor(tl, person);
   const located = day.itemIds.filter((id) => trip.items[id]?.location).length;
   const fixed = fixedDayStart(tl);
-  const travel = tl && Math.round(tl.travelMin) > 0 ? formatDuration(tl.travelMin, lang) : "";
+  const travel = mine && Math.round(mine.travelMin) > 0 ? formatDuration(mine.travelMin, lang) : "";
 
   // Kept in place while a card is dragged: without them the list would jump up and leave the card behind the cursor.
   const hidden = props.dragging ? ({ visibility: "hidden" } as const) : undefined;
@@ -594,8 +601,8 @@ function DayColumn(
             { label: t(props.ai ? "board.suggest" : "board.nearby"), onSelect: () => props.onSuggest(day.id) },
             {
               label: t("board.optimize"),
-              hint: t(located < 2 ? "board.needsTwo" : "board.bestOrder"),
-              disabled: located < 2,
+              hint: t(split ? "participants.noOptimize" : located < 2 ? "board.needsTwo" : "board.bestOrder"),
+              disabled: split || located < 2,
               onSelect: () => props.onOptimize(day.id),
             },
             dayIndex > 0 && { label: t("board.moveEarlier"), onSelect: () => shiftDay(-1) },
@@ -635,10 +642,11 @@ function DayColumn(
               </label>
             )}
             {travel && <span>{t("board.onRoad", { duration: travel })}</span>}
-            {tl && tl.entries.length > 0 && <span>{t("board.ends", { time: formatHm(tl.endMin) })}</span>}
-            {tl?.back && <span>{t("board.backAtStay", { time: formatHm(tl.back.end) })}</span>}
+            {mine && mine.entries.length > 0 && <span>{t("board.ends", { time: formatHm(mine.endMin) })}</span>}
+            {mine?.back && <span>{t("board.backAtStay", { time: formatHm(mine.back.end) })}</span>}
           </div>
           <DayWeather forecast={props.forecast.get(day.id)} />
+          {split && <PersonSwitch trip={trip} person={person} />}
         </div>
       </div>
       {props.isToday && (
@@ -662,7 +670,18 @@ function DayColumn(
           </div>
         )}
         <SortableContext items={props.itemIds} strategy={verticalListSortingStrategy}>
-          {props.itemIds.map((id) => {
+          {split && tl && (
+            <SplitPlan
+              trip={trip}
+              timeline={tl}
+              itemIds={props.itemIds}
+              person={person}
+              dragging={props.dragging}
+              card={(id, entry) => trip.items[id] && <SortableItem key={id} item={trip.items[id]} entry={entry} {...props} />}
+              leg={(way) => <LegRow {...legView(trip, way)} />}
+            />
+          )}
+          {!split && props.itemIds.map((id) => {
             const item = trip.items[id];
             if (!item) return null;
             const entry = entries.get(id);
@@ -678,10 +697,19 @@ function DayColumn(
             );
           })}
         </SortableContext>
-        {tl?.back && (
+        {mine?.back && (
           <div className="way-back" style={hidden}>
-            <LegRow {...legView(trip, tl.back)} />
-            <div className="start-from">{t("board.backTo", { place: trip.items[tl.back.itemId]?.title ?? "" })}</div>
+            {waysOf({ entries: [], back: mine.back }).map((way) =>
+              way.who && !person ? (
+                <div key={way.fromId} className="person-leg">
+                  <Avatars trip={trip} who={way.who} />
+                  <LegRow {...legView(trip, way)} />
+                </div>
+              ) : (
+                <LegRow key={way.fromId} {...legView(trip, way)} />
+              ),
+            )}
+            <div className="start-from">{t("board.backTo", { place: trip.items[mine.back.itemId]?.title ?? "" })}</div>
           </div>
         )}
       </ColumnBody>
@@ -871,6 +899,8 @@ function SortableItem(
         ai={props.ai}
         toDays={props.toDays}
         choices={props.choices}
+        who={participantsOf(trip, item)}
+        travellers={trip.travellers}
         onHighlight={props.onHighlight}
         onEdit={props.onEdit}
         onOpen={props.onOpen}
@@ -903,6 +933,9 @@ interface CardProps extends Pick<BoardHandlers, "onHighlight" | "onEdit" | "onOp
   toDays?: DayChoice[];
   /** The days a copy of the card can go to. */
   choices: DayChoice[];
+  /** Who goes, when not everybody. */
+  who?: string[];
+  travellers: Trip["travellers"];
 }
 
 const sameIssues = (a: Issue[], b: Issue[]) =>
@@ -926,6 +959,7 @@ function sameCard(a: CardProps, b: CardProps) {
     a.ai === b.ai &&
     a.toDays === b.toDays &&
     a.choices === b.choices &&
+    whoText(a, a.who) === whoText(b, b.who) &&
     a.onHighlight === b.onHighlight &&
     a.onEdit === b.onEdit &&
     a.onOpen === b.onOpen &&
@@ -950,6 +984,8 @@ const ItemCard = memo(function ItemCard({
   ai,
   toDays,
   choices,
+  who,
+  travellers,
   onHighlight,
   onEdit,
   onOpen,
@@ -984,6 +1020,7 @@ const ItemCard = memo(function ItemCard({
         <span className="kind">
           <span aria-hidden>{itemIcon(item)}</span>{" "}
           <span className="kind-word">{item.transport?.kind ? t(`transportKind.${item.transport.kind}`) : t(`cardKind.${item.type}`)}</span>
+          {who && <Avatars trip={{ travellers }} who={who} />}
         </span>
         <span className="tools">
           <button className="icon-btn" aria-label={t("common.edit")} title={t("common.edit")} onClick={stop(() => onEdit(item.id))}>
@@ -1181,7 +1218,7 @@ const GMAPS_MODE: Partial<Record<TravelMode, string>> = {
  * What a leg row shows, as plain values: the row is memoised on them, so it re-renders only when its
  * own leg changes, not on every edit of the trip.
  */
-function legView(trip: Trip, entry: TimelineEntry) {
+function legView(trip: Trip, entry: Way) {
   const from = trip.items[entry.fromId!];
   const to = trip.items[entry.itemId];
   if (!from || !to) return { tripId: trip.id };

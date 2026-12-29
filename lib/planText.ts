@@ -2,6 +2,7 @@ import { computeClockNotes, mergeIssues } from "./clock";
 import { computeDiveWarnings } from "./diveSafety";
 import { translator, type Lang } from "./i18n";
 import { tripDates, tripDayTitle } from "./itinerary";
+import { participantsOf, waysOf, whoText } from "./participants";
 import { itemSubtitle } from "./shareHtml";
 import { nightsOf } from "./stays";
 import { formatDuration, formatHm } from "./time";
@@ -31,7 +32,9 @@ export function tripPlanText(trip: Trip, timelines: DayTimeline[], options: Plan
 
   const details = (item: Item): string[] => {
     const b = withSharedBooking(trip, item).booking;
+    const who = whoText(trip, participantsOf(trip, item));
     const about = [
+      who && `${t("participants.legend")}: ${who}`,
       itemSubtitle(item),
       meetingText(item) && `${t("meeting.title")}: ${meetingText(item)}`,
       b?.status && t(`bookingStatus.${b.status}`),
@@ -51,9 +54,10 @@ export function tripPlanText(trip: Trip, timelines: DayTimeline[], options: Plan
     if (!tl.entries.length) lines.push(t("share.free"));
     for (const e of tl.entries) {
       const item = trip.items[e.itemId];
-      if (e.fromId && e.legMin != null && e.legMin >= 1) {
-        const { mode } = getLeg(trip, e.fromId, e.itemId);
-        lines.push(`   ↓ ${t(`mode.${mode}`)} ${e.legEstimated ? "~" : ""}${formatDuration(e.legMin, lang)}`);
+      for (const way of waysOf({ entries: [e] })) {
+        if (!way.fromId || way.legMin == null || way.legMin < 1) continue;
+        const { mode } = getLeg(trip, way.fromId, e.itemId);
+        lines.push(`   ↓ ${e.ways ? `${whoText(trip, way.who)}: ` : ""}${t(`mode.${mode}`)} ${way.legEstimated ? "~" : ""}${formatDuration(way.legMin, lang)}`);
       }
       lines.push(`- ${e.fixed ? "" : "~"}${formatHm(e.start)}–${endText(e)} ${itemIcon(item)} ${item.title}`, ...details(item));
       for (const issue of [...e.issues, ...(warnings.get(item.id) ?? [])]) {

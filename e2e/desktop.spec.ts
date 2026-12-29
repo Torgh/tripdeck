@@ -91,3 +91,23 @@ test("a file that is not a trip is refused", async ({ page }) => {
   await expect(page.getByText("This file is not a TripDeck trip.")).toBeVisible();
   await expect(page).toHaveURL("/");
 });
+
+test("the emergency card keeps a policy typed in, and counts what is left", async ({ page }) => {
+  await page.goto("/");
+  await createTrip(page, { destination: "Lisbon, Portugal", name: "Lisbon weekend", days: 2 });
+  await page.getByRole("button", { name: /^Emergency card/ }).click();
+  const card = page.getByRole("dialog", { name: /^Emergency card/ });
+  // 112 is known in the EU; the embassy and the insurance are not.
+  await expect(card).toContainText("112");
+  await expect(card).toContainText("2 to fill in");
+  await card.getByRole("button", { name: "Add: Insurance" }).click();
+  const edit = page.getByRole("dialog", { name: "Insurance" });
+  await edit.getByLabel("Policy number").fill("DEMO-1234");
+  await edit.getByLabel("24-hour phone").fill("call us");
+  await edit.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(edit.getByRole("alert")).toBeVisible();
+  await edit.getByLabel("24-hour phone").fill("+48 22 000 00 00");
+  await edit.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card).toContainText("DEMO-1234");
+  await expect(card).toContainText("1 to fill in");
+});

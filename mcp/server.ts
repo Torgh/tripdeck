@@ -16,6 +16,8 @@ import { z } from "zod";
 import { auditTrip, type AuditLevel } from "../lib/audit";
 import { computeClockNotes, mergeIssues } from "../lib/clock";
 import { computeDiveWarnings } from "../lib/diveSafety";
+import { EMERGENCY_RESEARCH_GUIDE, emergencyParts, insured, numbersOf, PHONE_NUMBER, SOLO, staysOf } from "../lib/emergency";
+import { isSplitDay, participantsOf, splitType, waysOf, whoText } from "../lib/participants";
 import {
   carryOverDone,
   COUNTRY_CODES,
@@ -92,7 +94,9 @@ import {
   MODE_LABEL,
   RENTAL_VEHICLES,
   ROUTABLE_MODES,
+  EMERGENCY_KINDS,
   type ContainerId,
+  type EmergencyContact,
   type Expense,
   type ExpenseKind,
   type Item,
@@ -100,6 +104,7 @@ import {
   type Location,
   type RentalVehicle,
   type TourStop,
+  type TripEmergency,
   type Trip, type TripCover, type PackGroup } from "../lib/types";
 import { coverProblem, MAX_DRAWING } from "../lib/tripCover";
 import { bookingChoices } from "../lib/sharedBooking";
@@ -115,6 +120,7 @@ const INSTRUCTIONS = `TripDeck is the user's trip planner: numbered days of card
 Safety and honesty:
 - Dives: get_trip and every change report no-fly and altitude warnings (DAN guidance: ≥12 h after a single no-deco dive, ≥18 h after repetitive or multi-day diving). Always point them out; they are planning hints, not a substitute for the diver's computer or training.
 - Entry rules (visas, passports, arrival forms, driving permits): never present them from memory as certain. Research them on the web for the trip's passports (ask which when not set) and save them with save_entry_check. Offer it when get_trip says they are missing or out of date; set_entry_done once the user says one is sorted.
+- Emergency card (save_emergency): only numbers read on official pages. Never ask for or save medicines, allergies or relatives' contacts: they stay on the user's phone.
 - Never invent booking numbers, prices, deadlines or what happened on the trip: ask the user.
 - Never rewrite notes you have not seen whole: get_trip shows only their start. Read them with get_item, change part with update_item notes_edit or notes_append.
 
@@ -163,7 +169,7 @@ async function loadTrip(tripId: string): Promise<Trip> {
 async function updateTrip(tripId: string, fn: (trip: Trip) => Trip | Promise<Trip>): Promise<Trip> {
   return exclusive(async () => {
     const base = await loadTrip(tripId);
-    let next = ops.touch(ops.pruneLegs(await fn(base)));
+    let next = ops.touch(ops.tidy(await fn(base)));
     let seen = base;
     for (let attempt = 0; attempt < 5; attempt++) {
       const result = await saveIfUnchanged(store(), next, seen.updatedAt);
@@ -224,8 +230,10 @@ function haversineKm(a: LatLng, b: LatLng): number {
 /** How much of a card's notes get_trip shows; get_item shows them whole. */
 const NOTES_PREVIEW = 200;
 
-function itemLine(item: Item, fullNotes = false): string {
+function itemLine(trip: Trip, item: Item, fullNotes = false): string {
   const bits: string[] = [];
+  const who = whoText(trip, participantsOf(trip, item));
+  if (who) bits.push(`only ${who}`);
   if (item.dive) {
     bits.push(
       `${item.dive.dives} dive(s)${item.dive.maxDepthM ? `, max ${item.dive.maxDepthM} m` : ""}, ${diveGas(item.dive)}${item.dive.site ? `, site ${item.dive.site}` : ""}${item.dive.center ? `, with ${item.dive.center}` : ""}`,
@@ -247,6 +255,8 @@ function itemLine(item: Item, fullNotes = false): string {
     bits.push(`${item.stay.nights} night(s)`);
     if (item.stay.checkIn) bits.push(`check-in from ${item.stay.checkIn}`);
     if (item.stay.checkOut) bits.push(`check-out by ${item.stay.checkOut}`);
+    if (item.stay.phone) bits.push(`phone ${item.stay.phone}`);
+    if (item.stay.localName || item.stay.localAddress) bits.push(`locally: ${[item.stay.localName, item.stay.localAddress].filter(Boolean).join(", ")}`);
   }
   if (item.rental) {
     const r = item.rental;
@@ -263,6 +273,7 @@ function itemLine(item: Item, fullNotes = false): string {
   }
   if (item.booking?.noReference && !item.booking.reference) bits.push("no booking number (the operator gives none)");
   if (item.booking?.onSite) bits.push(`to pay on site: ${item.booking.onSite}${item.booking.cash ? " (cash only)" : ""}`);
+  if (item.booking?.sharedByAll && who) bits.push("price shared by everybody");
   if (item.booking?.status) bits.push(`status: ${BOOKING_STATUS_ICON[item.booking.status]} ${BOOKING_STATUS_LABEL[item.booking.status]}`);
   if (item.booking?.bookBy) bits.push(`book by ${item.booking.bookBy}`);
   if (item.location) {
@@ -279,6 +290,28 @@ function itemLine(item: Item, fullNotes = false): string {
     );
   }
   return bits.join(" · ");
+}
+
+/** What the emergency card has and lacks. A policy's number is not repeated here: that it is saved is enough. */
+function emergencyLines(trip: Trip): string[] {
+  if (!staysOf(trip).length && !trip.emergency) return [];
+  const contact = (c: EmergencyContact | undefined) => (c ? `${c.name} ${c.phone}` : "");
+  const lines = emergencyParts(trip).map((part) => {
+    switch (part.kind) {
+      case "numbers":
+        return `Numbers in ${countryName(part.code)}: ${numbersOf(trip, part.code).map((n) => `${n.kind} ${n.phone}`).join(", ") || "missing"}`;
+      case "embassy":
+        return `Embassy in ${countryName(part.code)}: ${trip.emergency?.countries?.[part.code]?.embassies?.map(contact).join(", ") || "missing"}`;
+      case "stays":
+        return `Stays with a phone and an address a driver can read: ${part.ready} of ${part.total}`;
+      case "insurance":
+        return `Insurance: ${insured(trip).map((p) => `${p.name ? `${p.name} ` : ""}${p.insurance?.policy ? "policy saved" : "no policy"}`).join(", ")}`;
+      case "hotline":
+      case "chamber":
+        return `Diving ${part.kind}: ${contact(trip.emergency?.diving?.[part.kind]) || "missing"}`;
+    }
+  });
+  return ["## Emergency card (save_emergency)", ...lines.map((l) => `- ${l}`), ""];
 }
 
 function budgetLines(b: Budget): string[] {
@@ -426,6 +459,7 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
   if (spending) lines.push(...spendingLines(spending));
   if (budget && spending) lines.push(...splitLines(trip, budget, spending));
   lines.push(...entryLines(trip));
+  lines.push(...emergencyLines(trip));
   const packing = Object.values(trip.packing ?? {});
   if (packing.length) lines.push("## Packing list", ...packing.map((p) => `- ${p.done ? "☑️" : "☐"} ${packLabel(p, trip, "en")} [${p.id}]`), "");
   const journal = trip.days.flatMap((d, i) => (trip.journal?.[d.id] ? [`- Day ${i + 1}: ${trip.journal[d.id].note.replace(/\s+/g, " ")}`] : []));
@@ -451,10 +485,15 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
     if (!tl.entries.length) lines.push("(empty)");
     tl.entries.forEach((e, n) => {
       const item = trip.items[e.itemId];
-      if (e.fromId && e.legMin != null) {
-        const leg = getLeg(trip, e.fromId, e.itemId);
-        lines.push(`   ↓ ${MODE_LABEL[leg.mode]} ${formatDuration(e.legMin)}${e.legEstimated ? " (estimate)" : ""}${e.exitMin ? ` · after ${e.exitMin} min to leave the airport` : ""}`);
-        const from = trip.items[e.fromId];
+      // One way in for each part of the group that comes from somewhere else.
+      for (const way of waysOf({ entries: [e] })) {
+        if (!way.fromId || way.legMin == null) continue;
+        const leg = getLeg(trip, way.fromId, e.itemId);
+        const names = e.ways ? whoText(trip, way.who) : undefined;
+        const from = trip.items[way.fromId];
+        lines.push(
+          `   ↓ ${names ? `${names} from ${from?.title}: ` : ""}${MODE_LABEL[leg.mode]} ${formatDuration(way.legMin)}${way.legEstimated ? " (estimate)" : ""}${way.exitMin ? ` · after ${way.exitMin} min to leave the airport` : ""}`,
+        );
         const rides = from && freshRoute(trip, from, item);
         if (rides?.transit?.length) {
           lines.push(
@@ -464,7 +503,7 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
         }
       }
       lines.push(
-        `${n + 1}. ${itemIcon(item)} ${item.title} [${item.id}] ${e.fixed ? "🔒" : "~"}${formatHm(e.start)}–${endText(e)} · ${ITEM_TYPE_LABEL[item.type]} · ${itemLine(item)}`,
+        `${n + 1}. ${itemIcon(item)} ${item.title} [${item.id}] ${e.fixed ? "🔒" : "~"}${formatHm(e.start)}–${endText(e)} · ${ITEM_TYPE_LABEL[item.type]} · ${itemLine(trip, item)}`,
       );
       for (const issue of [...e.issues, ...(diveWarnings.get(item.id) ?? [])]) {
         lines.push(`   ${issue.level === "warn" ? "⚠️" : "ℹ️"} ${issue.message}`);
@@ -499,7 +538,7 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
   for (const id of trip.ideas) {
     const item = trip.items[id];
     if (item)
-      lines.push(`- ${itemIcon(item)} ${item.title} [${item.id}] · ${ITEM_TYPE_LABEL[item.type]} · ${itemLine(item)}`);
+      lines.push(`- ${itemIcon(item)} ${item.title} [${item.id}] · ${ITEM_TYPE_LABEL[item.type]} · ${itemLine(trip, item)}`);
   }
   return lines.join("\n");
 }
@@ -619,6 +658,11 @@ const cardFields = {
     .describe('Fixed start time (HH:MM). Omit to flow after the previous card; "" removes a fixed time.'),
   duration_min: z.number().int().min(0).max(1440).optional(),
   notes: z.string().max(2000).optional(),
+  who: z
+    .array(z.string().max(40))
+    .max(20)
+    .optional()
+    .describe("When the group splits up: the travellers taking part (names from update_trip travellers). Leave out for everybody; [] makes it everybody's again. Not for stays and rentals"),
   dive: z
     .object({
       dives: z.number().int().min(1).max(5),
@@ -658,6 +702,9 @@ const cardFields = {
   stay_nights: z.number().int().min(1).max(60).optional(),
   stay_check_in: hhmm.optional().describe("Stays: earliest check-in time"),
   stay_check_out: hhmm.optional().describe("Stays: latest check-out time"),
+  stay_phone: z.string().max(40).optional().describe('Stays: reception\'s phone, for the emergency card; "" clears it'),
+  stay_local_name: z.string().max(160).optional().describe("Stays: its name in the local language and script, to show to a driver"),
+  stay_local_address: z.string().max(300).optional().describe("Stays: its address in the local language and script"),
   rental: z
     .object({
       vehicle: z.enum(RENTAL_VEHICLES as [RentalVehicle, ...RentalVehicle[]]),
@@ -713,6 +760,7 @@ const cardFields = {
         .max(60)
         .optional()
         .describe('Still to pay at the place itself, with the currency: "600 MXN" (a cenote entrance, a park fee); "" clears it'),
+      shared_by_all: z.boolean().optional().describe("Everybody shares the price although only some take part (who)"),
       cash: z.boolean().optional().describe("The place takes only cash for on_site"),
       book_by: isoDayOrEmpty
         .optional()
@@ -765,6 +813,12 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
   if (a.start_time !== undefined) item.startTime = a.start_time || undefined;
   if (a.duration_min !== undefined) item.durationMin = a.duration_min;
   if (a.notes !== undefined) item.notes = a.notes || undefined;
+  if (a.who) {
+    if (a.who.length && !splitType(item.type)) throw new HttpError(400, "Stays and rentals are always for everybody.");
+    const ids = new Set(a.who.map((name) => travellerId(trip, name)));
+    // Everybody named one by one is still everybody.
+    item.who = ids.size && ids.size < travellersOf(trip).length ? [...ids] : undefined;
+  }
   // Nested details change field by field: what is left out stays, "" clears a text.
   const keep = <T>(given: T | undefined, old: T | undefined) => (given === undefined ? old : given);
   const keepText = (given: string | undefined, old: string | undefined) => (given === undefined ? old : given.trim() || undefined);
@@ -804,12 +858,18 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
       if (item.durationMin < 0) throw new HttpError(400, "It arrives before it leaves – set arrival_next_day.");
     }
   } else if (item.type === "transport" && !item.transport) item.transport = { kind: "other" };
-  if (a.stay_nights || a.stay_check_in || a.stay_check_out) {
+  const local = [a.stay_phone, a.stay_local_name, a.stay_local_address];
+  if (local.some((v) => v !== undefined) && item.type !== "stay") throw new HttpError(400, "stay_phone and stay_local_… are for cards of type stay.");
+  if (a.stay_phone && !PHONE_NUMBER.test(a.stay_phone.trim())) throw new HttpError(400, `Not a phone number: "${a.stay_phone}".`);
+  if (a.stay_nights || a.stay_check_in || a.stay_check_out || local.some((v) => v !== undefined)) {
     item.stay = {
       ...item.stay,
       nights: a.stay_nights ?? item.stay?.nights ?? 1,
       checkIn: a.stay_check_in ?? item.stay?.checkIn,
       checkOut: a.stay_check_out ?? item.stay?.checkOut,
+      phone: keepText(a.stay_phone, item.stay?.phone),
+      localName: keepText(a.stay_local_name, item.stay?.localName),
+      localAddress: keepText(a.stay_local_address, item.stay?.localAddress),
     };
   } else if (item.type === "stay" && !item.stay) item.stay = { nights: 1 };
   if (a.rental) {
@@ -847,7 +907,7 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
     item.tour = stops.length ? { stops } : undefined;
   }
   if (a.booking) {
-    const { on_site, book_by, no_reference, part_of, paid_by, ...rest } = a.booking;
+    const { on_site, book_by, no_reference, part_of, paid_by, shared_by_all, ...rest } = a.booking;
     if (part_of) {
       if (!bookingChoices(trip, item.id).some((i) => i.id === part_of)) {
         throw new HttpError(400, `part_of ${part_of}: not a card with a booking of its own (or other cards are part of this one).`);
@@ -859,6 +919,7 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
     }
     if (paid_by !== undefined) item.booking.paidBy = paid_by ? travellerId(trip, paid_by) : undefined;
     if (no_reference !== undefined) item.booking.noReference = no_reference || undefined;
+    if (shared_by_all !== undefined) item.booking.sharedByAll = shared_by_all || undefined;
     if (on_site !== undefined) item.booking.onSite = on_site || undefined;
     if (book_by !== undefined) item.booking.bookBy = book_by || undefined;
   }
@@ -959,7 +1020,7 @@ server.registerTool(
     const where = day >= 0 ? `day ${day + 1}` : "Ideas";
     return [
       `${itemIcon(item)} ${item.title} [${item.id}] · ${where} · ${ITEM_TYPE_LABEL[item.type]}${item.startTime ? ` · starts ${item.startTime}` : ""}${item.durationMin ? ` · ${formatDuration(item.durationMin)}` : ""}`,
-      itemLine(item, true),
+      itemLine(trip, item, true),
       "",
       item.notes ? `Notes:\n${item.notes}` : "No notes.",
     ].join("\n");
@@ -1401,7 +1462,7 @@ server.registerTool(
       const from = requireItem(t, a.from_item_id);
       const to = requireItem(t, a.to_item_id);
       // Only legs the plan has: one between other cards would be saved and never shown.
-      const legs = computeTripTimeline(t).flatMap((tl) => [...tl.entries, ...(tl.back ? [tl.back] : [])]).filter((e) => e.fromId === from.id);
+      const legs = computeTripTimeline(t).flatMap((tl) => waysOf(tl)).filter((way) => way.fromId === from.id);
       if (!legs.some((e) => e.itemId === to.id)) {
         const next = [...new Set(legs.map((e) => e.itemId))].map((id) => `"${t.items[id].title}" [${id}]`).join(" or ");
         throw new HttpError(
@@ -1503,6 +1564,9 @@ server.registerTool(
     const dayIndex = a.day - 1;
     const day = trip.days[dayIndex];
     if (!day) throw new HttpError(400, `Day ${a.day} does not exist.`);
+    if (isSplitDay(computeTripTimeline(trip)[dayIndex])) {
+      return "The group splits up on that day, so there is no single fastest order. Use the times and ways per person in get_trip and decide with the user.";
+    }
     const items = day.itemIds.map((id) => trip.items[id]).filter(Boolean);
     const located = items.filter((i) => i.location);
     if (located.length < 2) return "Need at least two cards with a location on that day.";
@@ -1660,6 +1724,79 @@ server.registerTool(
       return next;
     });
     return summary;
+  }),
+);
+
+const contactShape = z.object({
+  name: z.string().min(1).max(120),
+  phone: z.string().regex(PHONE_NUMBER, "Use a phone number that can be dialled"),
+  address: z.string().max(300).optional(),
+  note: z.string().max(300).optional(),
+});
+const readPages = z.array(z.object({ title: z.string().max(200), url: z.string().url().regex(/^https?:/i, "Use a web address") })).min(1).max(10);
+
+server.registerTool(
+  "save_emergency",
+  {
+    title: "Save emergency card",
+    description: `Saves what the phone's emergency card shows without internet. What is left out stays as it was. Never put medicines, allergies, illnesses or relatives here. How to fill it in:\n${EMERGENCY_RESEARCH_GUIDE}`,
+    inputSchema: {
+      trip_id: tripId,
+      countries: z
+        .array(
+          z.object({
+            code: z.enum(COUNTRY_CODES as [string, ...string[]]).describe("ISO 3166-1 alpha-2"),
+            numbers: z
+              .array(z.object({ kind: z.enum(EMERGENCY_KINDS), phone: z.string().regex(PHONE_NUMBER, "Use a phone number that can be dialled"), note: z.string().max(120).optional() }))
+              .min(1)
+              .max(10)
+              .describe("One per kind; general = one number for everything"),
+            embassies: z.array(contactShape).max(5).optional().describe("Of the travellers' passports, nearest first, with the emergency phone"),
+            driver: z.object({ local: z.string().min(1).max(200), meaning: z.string().min(1).max(200) }).optional().describe("'Please take me to this address' in the local language, and its meaning in the user's"),
+            sources: readPages.describe("The official pages you read these numbers on"),
+          }),
+        )
+        .max(15)
+        .optional(),
+      diving: z
+        .object({ hotline: contactShape.optional(), chamber: contactShape.optional(), sources: readPages })
+        .optional(),
+      insurance: z
+        .array(
+          z.object({
+            traveller: z.string().max(40).optional().describe("A name from update_trip travellers; leave out when the trip names nobody"),
+            insurer: z.string().max(120).optional(),
+            policy: z.string().max(80).optional(),
+            phone: z.string().regex(PHONE_NUMBER, "Use a phone number that can be dialled").optional().describe("The insurer's 24-hour line"),
+          }),
+        )
+        .max(20)
+        .optional()
+        .describe("Only what the user or their documents say"),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  },
+  tool(async (a) => {
+    if (!a.countries?.length && !a.diving && !a.insurance?.length) throw new HttpError(400, "Nothing to save: give countries, diving or insurance.");
+    const checkedAt = new Date().toISOString();
+    const trip = await updateTrip(a.trip_id, (t) => {
+      const next: TripEmergency = { ...t.emergency };
+      for (const { code, ...c } of a.countries ?? []) {
+        const before = next.countries?.[code];
+        next.countries = { ...next.countries, [code]: { ...c, code, embassies: c.embassies ?? before?.embassies, driver: c.driver ?? before?.driver, checkedAt } };
+      }
+      if (a.diving) {
+        const { hotline, chamber, sources } = a.diving;
+        next.diving = { hotline: hotline ?? next.diving?.hotline, chamber: chamber ?? next.diving?.chamber, sources, checkedAt };
+      }
+      for (const { traveller, ...i } of a.insurance ?? []) {
+        if (!traveller && travellersOf(t).length) throw new HttpError(400, "Say whose insurance it is (traveller).");
+        const id = traveller ? travellerId(t, traveller) : SOLO;
+        next.insurance = { ...next.insurance, [id]: { ...next.insurance?.[id], ...i } };
+      }
+      return { ...t, emergency: next };
+    });
+    return ["Saved.", ...emergencyLines(trip)].join("\n").trim();
   }),
 );
 

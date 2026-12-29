@@ -1,5 +1,7 @@
 import type { Budget, Spending } from "./money";
-import type { Booking, Expense, Traveller, Trip } from "./types";
+import { participantsOf } from "./participants";
+import { bookingParts } from "./sharedBooking";
+import type { Booking, Expense, Item, Traveller, Trip } from "./types";
 
 /** One person's side of the shared costs, in the budget's currency. */
 export interface Balance {
@@ -53,7 +55,7 @@ export function tripSplit(trip: Trip, budget: Budget, spending: Spending): Split
     for (const id of among) sums.get(id)!.share += amount / among.length;
   };
   for (const line of budget.lines) {
-    if (line.paid && line.converted) pay(line.converted, line.item.booking?.paidBy, undefined);
+    if (line.paid && line.converted) pay(line.converted, line.item.booking?.paidBy, sharersOf(trip, line.item));
   }
   for (const { expense, converted } of [...spending.lines, ...spending.settlements]) {
     if (converted) pay(converted, expense.paidBy, expense.sharedBy);
@@ -63,6 +65,13 @@ export function tripSplit(trip: Trip, budget: Budget, spending: Spending): Split
     return { traveller, paid, share, balance: paid - share };
   });
   return { balances, transfers: settle(balances), unassigned };
+}
+
+/** Whom a booking was for: those who take part in its cards; undefined for everybody, also when it says so. */
+function sharersOf(trip: Trip, item: Item): string[] | undefined {
+  if (item.booking?.sharedByAll) return undefined;
+  const each = [item, ...bookingParts(trip, item.id)].map((card) => participantsOf(trip, card));
+  return each.some((who) => !who) ? undefined : [...new Set(each.flatMap((who) => who ?? []))];
 }
 
 function settle(balances: Balance[]): Transfer[] {
@@ -84,8 +93,9 @@ function settle(balances: Balance[]): Transfer[] {
 export function isTravellerUsed(trip: Trip, id: string): boolean {
   return (
     trip.budget?.mainPayer === id ||
+    !!trip.emergency?.insurance?.[id] ||
     Object.values(trip.expenses ?? {}).some((e: Expense) => e.paidBy === id || e.sharedBy?.includes(id)) ||
-    Object.values(trip.items).some((i) => (i.booking as Booking | undefined)?.paidBy === id)
+    Object.values(trip.items).some((i) => (i.booking as Booking | undefined)?.paidBy === id || i.who?.includes(id))
   );
 }
 

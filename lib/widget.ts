@@ -1,5 +1,6 @@
 import { translator, type Lang } from "./i18n";
 import { navigationUrl, tripDayLabel } from "./itinerary";
+import { waysOf, whoText } from "./participants";
 import { wallTime } from "./reminders";
 import { formatHm, isoDate } from "./time";
 import { beThereBy, computeTripTimeline, getLeg } from "./timeline";
@@ -43,14 +44,15 @@ export function widgetStops(trips: Trip[], lang: Lang = "en", now = new Date()):
         const by = beThereBy(item) !== undefined ? beThereBy(item)! + (entry.shift ?? 0) : entry.start;
         const at = wallTime(isoDate(day.date), by, item.location?.timeZone).getTime();
         if (at + LATE_MS <= now.getTime()) continue;
-        const travel = Math.round(entry.legMin ?? 0);
+        // When the group comes from different places: the longest way, so nobody leaves too late.
+        const travel = Math.round(Math.max(...waysOf({ entries: [entry] }).map((w) => w.legMin ?? 0)));
         const place = item.meeting?.place ?? headsFor(item)?.address;
         stops.push({
           at,
           tripId: trip.id,
           day: day.dayIndex,
           until: at + LATE_MS,
-          title: `${itemIcon(item)} ${item.title}`,
+          title: `${itemIcon(item)} ${item.title}${entry.who ? ` (${whoText(trip, entry.who)})` : ""}`,
           when: `${tripDayLabel(trip, day.dayIndex, lang)} · ${entry.fixed || item.meeting?.time ? "" : "~"}${formatHm(by)}`,
           detail: [travel > 0 && t("reminders.leaveBy", { time: formatHm((entry.due ?? by) - travel) }), place].filter(Boolean).join(" · "),
           navigate: navigationUrl(item, entry.fromId ? getLeg(trip, entry.fromId, item.id)?.mode : undefined),

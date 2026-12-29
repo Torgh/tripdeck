@@ -28,6 +28,7 @@ export function TripMap({
   onMarkerClick,
   onlyItemIds,
   staticView = false,
+  person,
 }: {
   trip: Trip;
   /** null for every day and the Ideas; else a day id or a list of them (IDEAS for the Ideas). */
@@ -38,11 +39,13 @@ export function TripMap({
   onlyItemIds?: Set<string>;
   /** A still picture for printing: no controls, no gestures, no animation. */
   staticView?: boolean;
+  /** Only what this traveller takes part in. */
+  person?: string;
 }) {
   const config = useConfig();
   const theme = useTheme();
-  const layers = useMemo(() => buildLayers(trip, days, onlyItemIds), [trip, days, onlyItemIds]);
-  const fitKey = `${typeof days === "string" ? days : days?.join(",")}|${layers.markers.length}`;
+  const layers = useMemo(() => buildLayers(trip, days, onlyItemIds, person), [trip, days, onlyItemIds, person]);
+  const fitKey = `${typeof days === "string" ? days : days?.join(",")}|${layers.markers.length}|${person ?? ""}`;
   // Before the first card has a place: the region the trip goes to, not the whole world.
   const area = useDestination(trip);
   const highlight = highlightId ? trip.items[highlightId]?.location : undefined;

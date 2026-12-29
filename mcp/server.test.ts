@@ -78,6 +78,7 @@ describe.skipIf(!bun)("MCP server", () => {
         "remove_item",
         "reorder_day",
         "save_dive_prep",
+        "save_emergency",
         "save_entry_check",
         "search_places",
         "set_cover",
@@ -691,7 +692,7 @@ describe.skipIf(!bun)("MCP server", () => {
       "remove_expense",
       "remove_item",
       "save_dive_prep",
-      "save_entry_check",
+      "save_emergency", "save_entry_check",
       "set_cover",
       "set_outline",
       "update_item",
@@ -735,6 +736,47 @@ describe.skipIf(!bun)("MCP server", () => {
     expect(last).toMatchObject({ isError: true, text: expect.stringContaining('No way starts at "C"') });
     expect(await ok("set_leg", { trip_id: tripId, from_item_id: a, to_item_id: b, mode: "FERRY", minutes: 33 })).toContain("33 min");
     expect(await ok("get_trip", { trip_id: tripId })).toContain("33");
+  });
+
+  it("splits a day between travellers named on the cards", async () => {
+    const tripId = idIn(await ok("create_trip", { name: "Apart", destination: "Malta", start_date: "2027-03-01", days: 1 }), /trip_id ([\w-]+)/);
+    await ok("update_trip", { trip_id: tripId, travellers: ["Ala", "Tomek"] });
+    const add = async (title: string, lat: number, more: Record<string, unknown> = {}) =>
+      idIn(await ok("add_item", { trip_id: tripId, day: 1, title, lat, lng: 14.4, ...more }), /\[([\w-]+)\]/);
+    const yoga = await add("Yoga", 35.9, { who: ["Ala"], start_time: "09:00" });
+    const boat = await add("Boat", 35.95, { who: ["Tomek"], start_time: "08:00" });
+    const lunch = await add("Lunch", 35.92, { start_time: "13:00" });
+    const plan = await ok("get_trip", { trip_id: tripId });
+    expect(plan).toMatch(/Yoga .*only Ala/);
+    expect(plan).toContain("Ala from Yoga:");
+    expect(plan).toContain("Tomek from Boat:");
+    // Both ways to lunch are legs of the plan; there is none between the two halves.
+    await ok("set_leg", { trip_id: tripId, from_item_id: yoga, to_item_id: lunch, mode: "WALK" });
+    await ok("set_leg", { trip_id: tripId, from_item_id: boat, to_item_id: lunch, mode: "FERRY", minutes: 25 });
+    expect((await call("set_leg", { trip_id: tripId, from_item_id: yoga, to_item_id: boat, mode: "WALK" })).isError).toBe(true);
+    expect(await ok("optimize_day", { trip_id: tripId, day: 1 })).toContain("splits up");
+    expect(await call("update_item", { trip_id: tripId, item_id: lunch, who: ["Nobody"] })).toMatchObject({ isError: true });
+    await ok("update_item", { trip_id: tripId, item_id: yoga, who: [] });
+    expect(await ok("get_item", { trip_id: tripId, item_id: yoga })).not.toContain("only");
+  });
+
+  it("saves the emergency card with its sources, and keeps a policy's number to itself", async () => {
+    const tripId = idIn(await ok("create_trip", { name: "Safe", destination: "Thailand", start_date: "2027-03-01", days: 2 }), /trip_id ([\w-]+)/);
+    const hotel = idIn(await ok("add_item", { trip_id: tripId, day: 1, title: "Hotel", type: "stay", stay_phone: "+66 2 000 0000" }), /\[([\w-]+)\]/);
+    const country = { code: "TH", numbers: [{ kind: "ambulance", phone: "1669" }], sources: [{ title: "Ministry", url: "https://example.org/a" }] };
+    const saved = await ok("save_emergency", { trip_id: tripId, countries: [country], insurance: [{ policy: "SECRET-1" }] });
+    expect(saved).toContain("ambulance 1669");
+    expect(saved).toContain("policy saved");
+    const plan = await ok("get_trip", { trip_id: tripId });
+    expect(plan).toContain("Embassy in Thailand: missing");
+    expect(plan).not.toContain("SECRET-1");
+    const refused = async (args: Record<string, unknown>) => expect((await call("save_emergency", { trip_id: tripId, ...args })).isError).toBe(true);
+    await refused({ countries: [{ ...country, sources: [] }] });
+    await refused({ countries: [{ ...country, numbers: [{ kind: "police", phone: "javascript:alert(1)" }] }] });
+    await refused({});
+    // The rest of the stay is kept when one field changes.
+    await ok("update_item", { trip_id: tripId, item_id: hotel, stay_local_name: "โรงแรม" });
+    expect(await ok("get_item", { trip_id: tripId, item_id: hotel })).toMatch(/\+66 2 000 0000.*โรงแรม/);
   });
 
   it("refuses dates and times that do not exist, and calls that change nothing", async () => {

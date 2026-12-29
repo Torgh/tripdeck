@@ -19,6 +19,7 @@ import type { ContainerId, Trip } from "@/lib/types";
 import { AskClaudeDialog } from "./AskClaudeDialog";
 import { OfflineMapDialog } from "./OfflineMapDialog";
 import { PhoneJournal } from "./PhoneJournal";
+import { EmergencyCard } from "./EmergencyCard";
 import { ExpenseDialog } from "@/components/ExpenseForm";
 
 export type Dialog =
@@ -31,7 +32,7 @@ export type Dialog =
   | { kind: "ask"; day?: number; question?: string }
   /** A new one, or `id` to change. */
   | { kind: "expense"; day?: number; id?: string }
-  | { kind: "settings" | "todo" | "entry" | "climate" | "summary" | "outline" | "share" | "packing" | "offlineMap" | "find" };
+  | { kind: "settings" | "todo" | "entry" | "emergency" | "climate" | "summary" | "outline" | "share" | "packing" | "offlineMap" | "find" };
 
 /**
  * The desktop app's own dialogs (components/), full screen on the phone (dialogs.css). In-app AI needs
@@ -41,6 +42,7 @@ export function TripDialogs({
   dialog,
   trip,
   timelines,
+  now,
   budget,
   todos,
   warnings,
@@ -52,6 +54,7 @@ export function TripDialogs({
   dialog: Dialog;
   trip: Trip;
   timelines: DayTimeline[];
+  now: Date;
   budget?: Budget;
   todos: Todo[];
   warnings: DayWarning[];
@@ -81,6 +84,8 @@ export function TripDialogs({
       return <ExpenseDialog trip={trip} currency={budget?.currency ?? "EUR"} day={dialog.day} expenseId={dialog.id} onClose={close} />;
     case "entry":
       return <EntryDialog trip={trip} onClose={close} />;
+    case "emergency":
+      return <EmergencyCard trip={trip} now={now} onClose={close} />;
     case "outline":
       return <OutlineDialog trip={trip} onClose={close} />;
     case "share":
