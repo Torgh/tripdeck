@@ -15,6 +15,9 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { auditTrip, type AuditLevel } from "../lib/audit";
 import { computeClockNotes, mergeIssues } from "../lib/clock";
+import { baggageChecks } from "../lib/baggage";
+import { sortedLog, thinProfile } from "../lib/diveLog";
+import { prepBasis, prepChanges } from "../lib/divePrep";
 import { computeDiveWarnings } from "../lib/diveSafety";
 import { EMERGENCY_RESEARCH_GUIDE, emergencyParts, insured, numbersOf, PHONE_NUMBER, SOLO, staysOf } from "../lib/emergency";
 import { isSplitDay, participantsOf, splitType, waysOf, whoText } from "../lib/participants";
@@ -58,6 +61,7 @@ import {
   elevation,
   mapsProvider,
   nearbyPlaces,
+  placeDetails,
   OSM_CATEGORIES,
   routeMatrix,
   searchPlaces,
@@ -71,7 +75,7 @@ import { ideasByStop, outlineFit, outlineLine, outlineStop, setOutline } from ".
 import { nightsOf } from "../lib/stays";
 import { dayDate, daysBetween, formatDayLabel, formatDuration, formatHm, isoDate, parseHm } from "../lib/time";
 import { computeTripTimeline, durationOf, endText, findBase, freshRoute, getLeg, manualLegMinutes } from "../lib/timeline";
-import { todoLabel, tripTodos } from "../lib/todo";
+import { ownTasks, todoLabel, tripTodos } from "../lib/todo";
 import { transitStepLine } from "../lib/transit";
 import * as ops from "../lib/tripOps";
 import {
@@ -96,15 +100,18 @@ import {
   ROUTABLE_MODES,
   EMERGENCY_KINDS,
   type ContainerId,
+  type DiveLogEntry,
   type EmergencyContact,
   type Expense,
   type ExpenseKind,
   type Item,
   type LatLng,
   type Location,
+  type PackItem,
   type RentalVehicle,
   type TourStop,
   type TripEmergency,
+  type TripTask,
   type Trip, type TripCover, type PackGroup } from "../lib/types";
 import { coverProblem, MAX_DRAWING } from "../lib/tripCover";
 import { bookingChoices } from "../lib/sharedBooking";
@@ -136,7 +143,8 @@ How to work:
 - Rentals: one card of type rental on the pick-up day. Flights, ferries, trains: one transport card with its arrival place and local times; no extra leg is needed.
 - Public transport: suggest set_leg TRANSIT from airports and stations; get_trip then lists the lines. If nothing runs at that time, suggest a car.
 - audit_trip checks the whole plan: run it when asked to check or tidy a trip, or before departure, then fix what the user agrees to.
-- With DiveDeck's tools: prepare each dive card there and save the verdict with save_dive_prep.
+- With DiveDeck's tools: prepare each dive card there and save the verdict with save_dive_prep; after the dive save_dive_log.
+- Things to do that no card covers go in update_tasks; weights and whose bag in update_packing, each airline's limit in transport.bag_kg.
 - Answer in the user's language. Keep card titles short. The app itself is in English, Polish or Spanish.`;
 
 const server = new McpServer({ name: "tripdeck", title: "TripDeck", version: "0.3.0" }, { instructions: INSTRUCTIONS });
@@ -227,6 +235,8 @@ function haversineKm(a: LatLng, b: LatLng): number {
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
+const taskLine = (task: TripTask) => `- ${task.done ? "☑️" : "☐"} ${task.title}${task.due ? ` (by ${task.due})` : ""}${task.diveDeck ? " · from DiveDeck" : ""} [${task.id}]`;
+
 /** How much of a card's notes get_trip shows; get_item shows them whole. */
 const NOTES_PREVIEW = 200;
 
@@ -239,6 +249,11 @@ function itemLine(trip: Trip, item: Item, fullNotes = false): string {
       `${item.dive.dives} dive(s)${item.dive.maxDepthM ? `, max ${item.dive.maxDepthM} m` : ""}, ${diveGas(item.dive)}${item.dive.site ? `, site ${item.dive.site}` : ""}${item.dive.center ? `, with ${item.dive.center}` : ""}`,
     );
     const prep = item.dive.prep;
+    if (item.dive.siteLocation) bits.push(`dive site at (${item.dive.siteLocation.lat.toFixed(5)}, ${item.dive.siteLocation.lng.toFixed(5)})`);
+    if (item.dive.log?.length) bits.push(`dived: ${sortedLog(item.dive.log).map((d) => `${d.start ? `${d.start} ` : ""}${d.maxDepthM} m, ${d.durationMin} min`).join(" / ")}`);
+    if (item.dive.endedAt) bits.push(`really ended ${item.dive.endedAt}`);
+    const changed = prepChanges(trip, item);
+    if (changed.length) bits.push(`⚠️ prepared for an older plan (changed: ${changed.join(", ")})`);
     if (prep) bits.push(`dive prep: ${DIVE_PREP_LABEL[prep.status].toLowerCase()} – ${prep.summary}${prep.url ? ` (${prep.url})` : ""}${prep.details ? " · full text saved" : " · no full text (details) yet"}`);
   }
   if (item.transport) {
@@ -246,6 +261,10 @@ function itemLine(trip: Trip, item: Item, fullNotes = false): string {
     bits.push(
       `${item.transport.kind}${item.transport.number ? ` ${item.transport.number}` : ""}${item.transport.from || item.transport.to ? ` ${item.transport.from ?? "?"} → ${item.transport.to ?? "?"}` : ""}${to ? ` · arrives at ${to.address ?? ""} (${to.lat.toFixed(5)}, ${to.lng.toFixed(5)})` : ""}`,
     );
+  }
+  if (item.startUnsure && item.startTime) bits.push("⚠️ start time not confirmed yet");
+  if (item.transport?.bagKg || item.transport?.cabinKg) {
+    bits.push(`baggage per person: ${[item.transport.bagKg && `${item.transport.bagKg} kg`, item.transport.cabinKg && `cabin ${item.transport.cabinKg} kg`].filter(Boolean).join(" + ")}`);
   }
   if (item.meeting) {
     const at = item.meeting.location;
@@ -426,6 +445,20 @@ function datesLine(trip: Trip): string {
   return `${trip.startDate} → ${isoDate(dayDate(trip.startDate, trip.days.length - 1))} (${days})`;
 }
 
+/** " · 0.9 kg · cabin bag · Ala". */
+function packBits(trip: Trip, p: PackItem): string {
+  const bits = [p.weightG && `${p.weightG / 1000} kg`, p.cabin && "cabin bag", p.who && trip.travellers?.[p.who]?.name];
+  return bits.filter(Boolean).map((b) => ` · ${b}`).join("");
+}
+
+/** The bags against each journey's limit. */
+function bagLines(trip: Trip): string[] {
+  return baggageChecks(trip).map(
+    (c) =>
+      `${c.overG ? "⚠️" : "✅"} ${c.item.title}: ${c.who ? `${trip.travellers?.[c.who]?.name}, ` : ""}${c.bag === "hold" ? "checked" : "cabin"} ${(c.g / 1000).toFixed(1)} of ${c.limitG / 1000} kg${c.overG ? ` – ${(c.overG / 1000).toFixed(1)} kg too heavy` : ""}`,
+  );
+}
+
 /** Asks Claude for the picture; the app itself cannot draw one. */
 const NO_COVER =
   "No picture yet, only the logo. When the user asks you to create or change this trip, also draw one with set_cover, without asking; not when they only ask a question.";
@@ -454,14 +487,16 @@ function renderTrip(trip: Trip, budget?: Budget, spending?: Spending): string {
   }
   lines.push(...outlineLines(trip));
   const todos = tripTodos(trip);
-  if (todos.length) lines.push("## To sort out", ...todos.map((t) => `- ${todoLabel(t)}`), "");
+  if (todos.length) lines.push("## To sort out", ...todos.map((t) => `- ${todoLabel(t)}${t.kind === "task" ? ` [${t.task.id}]` : ""}`), "");
+  const finished = ownTasks(trip).filter((task) => task.done);
+  if (finished.length) lines.push("## Own to-dos done", ...finished.map(taskLine), "");
   if (budget) lines.push(...budgetLines(budget));
   if (spending) lines.push(...spendingLines(spending));
   if (budget && spending) lines.push(...splitLines(trip, budget, spending));
   lines.push(...entryLines(trip));
   lines.push(...emergencyLines(trip));
   const packing = Object.values(trip.packing ?? {});
-  if (packing.length) lines.push("## Packing list", ...packing.map((p) => `- ${p.done ? "☑️" : "☐"} ${packLabel(p, trip, "en")} [${p.id}]`), "");
+  if (packing.length) lines.push("## Packing list", ...packing.map((p) => `- ${p.done ? "☑️" : "☐"} ${packLabel(p, trip, "en")}${packBits(trip, p)} [${p.id}]`), ...bagLines(trip), "");
   const journal = trip.days.flatMap((d, i) => (trip.journal?.[d.id] ? [`- Day ${i + 1}: ${trip.journal[d.id].note.replace(/\s+/g, " ")}`] : []));
   if (journal.length) lines.push("## Journal", ...journal, "");
   const nights = nightsOf(trip);
@@ -603,6 +638,13 @@ function changesSomething(fields: Record<string, unknown>): boolean {
   );
 }
 
+/** A sign-in that has run out is renewed in the app, which may not be running. */
+function whereToFix(err: unknown): string {
+  if (!(err instanceof HttpError) || err.code !== "cloudExpired") return "";
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  return ` The user does it at http://localhost:3000/settings (Google Drive › Reconnect). If that page does not open, TripDeck is not running: start it with "bun run dev" in ${root}.`;
+}
+
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 
 /**
@@ -615,7 +657,7 @@ function tool<A>(fn: (args: A) => Promise<string>) {
     try {
       return text(stale(await fn(args)));
     } catch (err) {
-      return { ...text(stale(`Error: ${(err as Error).message}`)), isError: true };
+      return { ...text(stale(`Error: ${(err as Error).message}${whereToFix(err)}`)), isError: true };
     }
   };
 }
@@ -653,9 +695,18 @@ const cardFields = {
     .describe('Find the location by name, e.g. "Blue Grotto, Malta". The best match sets the coordinates.'),
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
+  place_id: z
+    .string()
+    .max(300)
+    .optional()
+    .describe("The exact place from search_places or nearby_places ([place_id …]), instead of place_query"),
   start_time: hhmmOrEmpty
     .optional()
     .describe('Fixed start time (HH:MM). Omit to flow after the previous card; "" removes a fixed time.'),
+  start_unsure: z
+    .boolean()
+    .optional()
+    .describe("The start time is only a guess until the operator confirms it: To sort out lists it. false once it is confirmed"),
   duration_min: z.number().int().min(0).max(1440).optional(),
   notes: z.string().max(2000).optional(),
   who: z
@@ -670,7 +721,12 @@ const cardFields = {
       gas: z.enum(["air", "nitrox", "trimix"]).optional().describe("The kind of gas; the exact mix goes in mix"),
       mix: z.string().max(40).optional().describe('The mix once known: "EAN32", "Tx 18/45". "" removes it.'),
       site: z.string().max(120).optional(),
+      site_place_query: z.string().max(200).optional().describe("Where the dive site itself is, found by name, when the card's place is the dive centre or pier"),
+      site_place_id: z.string().max(300).optional(),
+      site_lat: z.number().min(-90).max(90).optional().describe("With site_lng: the dive site's position. The map shows it and the waves are forecast there"),
+      site_lng: z.number().min(-180).max(180).optional(),
       center: z.string().max(120).optional(),
+      ended_at: hhmmOrEmpty.optional().describe("HH:MM the last dive really ended, once the diver says so: no-fly time counts from it"),
     })
     .optional(),
   transport: z
@@ -683,6 +739,9 @@ const cardFields = {
       number: z.string().max(40).optional(),
       airport_min: z.number().int().min(0).max(600).optional().describe("Flights: minutes to be at the airport before departure (120 when not set)"),
       exit_min: z.number().int().min(0).max(600).optional().describe("Flights: minutes from landing to leaving the airport – passports, bags (45 when not set)"),
+      bag_kg: z.number().min(0).max(200).optional().describe("Baggage limit per person, kg (checked, or everything on a boat); 0 clears it. The packing list is held against it"),
+      cabin_kg: z.number().min(0).max(200).optional().describe("Cabin bag limit per person, kg; 0 clears it"),
+      to_place_id: z.string().max(300).optional().describe("Where it arrives, by a place_id from search_places"),
       to_place_query: z
         .string()
         .max(200)
@@ -719,6 +778,7 @@ const cardFields = {
       time: hhmmOrEmpty.optional(),
       place: z.string().max(120).optional().describe('Its name or how to find it: "Dive centre", "in front of the church"'),
       place_query: z.string().max(200).optional().describe("Find it by name, for the route and navigation"),
+      place_id: z.string().max(300).optional().describe("By a place_id from search_places"),
       lat: z.number().min(-90).max(90).optional(),
       lng: z.number().min(-180).max(180).optional(),
     })
@@ -791,13 +851,29 @@ function travellerId(trip: Trip, name: string): string {
 
 type CardArgs = { [K in keyof typeof cardFields]?: z.infer<(typeof cardFields)[K]> };
 
+/** What the search tools showed, so a place_id can be used whatever the maps source. */
+const shownPlaces = new Map<string, PlaceResult>();
+function remember(places: PlaceResult[]): PlaceResult[] {
+  for (const p of places) shownPlaces.set(p.placeId, p);
+  return places;
+}
+
+async function placeById(id: string): Promise<PlaceResult> {
+  const found = shownPlaces.get(id);
+  if (found) return found;
+  if (id.startsWith("osm:")) throw new HttpError(404, `Place ${id} is not known any more – search again, or give lat and lng.`);
+  return placeDetails(id);
+}
+
+const asLocation = (p: PlaceResult): Location => ({ lat: p.lat, lng: p.lng, address: p.address, placeId: p.placeId });
+
 /** Applies tool arguments to a card, resolving place_query to coordinates. */
 async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: Item; matched?: string }> {
   if ((a.lat == null) !== (a.lng == null)) throw new HttpError(400, "Give lat and lng together.");
   const item: Item = { ...base };
   let matched: string | undefined;
-  if (a.place_query) {
-    const [place] = await searchPlaces(a.place_query, { bias: tripCenter(trip), maxResults: 1 });
+  if (a.place_id || a.place_query) {
+    const [place] = a.place_id ? [await placeById(a.place_id)] : await searchPlaces(a.place_query!, { bias: tripCenter(trip), maxResults: 1 });
     if (!place)
       throw new HttpError(404, `No place found for "${a.place_query}". Try a more specific query or lat/lng.`);
     Object.assign(item, itemFieldsFromPlace(place));
@@ -811,6 +887,8 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
   if (a.title) item.title = a.title;
   if (a.type) item.type = a.type;
   if (a.start_time !== undefined) item.startTime = a.start_time || undefined;
+  if (a.start_unsure !== undefined) item.startUnsure = a.start_unsure || undefined;
+  if (!item.startTime) item.startUnsure = undefined;
   if (a.duration_min !== undefined) item.durationMin = a.duration_min;
   if (a.notes !== undefined) item.notes = a.notes || undefined;
   if (a.who) {
@@ -823,7 +901,18 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
   const keep = <T>(given: T | undefined, old: T | undefined) => (given === undefined ? old : given);
   const keepText = (given: string | undefined, old: string | undefined) => (given === undefined ? old : given.trim() || undefined);
   if (a.dive) {
+    if ((a.dive.site_lat == null) !== (a.dive.site_lng == null)) throw new HttpError(400, "Give site_lat and site_lng together.");
+    let siteLocation = item.dive?.siteLocation;
+    if (a.dive.site_place_id) siteLocation = asLocation(await placeById(a.dive.site_place_id));
+    else if (a.dive.site_place_query) {
+      const [place] = await searchPlaces(a.dive.site_place_query, { bias: item.location ?? tripCenter(trip), maxResults: 1 });
+      if (!place) throw new HttpError(404, `No place found for the dive site "${a.dive.site_place_query}".`);
+      siteLocation = asLocation(place);
+    } else if (a.dive.site_lat != null) siteLocation = { lat: a.dive.site_lat, lng: a.dive.site_lng! };
     item.dive = {
+      ...item.dive,
+      siteLocation,
+      endedAt: keepText(a.dive.ended_at, item.dive?.endedAt),
       dives: a.dive.dives,
       maxDepthM: keep(a.dive.max_depth_m, item.dive?.maxDepthM),
       gas: a.dive.gas ?? item.dive?.gas ?? "air",
@@ -835,9 +924,10 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
     };
   } else if (item.type === "dive" && !item.dive) item.dive = { dives: 2, gas: "air" };
   if (a.transport) {
-    const { to_place_query, to_lat, to_lng, arrival_time, arrival_next_day, airport_min, exit_min, ...details } = a.transport;
+    const { to_place_query, to_place_id, to_lat, to_lng, arrival_time, arrival_next_day, airport_min, exit_min, bag_kg, cabin_kg, ...details } = a.transport;
     let toLocation: Location | undefined = item.transport?.toLocation;
-    if (to_place_query) {
+    if (to_place_id) toLocation = asLocation(await placeById(to_place_id));
+    else if (to_place_query) {
       const [place] = await searchPlaces(to_place_query, { bias: tripCenter(trip), maxResults: 1 });
       if (!place) throw new HttpError(404, `No place found for arrival "${to_place_query}".`);
       toLocation = { lat: place.lat, lng: place.lng, address: place.address, placeId: place.placeId };
@@ -849,6 +939,8 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
       number: keepText(details.number, item.transport?.number),
       airportMin: keep(airport_min, item.transport?.airportMin),
       exitMin: keep(exit_min, item.transport?.exitMin),
+      bagKg: keep(bag_kg, item.transport?.bagKg) || undefined,
+      cabinKg: keep(cabin_kg, item.transport?.cabinKg) || undefined,
       toLocation,
     };
     if (arrival_time) {
@@ -885,7 +977,8 @@ async function applyCard(trip: Trip, base: Item, a: CardArgs): Promise<{ item: I
   else if (a.meeting) {
     const m = a.meeting;
     let location = item.meeting?.location;
-    if (m.place_query) {
+    if (m.place_id) location = asLocation(await placeById(m.place_id));
+    else if (m.place_query) {
       const [place] = await searchPlaces(m.place_query, { bias: item.location ?? tripCenter(trip), maxResults: 1 });
       if (!place) throw new HttpError(404, `No place found for the meeting point "${m.place_query}".`);
       location = { lat: place.lat, lng: place.lng, address: place.address, placeId: place.placeId };
@@ -1303,6 +1396,23 @@ server.registerTool(
   }),
 );
 
+/** Other cards of the same operator that still have the place this one just left: usually they move too. */
+function sameOperator(trip: Trip, before: Item, after: Item): string {
+  const old = before.meeting?.location ?? (before.meeting?.place ? undefined : before.location);
+  const oldPlace = before.meeting?.place?.trim().toLowerCase();
+  const now = after.meeting?.location ?? after.location;
+  const moved = (old && now && haversineKm(old, now) > 0.1) || (oldPlace && oldPlace !== after.meeting?.place?.trim().toLowerCase());
+  const operators = (i: Item) => [i.booking?.provider, i.dive?.center].flatMap((n) => (n?.trim() ? [n.trim().toLowerCase()] : []));
+  const mine = operators(after);
+  if (!moved || !mine.length) return "";
+  const others = Object.values(trip.items).filter((i) => {
+    if (i.id === after.id || !operators(i).some((o) => mine.includes(o))) return false;
+    const at = i.meeting?.location ?? i.location;
+    return (old && at && haversineKm(old, at) <= 0.1) || (!!oldPlace && i.meeting?.place?.trim().toLowerCase() === oldPlace);
+  });
+  return others.length ? `\nThe same operator still has the old place on: ${others.map((i) => `"${i.title}" [${i.id}]`).join(", ")}. Ask whether they change too.` : "";
+}
+
 /** Applies notes_edit and notes_append to a card's notes; refuses an edit that does not match exactly once. */
 function editNotes(notes: string, edits: { old: string; new: string }[], append?: string): string {
   let out = notes;
@@ -1360,7 +1470,7 @@ server.registerTool(
       const base = requireItem(t, a.item_id);
       const notes = notes_edit || notes_append ? editNotes(base.notes ?? "", notes_edit ?? [], notes_append) : a.notes;
       const { item, matched } = await applyCard(t, base, { ...a, notes });
-      summary = `Updated "${item.title}"${matched ? ` – now at ${matched}` : ""}.`;
+      summary = `Updated "${item.title}"${matched ? ` – now at ${matched}` : ""}.${sameOperator(t, base, item)}`;
       return { ...t, items: { ...t.items, [item.id]: item } };
     });
     return summary + effects;
@@ -1503,7 +1613,7 @@ server.registerTool(
       if (near && !near.location) note = `"${near.title}" has no location, so this searched around the whole trip.\n`;
       bias = near?.location ?? tripCenter(trip);
     }
-    const places = await searchPlaces(a.query, { bias, maxResults: 8 });
+    const places = remember(await searchPlaces(a.query, { bias, maxResults: 8 }));
     return note + (places.length ? places.map((p) => placeLine(p, bias)).join("\n") : "No places found.");
   }),
 );
@@ -1542,7 +1652,7 @@ server.registerTool(
         .filter(Boolean),
     );
     const places = (
-      await nearbyPlaces({ center, radiusM: a.radius_km * 1000, categories: a.categories, maxResults: 20 })
+      remember(await nearbyPlaces({ center, radiusM: a.radius_km * 1000, categories: a.categories, maxResults: 20 }))
     ).filter((p) => !existing.has(p.placeId));
     return places.length
       ? `${places.length} places within ${a.radius_km} km (already-planned ones excluded):\n${places.map((p) => placeLine(p, center)).join("\n")}`
@@ -1886,6 +1996,12 @@ server.registerTool(
   }),
 );
 
+const packFields = {
+  weight_kg: z.number().min(0).max(200).optional().describe("What it weighs; 0 clears it. Ask, never guess"),
+  cabin: z.boolean().optional().describe("Goes in the cabin bag"),
+  whose: z.string().max(40).optional().describe('The traveller whose bag it is in; "" clears it'),
+};
+
 server.registerTool(
   "update_packing",
   {
@@ -1895,9 +2011,14 @@ server.registerTool(
     inputSchema: {
       trip_id: tripId,
       add: z
-        .array(z.object({ label: z.string().trim().min(1).max(120), group: z.enum(PACK_GROUPS as [PackGroup, ...PackGroup[]]).default("other") }))
+        .array(z.object({ label: z.string().trim().min(1).max(120), group: z.enum(PACK_GROUPS as [PackGroup, ...PackGroup[]]).default("other"), ...packFields }))
         .max(60)
         .optional(),
+      set: z
+        .array(z.object({ id: z.string(), ...packFields }))
+        .max(100)
+        .optional()
+        .describe("The weight, bag or owner of things already on the list"),
       tick: z.array(z.string()).optional().describe("Ids of things packed"),
       untick: z.array(z.string()).optional(),
       remove: z.array(z.string()).optional(),
@@ -1907,20 +2028,26 @@ server.registerTool(
   tool(async (a) => {
     const trip = await updateTrip(a.trip_id, (t) => {
       const packing = { ...t.packing };
-      for (const id of [...(a.tick ?? []), ...(a.untick ?? []), ...(a.remove ?? [])]) {
+      const details = (f: { weight_kg?: number; cabin?: boolean; whose?: string }): Partial<PackItem> => ({
+        ...(f.weight_kg !== undefined && { weightG: Math.round(f.weight_kg * 1000) || undefined }),
+        ...(f.cabin !== undefined && { cabin: f.cabin || undefined }),
+        ...(f.whose !== undefined && { who: f.whose ? travellerId(t, f.whose) : undefined }),
+      });
+      for (const id of [...(a.tick ?? []), ...(a.untick ?? []), ...(a.remove ?? []), ...(a.set ?? []).map((s) => s.id)]) {
         if (!packing[id]) throw new HttpError(404, `Nothing with id ${id} on the packing list.`);
       }
       for (const id of a.tick ?? []) packing[id] = { ...packing[id], done: true };
       for (const id of a.untick ?? []) packing[id] = { ...packing[id], done: false };
       for (const id of a.remove ?? []) delete packing[id];
-      for (const { label, group } of a.add ?? []) {
+      for (const s of a.set ?? []) if (packing[s.id]) packing[s.id] = { ...packing[s.id], ...details(s) };
+      for (const { label, group, ...more } of a.add ?? []) {
         const id = ops.newId();
-        packing[id] = { id, label, group };
+        packing[id] = { id, label, group, ...details(more) };
       }
       return { ...t, packing };
     });
     const { done, total } = packingProgress(trip);
-    return `Packing list: ${done} of ${total} packed.`;
+    return [`Packing list: ${done} of ${total} packed.`, ...bagLines(trip)].join("\n");
   }),
 );
 
@@ -2020,10 +2147,99 @@ server.registerTool(
       const prep =
         a.status === "none"
           ? undefined
-          : { status: a.status, summary: a.summary!.trim(), url: a.url, details, updatedAt: new Date().toISOString() };
-      return { ...t, items: { ...t.items, [item.id]: { ...item, dive: { ...item.dive, prep } } } };
+          : { status: a.status, summary: a.summary!.trim(), url: a.url, details, updatedAt: new Date().toISOString(), basis: prepBasis(t, item) };
+      const prepRemovedAt = prep ? undefined : new Date().toISOString();
+      return { ...t, items: { ...t.items, [item.id]: { ...item, dive: { ...item.dive, prep, prepRemovedAt } } } };
     });
     return a.status === "none" ? `Removed the preparation from "${title}".` : `"${title}": ${DIVE_PREP_LABEL[a.status].toLowerCase()}.`;
+  }),
+);
+
+server.registerTool(
+  "save_dive_log",
+  {
+    title: "Save dives as they went",
+    description:
+      "Puts the dives as they really went on a dive card: depth and time of each, from DiveDeck's log (get_trip_plans, list_dives) or from what the diver says. Never invent them. Replaces the card's dives; [] clears them. No-fly time then counts from the end of the last one.",
+    inputSchema: {
+      trip_id: tripId,
+      item_id: z.string().describe("The dive card's id."),
+      dives: z
+        .array(
+          z.object({
+            max_depth_m: z.number().positive().max(350),
+            duration_min: z.number().positive().max(1440),
+            start: hhmm.optional().describe("HH:MM it went down, local time"),
+            site: z.string().max(120).optional(),
+            divedeck_id: z.string().max(100).optional().describe("The dive's id in DiveDeck, when it is from there"),
+            profile: z
+              .array(z.tuple([z.number().min(0), z.number().min(0)]))
+              .max(2000)
+              .optional()
+              .describe("[minutes from the start, metres deep] points; thinned out when saved"),
+          }),
+        )
+        .max(10),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  },
+  tool(async (a) => {
+    let title = "";
+    const { effects } = await changePlan(a.trip_id, (t) => {
+      const item = requireItem(t, a.item_id);
+      if (item.type !== "dive" || !item.dive) throw new HttpError(400, `"${item.title}" is not a dive card.`);
+      title = item.title;
+      const log: DiveLogEntry[] = a.dives.map((d) => ({
+        ...(d.divedeck_id ? { id: d.divedeck_id } : {}),
+        ...(d.start ? { start: d.start.padStart(5, "0") } : {}),
+        ...(d.site?.trim() ? { site: d.site.trim() } : {}),
+        maxDepthM: d.max_depth_m,
+        durationMin: Math.round(d.duration_min),
+        ...(d.profile?.length ? { profile: thinProfile(d.profile) } : {}),
+      }));
+      return { ...t, items: { ...t.items, [item.id]: { ...item, dive: { ...item.dive, log: log.length ? log : undefined } } } };
+    });
+    return `"${title}": ${a.dives.length ? `${a.dives.length} dive(s) saved` : "dives cleared"}.${effects}`;
+  }),
+);
+
+server.registerTool(
+  "update_tasks",
+  {
+    title: "Update own to-dos",
+    description:
+      "Adds things to do before the trip that no card or entry rule covers (buy a SIM card, dentist, power of attorney), with a last day when there is one; ticks them off, changes or removes them. They show under To sort out, in the countdown and as phone reminders. A booking to make belongs on its card (booking.status, book_by), a visa in save_entry_check.",
+    inputSchema: {
+      trip_id: tripId,
+      add: z.array(z.object({ title: z.string().trim().min(1).max(200), due: isoDay.optional() })).max(40).optional(),
+      change: z
+        .array(z.object({ id: z.string(), title: z.string().trim().min(1).max(200).optional(), due: isoDayOrEmpty.optional().describe('"" clears it') }))
+        .max(40)
+        .optional(),
+      tick: z.array(z.string()).optional().describe("Ids of things done"),
+      untick: z.array(z.string()).optional(),
+      remove: z.array(z.string()).optional(),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  },
+  tool(async (a) => {
+    const trip = await updateTrip(a.trip_id, (t) => {
+      const tasks = { ...t.tasks };
+      for (const id of [...(a.tick ?? []), ...(a.untick ?? []), ...(a.remove ?? []), ...(a.change ?? []).map((c) => c.id)]) {
+        if (!tasks[id] || tasks[id].step) throw new HttpError(404, `No own to-do with id ${id}.`);
+      }
+      for (const c of a.change ?? []) tasks[c.id] = { ...tasks[c.id], ...(c.title ? { title: c.title } : {}), ...(c.due !== undefined ? { due: c.due || undefined } : {}) };
+      for (const id of a.tick ?? []) tasks[id] = { ...tasks[id], done: true };
+      for (const id of a.untick ?? []) tasks[id] = { ...tasks[id], done: false };
+      for (const id of a.remove ?? []) delete tasks[id];
+      for (const { title, due } of a.add ?? []) {
+        const id = ops.newId();
+        tasks[id] = { id, title, createdAt: new Date().toISOString(), ...(due ? { due } : {}) };
+      }
+      return { ...t, tasks };
+    });
+    const lines = ownTasks(trip).map(taskLine);
+    return lines.length ? `Own to-dos:\n${lines.join("\n")}` : "No own to-dos.";
   }),
 );
 

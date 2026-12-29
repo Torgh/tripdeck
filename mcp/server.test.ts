@@ -77,6 +77,7 @@ describe.skipIf(!bun)("MCP server", () => {
         "remove_expense",
         "remove_item",
         "reorder_day",
+        "save_dive_log",
         "save_dive_prep",
         "save_emergency",
         "save_entry_check",
@@ -88,6 +89,7 @@ describe.skipIf(!bun)("MCP server", () => {
         "trip_summary",
         "update_item",
         "update_packing",
+        "update_tasks",
         "update_trip",
         "write_journal",
       ].sort(),
@@ -691,15 +693,86 @@ describe.skipIf(!bun)("MCP server", () => {
     expect(destructive.sort()).toEqual([
       "remove_expense",
       "remove_item",
+      "save_dive_log",
       "save_dive_prep",
       "save_emergency", "save_entry_check",
       "set_cover",
       "set_outline",
       "update_item",
       "update_packing",
+      "update_tasks",
       "update_trip",
       "write_journal",
     ]);
+  });
+
+  it("keeps own to-dos with their last day", async () => {
+    const trip_id = idIn(await ok("create_trip", { name: "Tasks", destination: "Malta", start_date: "2027-03-01", days: 2 }), /trip_id ([\w-]+)/);
+    const added = await ok("update_tasks", { trip_id, add: [{ title: "Buy a SIM card", due: "2027-02-20" }, { title: "Dentist" }] });
+    expect(added).toMatch(/☐ Buy a SIM card \(by 2027-02-20\) \[[\w-]+\]/);
+    const sim = idIn(added, /SIM card.*\[([\w-]+)\]/);
+    expect(await ok("get_trip", { trip_id })).toContain(`[${sim}]`);
+    await ok("update_tasks", { trip_id, tick: [sim], change: [{ id: sim, due: "" }] });
+    expect(await ok("get_trip", { trip_id })).toContain("## Own to-dos done\n- ☑️ Buy a SIM card [");
+    expect(await ok("update_tasks", { trip_id, remove: [sim] })).not.toContain("SIM");
+    expect((await call("update_tasks", { trip_id, tick: ["nope"] })).isError).toBe(true);
+  });
+
+  it("holds the packing list against the baggage limits", async () => {
+    const trip_id = idIn(await ok("create_trip", { name: "Bags", destination: "Malta", start_date: "2027-03-01", days: 2 }), /trip_id ([\w-]+)/);
+    await ok("add_item", { trip_id, day: 1, type: "transport", title: "Short hop", start_time: "10:00", transport: { kind: "flight", bag_kg: 20, cabin_kg: 7 } });
+    await ok("update_packing", { trip_id, add: [{ label: "Dive bag", group: "dive", weight_kg: 21.5 }, { label: "Camera", weight_kg: 3, cabin: true }] });
+    const plan = await ok("get_trip", { trip_id });
+    expect(plan).toContain("Dive bag · 21.5 kg [");
+    expect(plan).toContain("Camera · 3 kg · cabin bag [");
+    expect(plan).toContain("⚠️ Short hop: checked 21.5 of 20 kg – 1.5 kg too heavy");
+    expect(await ok("audit_trip", { trip_id })).toContain("1.5 kg over the limit");
+    const bag = idIn(plan, /Dive bag.*\[([\w-]+)\]/);
+    expect(await ok("update_packing", { trip_id, set: [{ id: bag, weight_kg: 18 }] })).toContain("✅ Short hop: checked 18.0 of 20 kg");
+    // Editing the flight keeps its limits.
+    const flight = idIn(plan, /Short hop.*\[([\w-]+)\]/);
+    await ok("update_item", { trip_id, item_id: flight, transport: { kind: "flight", number: "FD 123" } });
+    expect(await ok("get_trip", { trip_id })).toContain("baggage per person: 20 kg + cabin 7 kg");
+  });
+
+  it("keeps a dive's site, preparation and dives apart from the dive centre", async () => {
+    const trip_id = idIn(await ok("create_trip", { name: "Dives", destination: "Koh Tao", start_date: "2027-01-20", days: 3 }), /trip_id ([\w-]+)/);
+    const id = idIn(
+      await ok("add_item", {
+        trip_id, day: 1, type: "dive", title: "Sail Rock", lat: 10.09, lng: 99.83, start_time: "09:00", start_unsure: true, duration_min: 240,
+        dive: { dives: 2, max_depth_m: 28, gas: "air", site_lat: 9.945, site_lng: 99.99 },
+      }),
+      /\[([\w-]+)\]/,
+    );
+    await ok("save_dive_prep", { trip_id, item_id: id, status: "ready", summary: "Fine" });
+    let plan = await ok("get_trip", { trip_id });
+    expect(plan).toContain("dive site at (9.94500, 99.99000)");
+    expect(plan).toContain("start time not confirmed yet");
+    expect(plan).toContain("start time 09:00 not confirmed yet");
+    expect(plan).not.toContain("prepared for an older plan");
+
+    await ok("update_item", { trip_id, item_id: id, start_unsure: false, dive: { dives: 2, max_depth_m: 38 } });
+    plan = await ok("get_trip", { trip_id });
+    expect(plan).toContain("prepared for an older plan (changed: maxDepthM)");
+    expect(plan).toContain("dive site at (9.94500, 99.99000)");
+    expect(plan).not.toContain("not confirmed yet");
+    expect(await ok("audit_trip", { trip_id })).toContain("was prepared for an older plan");
+
+    await ok("save_dive_log", { trip_id, item_id: id, dives: [{ start: "9:12", max_depth_m: 28.4, duration_min: 47, profile: [[0, 0], [20, 28.4], [47, 0]] }] });
+    await ok("update_item", { trip_id, item_id: id, dive: { dives: 2, center: "Divers" } });
+    expect(await ok("get_trip", { trip_id })).toContain("dived: 09:12 28.4 m, 47 min");
+    expect((await call("update_item", { trip_id, item_id: id, dive: { dives: 2, site_lat: 9 } })).isError).toBe(true);
+    expect((await call("update_item", { trip_id, item_id: id, place_id: "osm:n1" })).text).toContain("search again");
+  });
+
+  it("says which other cards of the operator still have the old place", async () => {
+    const trip_id = idIn(await ok("create_trip", { name: "Operator", destination: "Koh Tao", start_date: "2027-01-20", days: 3 }), /trip_id ([\w-]+)/);
+    const card = { trip_id, type: "dive", lat: 10.17, lng: 99.78, dive: { dives: 2, center: "Big Blue" }, meeting: { place: "Old pier", lat: 10.08, lng: 99.82 } };
+    const first = idIn(await ok("add_item", { ...card, day: 1, title: "Reef one" }), /\[([\w-]+)\]/);
+    await ok("add_item", { ...card, day: 2, title: "Reef two" });
+    expect(await ok("update_item", { trip_id, item_id: first, notes: "Bring a towel" })).not.toContain("same operator");
+    const moved = await ok("update_item", { trip_id, item_id: first, meeting: { place: "New office", lat: 10.1, lng: 99.83 } });
+    expect(moved).toContain('still has the old place on: "Reef two"');
   });
 
   it("says what a change did to the plan", async () => {

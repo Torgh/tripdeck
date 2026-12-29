@@ -150,3 +150,17 @@ test("people added on a card split its day, and are in the trip settings", async
   await expect(day(page, 1).getByRole("button", { name: "Tom", exact: true })).toBeVisible();
   await expect(day(page, 1).getByRole("button", { name: "Ola" })).toBeVisible();
 });
+
+test("a to-do of one's own is added, ticked off and taken back", async ({ page }) => {
+  await page.goto("/");
+  await createTrip(page, TRIP);
+  await page.getByRole("button", { name: "To sort out" }).click();
+  const dialog = page.getByRole("dialog", { name: "To sort out" });
+  await dialog.getByPlaceholder(/./).first().fill("Buy a SIM card");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await dialog.getByRole("checkbox", { name: "Buy a SIM card" }).click();
+  await dialog.locator(".tasks-done summary").click();
+  await expect(dialog.locator(".tasks-done")).toContainText("Buy a SIM card");
+  await dialog.getByRole("checkbox", { name: "Buy a SIM card" }).click();
+  await expect(dialog.locator(".tasks-done")).toBeHidden();
+});

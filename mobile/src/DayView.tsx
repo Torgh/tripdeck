@@ -1,6 +1,9 @@
 import { StatusChip } from "@/components/StatusChip";
 import { useState } from "react";
 import { DayWeather, WeatherAlert } from "@/components/DayWeather";
+import { prepChanges } from "@/lib/divePrep";
+import { DiveLog, hasDiveLog } from "@/components/DiveLog";
+import { PrepOutdated } from "@/components/DivePrep";
 import { Icon } from "@/components/Icon";
 import { LeaveBy } from "@/components/LeaveBy";
 import type { DayForecast } from "@/lib/forecast";
@@ -74,7 +77,9 @@ interface DayProps extends PlanActions {
   spent?: string;
   /** Cash to have on you for the day's cash-only payments on site: "600 MXN". */
   cash?: string;
-  forecast?: DayForecast;
+  forecasts: Map<string, DayForecast>;
+  /** Every day's timeline, for what one day means for another. */
+  timelines: DayTimeline[];
   /** Ideas near this day, when it has time to spare. */
   free?: FreeDay;
 }
@@ -103,7 +108,8 @@ export function DayView({
   spent,
   cash,
   free,
-  forecast,
+  forecasts,
+  timelines,
   ...actions
 }: DayProps) {
   const t = useT();
@@ -118,6 +124,7 @@ export function DayView({
   const leaving = base && leavesForGood(trip, dayIndex, base);
   const first = tomorrow && trip.items[tomorrow.itemId];
   const day = trip.days[dayIndex];
+  const forecast = forecasts.get(day.id);
   const fixed = fixedDayStart(timeline);
   const reorder = useReorder(trip, day.id);
   const updateDay = useStore((s) => s.updateDay);
@@ -132,6 +139,7 @@ export function DayView({
           trip={trip}
           item={item}
           dayIndex={dayIndex}
+          timelines={timelines}
           entry={entry}
           lang={lang}
           issues={[...entry.issues, ...(warnings.get(item.id) ?? [])]}
@@ -205,7 +213,7 @@ export function DayView({
       </div>
 
       {split && <PersonSwitch trip={trip} person={person} />}
-      <WeatherAlert trip={trip} day={day} forecast={forecast} />
+      <WeatherAlert trip={trip} day={day} timelines={timelines} forecasts={forecasts} />
       {base && (
         <div className="strip stay">
           🏨 {t(leaving ? "phoneDay.checkOut" : "phoneDay.wakingUp")} <b>{base.title}</b>
@@ -486,7 +494,7 @@ function subtitle(trip: Trip, item: Item, dayIndex: number, t: T, lang: Lang): s
         d.maxDepthM != null && t("phoneDay.maxDepth", { m: d.maxDepthM }),
         diveGas(d) !== "air" && diveGas(d),
         d.center,
-        d.prep && t(`divePrep.${d.prep.status}`),
+        d.prep && t(prepChanges(trip, item).length ? "divePrep.outdated" : `divePrep.${d.prep.status}`),
       ]
         .filter(Boolean)
         .join(" · ");
@@ -506,6 +514,8 @@ interface CardProps extends PlanActions {
   trip: Trip;
   item: Item;
   dayIndex: number;
+  /** Not for a card in Ideas. */
+  timelines?: DayTimeline[];
   entry?: TimelineEntry;
   issues: Issue[];
   highlighted: boolean;
@@ -514,7 +524,7 @@ interface CardProps extends PlanActions {
   lang: Lang;
 }
 
-function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, next, onSelect, onMenu, lang }: CardProps) {
+function ItemCard({ handle, trip, item, dayIndex, timelines, entry, issues, highlighted, next, onSelect, onMenu, lang }: CardProps) {
   const t = useT();
   const attach = useAttach();
   const attached = attach?.count(item.id) ?? 0;
@@ -544,7 +554,9 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
       if (fix.moveTo) moveItem(trip.id, item.id, fix.moveTo.dayId);
     });
   const who = participantsOf(trip, item);
-  const details = Boolean(item.notes || item.tips || links.length || item.aiReason || prep);
+  const outdated = prep ? prepChanges(trip, item) : [];
+  const dives = !!timelines && hasDiveLog(trip, timelines, item);
+  const details = Boolean(item.notes || item.tips || links.length || item.aiReason || prep || dives);
 
   return (
     <article id={`card-${item.id}`} className={`card type-${item.type}${highlighted ? " highlight" : ""}${next ? " next" : ""}`}>
@@ -561,7 +573,10 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
         >
           {entry && (
             <div className="time">
-              <span className={entry.fixed ? "fixed" : undefined}>{formatHm(entry.start)}</span>
+              <span className={entry.fixed ? "fixed" : undefined}>
+                {formatHm(entry.start)}
+                {entry.fixed && item.startUnsure && "?"}
+              </span>
               <span className="muted">{endText(entry)}</span>
             </div>
           )}
@@ -682,9 +697,11 @@ function ItemCard({ handle, trip, item, dayIndex, entry, issues, highlighted, ne
               <p>
                 <Icon name={prep.status === "ready" ? "check" : "warn"} size={14} /> <b>{t(`divePrep.${prep.status}`)}:</b> {prep.summary}
               </p>
+              <PrepOutdated changes={outdated} />
               {prep.details && <p className="notes small">{prep.details}</p>}
             </div>
           )}
+          {dives && <DiveLog trip={trip} timelines={timelines!} item={item} />}
           {item.notes && <p className="notes">{item.notes}</p>}
           {item.tips && (
             <div className="tips">

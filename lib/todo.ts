@@ -2,7 +2,7 @@ import { entryActions } from "./entry";
 import { firstDayAhead, localIsoDate } from "./itinerary";
 import { translator, type Lang } from "./i18n";
 import { nightsOf } from "./stays";
-import type { BookingStatus, EntryCountry, EntryRequirement, Item, ItemType, Trip } from "./types";
+import type { BookingStatus, EntryCountry, EntryRequirement, Item, ItemType, Trip, TripTask } from "./types";
 
 /**
  * Something to sort out before the trip: a visa or form to apply for, a booking still to make or
@@ -14,7 +14,11 @@ export type Todo =
   /** Booked, but the booking number is not on the card yet (e.g. it wasn't in the screenshot). */
   | { kind: "reference"; item: Item; dayIndex: number }
   /** Nights in a row without a bed: `nights` of them, from the one after day `dayIndex`. */
-  | { kind: "night"; dayIndex: number; nights: number };
+  | { kind: "night"; dayIndex: number; nights: number }
+  /** Something the traveller wrote down themselves. */
+  | { kind: "task"; task: TripTask }
+  /** A start time that is only a guess so far. */
+  | { kind: "time"; item: Item; dayIndex: number };
 
 /** Cards whose booking has a number to show at the desk, the gate or the pier. */
 const REFERENCED: ItemType[] = ["stay", "transport", "rental", "activity", "dive"];
@@ -32,6 +36,7 @@ export function missingReference(item: Item): boolean {
 export function todoDueBy(todo: Todo): string | undefined {
   if (todo.kind === "entry") return todo.requirement.dueBy;
   if (todo.kind === "booking") return todo.item.booking?.bookBy;
+  if (todo.kind === "task") return todo.task.due;
   return undefined;
 }
 
@@ -42,8 +47,8 @@ export function isOverdue(dueBy: string | undefined, now: Date = new Date()): bo
 
 /**
  * What has a deadline first, earliest first (entry formalities, bookings with a book-by date); then
- * the other entry formalities, and in trip order: bookings to make or confirm (Ideas last), booking
- * numbers still to fill in, and nights with nowhere to sleep. Days that are over are left out.
+ * the other entry formalities, the traveller's own to-dos, and in trip order: bookings to make or confirm (Ideas last), booking
+ * numbers still to fill in, start times to confirm, and nights with nowhere to sleep. Days that are over are left out.
  */
 export function tripTodos(trip: Trip, now: Date = new Date()): Todo[] {
   const todos = unsortedTodos(trip, firstDayAhead(trip, now));
@@ -58,8 +63,16 @@ function lastDay(item: Item, dayIndex: number): number {
   return dayIndex;
 }
 
+/** The traveller's own to-dos (not the countdown's ticks), oldest first. */
+export function ownTasks(trip: Pick<Trip, "tasks">): TripTask[] {
+  return Object.values(trip.tasks ?? {})
+    .filter((task) => !task.step)
+    .sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? ""));
+}
+
 function unsortedTodos(trip: Trip, ahead: number): Todo[] {
   const out: Todo[] = entryActions(trip).map((a) => ({ kind: "entry", ...a }));
+  out.push(...ownTasks(trip).flatMap((task): Todo[] => (task.done ? [] : [{ kind: "task", task }])));
   const nights = nightsOf(trip);
   const booking = (id: string, dayIndex?: number) => {
     const item = trip.items[id];
@@ -72,6 +85,7 @@ function unsortedTodos(trip: Trip, ahead: number): Todo[] {
       if (item && lastDay(item, i) < ahead) return;
       booking(id, i);
       if (item && missingReference(item)) out.push({ kind: "reference", item, dayIndex: i });
+      if (item?.startUnsure && item.startTime) out.push({ kind: "time", item, dayIndex: i });
     });
     // An early plan's undated days don't need a bed booked yet.
     // One entry for nights in a row: a new trip has all of them open.
@@ -91,6 +105,10 @@ export function todoLabel(todo: Todo, lang: Lang = "en", now: Date = new Date())
     const { country, requirement: r } = todo;
     const params = { country: country.name, title: r.title };
     return (r.dueBy ? t("todo.entryBy", { ...params, date: r.dueBy }) : t("todo.entry", params)) + late;
+  }
+  if (todo.kind === "task") return todo.task.title + (todo.task.due ? t("todo.by", { date: todo.task.due }) : "") + late;
+  if (todo.kind === "time") {
+    return t("todo.time", { title: todo.item.title, where: t("todo.day", { day: todo.dayIndex + 1 }), time: todo.item.startTime ?? "" });
   }
   if (todo.kind === "night") {
     const day = todo.dayIndex + 1;

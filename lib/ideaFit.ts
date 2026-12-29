@@ -13,7 +13,7 @@ const BEFORE_LEAVING_MIN = 4 * 60;
 const MAX_IDEAS = 5;
 
 /** Cards that are not something to do: they don't make a day busy and are not suggested. */
-const LOGISTICS = new Set<Item["type"]>(["stay", "transport", "rental"]);
+export const LOGISTICS = new Set<Item["type"]>(["stay", "transport", "rental"]);
 
 export interface IdeaNearby {
   item: Item;
@@ -43,7 +43,7 @@ export function isFreeDay(trip: Trip, tl: DayTimeline): boolean {
  * On the day you leave for good (the flight home) it counts only with time to spare before setting off.
  * Empty for a day with nothing located.
  */
-function dayPoints(trip: Trip, { dayIndex, entries }: DayTimeline): LatLng[] {
+export function dayPoints(trip: Trip, { dayIndex, entries }: DayTimeline): LatLng[] {
   const day = trip.days[dayIndex];
   const cards = day.itemIds.map((id) => trip.items[id]).filter((i): i is Item => !!i);
   const morning = findBase(trip, dayIndex);
@@ -58,24 +58,28 @@ function dayPoints(trip: Trip, { dayIndex, entries }: DayTimeline): LatLng[] {
   return [...stays.map((s) => s?.location), ...located].filter((l): l is LatLng => !!l && Number.isFinite(l.lat));
 }
 
+/** The ideas to do within `NEAR_KM` of any of these points, nearest first. */
+export function ideasNear(trip: Trip, points: LatLng[]): IdeaNearby[] {
+  if (!points.length) return [];
+  return trip.ideas
+    .map((id) => trip.items[id])
+    .filter((i): i is Item => !!i?.location && !LOGISTICS.has(i.type))
+    .map((item) => ({ item, km: Math.min(...points.map((p) => haversineM(p, item.location!))) / 1000 }))
+    .filter((n) => n.km <= NEAR_KM)
+    .sort((a, b) => a.km - b.km);
+}
+
 /**
  * For each day with time to spare, the ideas (cards in Ideas, other than stays, transport and rentals)
  * within `NEAR_KM` of where the day is spent – e.g. the Cancún ideas for an empty day in Cancún.
  */
 export function ideasForFreeDays(trip: Trip, timelines: DayTimeline[]): FreeDay[] {
-  const ideas = trip.ideas
-    .map((id) => trip.items[id])
-    .filter((i): i is Item => !!i?.location && !LOGISTICS.has(i.type));
-  if (!ideas.length) return [];
+  if (!trip.ideas.length) return [];
   return timelines.flatMap((tl) => {
     if (!isFreeDay(trip, tl)) return [];
     const points = dayPoints(trip, tl);
     if (!points.length) return [];
-    const near = ideas
-      .map((item) => ({ item, km: Math.min(...points.map((p) => haversineM(p, item.location!))) / 1000 }))
-      .filter((n) => n.km <= NEAR_KM)
-      .sort((a, b) => a.km - b.km)
-      .slice(0, MAX_IDEAS);
+    const near = ideasNear(trip, points).slice(0, MAX_IDEAS);
     return near.length ? [{ dayIndex: tl.dayIndex, dayId: tl.dayId, ideas: near }] : [];
   });
 }

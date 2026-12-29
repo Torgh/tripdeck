@@ -122,3 +122,22 @@ describe("tripTodos", () => {
     expect(todos.filter((x) => x.kind === "reference").map((x) => x.kind === "reference" && x.item.id)).toEqual(["hotel"]);
   });
 });
+
+describe("audit of notes", () => {
+  const audit = (item: Item) => {
+    const trip = tripWith([[item]]);
+    return auditTrip(trip, computeTripTimeline(trip)).filter((f) => f.kind === "meeting");
+  };
+  const tour: Item = { id: "t", type: "activity", title: "Boat trip", location: { lat: 10.09, lng: 99.83 } };
+
+  it("finds a meeting point that is only in the notes", () => {
+    expect(audit({ ...tour, notes: "Meeting point: pier 3, 08:15" })).toHaveLength(1);
+    expect(audit({ ...tour, notes: "Meeting point: pier 3", meeting: { place: "Pier 3" } })).toEqual([]);
+    expect(audit({ ...tour, notes: "Bring a towel" })).toEqual([]);
+  });
+
+  it("finds coordinates that are not where the pin is", () => {
+    expect(audit({ ...tour, notes: "GPS 10.2001, 99.8300" })[0].message).toContain("12.2 km");
+    expect(audit({ ...tour, notes: "GPS 10.0950, 99.8301" })).toEqual([]);
+  });
+});

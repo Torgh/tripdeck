@@ -19,6 +19,7 @@ import { IDEAS_TAB, TripScreen } from "./TripScreen";
 import { ShareInDialog } from "./ShareInDialog";
 import { onShare, type Shared } from "./shareIn";
 import { loadVoucherSync } from "./voucherSync";
+import { usePickedPeople } from "@/lib/usePerson";
 import { onWidgetTap, syncWidget } from "./widget";
 
 export function App() {
@@ -37,6 +38,7 @@ export function App() {
   }, []);
   const lang = useLang();
   const reminders = useRemindersEnabled();
+  const people = usePickedPeople();
   const [notice, setNotice] = useState<string | null>(null);
   // Re-read on resume so "today" moves on when the app was left open overnight.
   const [now, setNow] = useState(() => new Date());
@@ -73,7 +75,7 @@ export function App() {
       void syncWidget(Object.values(trips), lang);
     }, 1000);
     return () => clearTimeout(timer);
-  }, [loaded, trips, lang, reminders, now]);
+  }, [loaded, trips, lang, reminders, now, people]);
   useEffect(
     () =>
       onReminderTap(openAt),

@@ -55,8 +55,9 @@ export function forecastPoints(trip: Trip, now: Date): { dayId: string; date: st
     const date = isoDate(dayDate(trip.startDate!, i));
     const ahead = daysBetween(today, date);
     if (ahead < 0 || ahead >= FORECAST_DAYS) return [];
-    const dive = day.itemIds.map((id) => trip.items[id]).find((item) => item?.type === "dive" && located(item));
-    const at = dive?.location ?? placeOfDay(trip, i);
+    const dive = day.itemIds.map((id) => trip.items[id]).find((item) => item?.type === "dive" && (item.dive?.siteLocation || located(item)));
+    // The sea at the dive site, which may be an hour by boat from the dive centre.
+    const at = dive?.dive?.siteLocation ?? dive?.location ?? placeOfDay(trip, i);
     return at ? [{ dayId: day.id, date, at: { lat: round(at.lat), lng: round(at.lng), ...(dive ? { sea: true } : {}) } }] : [];
   });
 }

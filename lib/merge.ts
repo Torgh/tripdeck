@@ -28,6 +28,7 @@ export function mergeTrips(base: Trip, local: Trip, remote: Trip): Trip {
     travellers: mergeOptional(base.travellers, local.travellers, remote.travellers),
     emergency: mergeOptional(base.emergency as Plain, local.emergency as Plain, remote.emergency as Plain) as Trip["emergency"],
     packing: mergeOptional(base.packing, local.packing, remote.packing),
+    tasks: mergeOptional(base.tasks, local.tasks, remote.tasks),
     journal: mergeOptional(base.journal, local.journal, remote.journal),
     days,
     updatedAt: local.updatedAt > remote.updatedAt ? local.updatedAt : remote.updatedAt,

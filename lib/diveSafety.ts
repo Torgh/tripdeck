@@ -1,4 +1,5 @@
 import { translator, type Lang } from "./i18n";
+import { actualEnd } from "./diveLog";
 import { dayFor, isSplitDay, whoText } from "./participants";
 import { formatDuration } from "./time";
 import type { DayTimeline, Issue } from "./timeline";
@@ -26,6 +27,56 @@ interface DiveWindow {
 
 function isFlight(item: Item): boolean {
   return item.type === "transport" && item.transport?.kind === "flight";
+}
+
+/** When a card's diving ends, minutes from its day's midnight: as it was once it is known, else as planned. */
+const endOf = (item: Item, planned: number): number => actualEnd(item.dive) ?? planned;
+
+export interface FlyFrom {
+  /** Days from the trip's first day, and minutes from that day's midnight. */
+  dayIndex: number;
+  min: number;
+  /** Hours to wait after the dive. */
+  hours: number;
+  /** Counted from when the dive really ended, not from the plan. */
+  actual: boolean;
+}
+
+/** When one may fly again after this card's dives, unless there is more diving later. */
+export function flyFrom(trip: Trip, timelines: DayTimeline[], itemId: string): FlyFrom | undefined {
+  const item = trip.items[itemId];
+  if (item?.type !== "dive") return undefined;
+  const dayIndex = timelines.findIndex((tl) => tl.entries.some((e) => e.itemId === itemId));
+  const entry = timelines[dayIndex]?.entries.find((e) => e.itemId === itemId);
+  if (!entry) return undefined;
+  // The person who dives most has to wait longest.
+  const people: (string | undefined)[] = timelines.some(isSplitDay) ? (entry.who ?? Object.keys(trip.travellers ?? {})) : [undefined];
+  const hours = Math.max(
+    ...people.map((p) => {
+      const dives = [dayIndex - 1, dayIndex].map((d) => (timelines[d] ? divesOn(trip, dayFor(timelines[d], p)) : 0));
+      return dives[1] >= 2 || dives[0] > 0 ? NO_FLY_REPETITIVE_H : NO_FLY_SINGLE_H;
+    }),
+  );
+  const at = endOf(item, entry.end) + hours * 60;
+  return { dayIndex: dayIndex + Math.floor(at / 1440), min: at % 1440, hours, actual: actualEnd(item.dive) !== undefined };
+}
+
+/** Whether a flight leaves within two days of the card's dives: then when one may fly is worth saying ahead. */
+export function flightSoon(trip: Trip, timelines: DayTimeline[], itemId: string): boolean {
+  const day = timelines.findIndex((tl) => tl.entries.some((e) => e.itemId === itemId));
+  if (day < 0) return false;
+  return timelines.slice(day, day + 3).some((tl, n) => {
+    const from = n ? 0 : tl.entries.findIndex((e) => e.itemId === itemId) + 1;
+    return tl.entries.slice(from).some((e) => trip.items[e.itemId] && isFlight(trip.items[e.itemId]));
+  });
+}
+
+/** How many dives a day has: as logged once there are any, else as planned. */
+function divesOn(trip: Trip, tl: DayTimeline): number {
+  return tl.entries.reduce((n, e) => {
+    const item = trip.items[e.itemId];
+    return item?.type === "dive" ? n + Math.max(1, item.dive?.log?.length || item.dive?.dives || 1) : n;
+  }, 0);
 }
 
 /**
@@ -68,12 +119,7 @@ function warningsFor(trip: Trip, timelines: DayTimeline[], lang: Lang): Map<stri
     out.set(id, list);
   };
 
-  const divesPerDay = timelines.map((tl) =>
-    tl.entries.reduce((n, e) => {
-      const item = trip.items[e.itemId];
-      return item?.type === "dive" ? n + Math.max(1, item.dive?.dives ?? 1) : n;
-    }, 0),
-  );
+  const divesPerDay = timelines.map((tl) => divesOn(trip, tl));
 
   const windows: DiveWindow[] = [];
   let streak = 0;
@@ -87,7 +133,7 @@ function warningsFor(trip: Trip, timelines: DayTimeline[], lang: Lang): Map<stri
       windows.push({
         itemId: item.id,
         dayIndex: d,
-        end: d * 1440 + e.end,
+        end: d * 1440 + endOf(item, e.end),
         noFlyH: repetitive ? NO_FLY_REPETITIVE_H : NO_FLY_SINGLE_H,
       });
       if ((item.location?.elevationM ?? 0) >= ALTITUDE_THRESHOLD_M) {

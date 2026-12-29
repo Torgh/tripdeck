@@ -133,6 +133,17 @@ function meetingLayers(item: Item, label: string, color: string): { markers: Mar
   };
 }
 
+/** A small pin where the dive itself is, joined to the dive centre or pier by a dashed line. */
+function siteLayers(item: Item, label: string, color: string): { markers: Marker[]; lines: Line[] } {
+  const at = item.dive?.siteLocation;
+  if (item.type !== "dive" || !at || !item.location || haversineM(at, item.location) < SAME_SPOT_M) return { markers: [], lines: [] };
+  const name = item.dive?.site?.trim() || at.address || item.title;
+  return {
+    markers: [{ key: `${item.id}#site`, item, position: at, label: `${label}~`, color, title: `${name} · ${item.title}`, stop: true, stopName: name }],
+    lines: [{ key: `${item.id}-site`, path: [item.location, at], color, dashed: true }],
+  };
+}
+
 /** Small pins for the places an organised tour visits, and a dashed line from its pick-up point through them. */
 function tourLayers(item: Item, pickUp: LatLng, label: string, color: string): { markers: Marker[]; lines: Line[] } {
   const stops = (item.tour?.stops ?? []).flatMap((s, k) => (s.location ? [{ ...s, k, location: s.location }] : []));
@@ -209,8 +220,9 @@ export function buildLayers(trip: Trip, days: string | readonly string[] | null,
         const tour = tourLayers(item, item.location, label, color);
         const arrival = arrivalLayers(item, label, color);
         const meeting = meetingLayers(item, label, color);
-        markers.push(cardMarker(item, item.location, label, color), ...tour.markers, ...arrival.markers, ...meeting.markers);
-        lines.push(...tour.lines, ...arrival.lines, ...meeting.lines);
+        const site = siteLayers(item, label, color);
+        markers.push(cardMarker(item, item.location, label, color), ...tour.markers, ...arrival.markers, ...meeting.markers, ...site.markers);
+        lines.push(...tour.lines, ...arrival.lines, ...meeting.lines, ...site.lines);
         shown.add(id);
       }
       for (const [prev, who] of before) {

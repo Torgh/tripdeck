@@ -23,6 +23,8 @@ export interface AppConfig {
   googleMapId?: string;
   /** Optional: enables the in-app AI buttons. Not needed when you plan through MCP. */
   anthropicApiKey?: string;
+  /** Optional: DiveDeck on this computer, e.g. "http://localhost:3001". Unset: no connection. */
+  diveDeckUrl?: string;
 }
 
 const CONFIG_FILE = path.join(DATA_DIR, "config.json");
@@ -36,6 +38,7 @@ const ENV: Record<Exclude<keyof AppConfig, "storage">, string> = {
   googleMapsBrowserKey: "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY",
   googleMapId: "NEXT_PUBLIC_GOOGLE_MAP_ID",
   anthropicApiKey: "ANTHROPIC_API_KEY",
+  diveDeckUrl: "DIVEDECK_URL",
 };
 
 export function readJson<T>(file: string): T | undefined {

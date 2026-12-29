@@ -29,6 +29,11 @@ describe("forecastPoints", () => {
     ]);
   });
 
+  it("forecasts the waves at the dive site, not at the dive centre", () => {
+    const far = tripWith([[{ id: "d", type: "dive", title: "Reef", location: at(35.9871, 14.3275), dive: { dives: 2, gas: "air", siteLocation: at(36.1, 14.1) } }]]);
+    expect(forecastPoints(far, new Date(2026, 5, 1, 9))[0].at).toEqual({ ...at(36.1, 14.1), sea: true });
+  });
+
   it("leaves out days gone by, beyond the forecast, and trips without dates", () => {
     expect(forecastPoints(trip, new Date(2026, 5, 3)).map((p) => p.date)).toEqual(["2026-06-03", "2026-06-04", "2026-06-05"]);
     expect(forecastPoints(trip, new Date(2026, 4, 17)).map((p) => p.date)).toEqual(["2026-06-01"]);

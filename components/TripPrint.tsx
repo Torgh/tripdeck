@@ -359,7 +359,7 @@ function ItemDetails({ item, show }: { item: Item; show: PrintOptions }) {
   if (item.dive) {
     const d = item.dive;
     bits.push(
-      [t("board.dives", { n: d.dives }), d.site, d.maxDepthM ? t("print.maxDepth", { m: d.maxDepthM }) : "", diveGas(d), d.center]
+      [t("board.dives", { n: d.dives }), d.site ?? d.siteLocation?.address, d.maxDepthM ? t("print.maxDepth", { m: d.maxDepthM }) : "", diveGas(d), d.center]
         .filter(Boolean)
         .join(" · "),
     );

@@ -14,6 +14,9 @@ import { useLang, useT } from "@/lib/useLang";
 import { voucherUrl } from "@/lib/useVouchers";
 import type { VoucherInfo } from "@/lib/vouchers";
 import { CopyButton } from "./CopyButton";
+import { prepChanges } from "@/lib/divePrep";
+import { DiveLog, hasDiveLog } from "./DiveLog";
+import { PrepOutdated } from "./DivePrep";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { StatusChip } from "./StatusChip";
@@ -258,6 +261,8 @@ function Details({
                   [t("editor.number"), transport.number],
                   [t("itemView.from"), end(transport.from, item.location?.address)],
                   [t("itemView.to"), end(transport.to, transport.toLocation?.address)],
+                  [t("editor.bagKg"), transport.bagKg && formatDecimal(transport.bagKg, lang)],
+                  [t("editor.cabinKg"), transport.cabinKg && formatDecimal(transport.cabinKg, lang)],
                 ] as [string, ReactNode][])
               : ([
                   [
@@ -272,7 +277,17 @@ function Details({
             [t("emergency.localAddress"), [stay?.localName, stay?.localAddress].filter(Boolean).join(", ")],
             [t("editor.vehicle"), rental && `${t(`vehicle.${rental.vehicle}`)} · ${rentalSummary(trip, item, dayIndex, lang)}`],
             [t("editor.returnPlace"), rental?.returnPlace],
-            [t("editor.diveSite"), dive?.site],
+            [
+              t("editor.diveSite"),
+              dive &&
+                (dive.siteLocation ? (
+                  <a href={placeUrl({ location: dive.siteLocation })} target="_blank" rel="noreferrer">
+                    {dive.site || dive.siteLocation.address || `${dive.siteLocation.lat.toFixed(5)}, ${dive.siteLocation.lng.toFixed(5)}`} ↗
+                  </a>
+                ) : (
+                  dive.site
+                )),
+            ],
             [t("editor.diveCentre"), dive?.center],
             [t("editor.dives"), dive?.dives],
             [t("editor.maxDepth"), dive?.maxDepthM],
@@ -323,6 +338,7 @@ function Details({
       {prep && (
         <Section title={t(`divePrep.${prep.status}`)}>
           <p className="item-view-notes">{prep.summary}</p>
+          <PrepOutdated changes={prepChanges(trip, item)} />
           {prep.details && (
             <details>
               <summary>{t("editor.prepDetails")}</summary>
@@ -334,6 +350,12 @@ function Details({
               {t("editor.openDiveDeck")} ↗
             </a>
           )}
+        </Section>
+      )}
+
+      {hasDiveLog(trip, timelines, item) && (
+        <Section title={t("diveLog.title")}>
+          <DiveLog trip={trip} timelines={timelines} item={item} />
         </Section>
       )}
 

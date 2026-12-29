@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { SyncBadge } from "@/components/SyncAgent";
 import { LICENSE_URL, SOURCE_URL } from "@/lib/about";
+import { postJSON } from "@/lib/api";
 import { reloadConfig, useConfig } from "@/lib/config";
 import {
   CLOUD_PROVIDERS,
@@ -104,6 +105,14 @@ function Settings() {
           {t("settings.mcpIntro")}
         </p>
         <McpSetup config={config} />
+      </section>
+
+      <section className="card stack">
+        <h2>{t("settings.diveDeckTitle")}</h2>
+        <p className="muted" style={{ margin: 0 }}>
+          {t("settings.diveDeckIntro")}
+        </p>
+        <DiveDeckConnection config={config} />
       </section>
 
       <section className="card stack">
@@ -394,6 +403,71 @@ function McpSetup({ config }: { config: ConfigStatus }) {
       <p className="small muted" style={{ margin: 0 }}>
         {t("settings.mcpExamples")} <code>/mcp__tripdeck__plan-day</code>, <code>/mcp__tripdeck__import-bookings</code>.
       </p>
+    </div>
+  );
+}
+
+/** Where DiveDeck listens unless told otherwise. */
+const DIVEDECK = "http://localhost:3001";
+
+function DiveDeckConnection({ config }: { config: ConfigStatus }) {
+  const t = useT();
+  const on = !!config.set.diveDeckUrl;
+  const fromEnv = config.fromEnv.includes("diveDeckUrl");
+  const [address, setAddress] = useState(config.diveDeckUrl ?? DIVEDECK);
+  const [answers, setAnswers] = useState<boolean>();
+  const [error, setError] = useState<string>();
+  const url = config.diveDeckUrl;
+  useEffect(() => {
+    if (!on) return;
+    let gone = false;
+    fetch("/api/divedeck")
+      .then((res) => res.json())
+      .then((s: { answers?: boolean }) => !gone && setAnswers(!!s.answers))
+      .catch(() => !gone && setAnswers(false));
+    return () => {
+      gone = true;
+    };
+  }, [on, url]);
+  const save = async (diveDeckUrl: string) => {
+    setError(undefined);
+    setAnswers(undefined);
+    try {
+      await postJSON("/api/config", { diveDeckUrl });
+      await reloadConfig();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <label className="check">
+        <input type="checkbox" checked={on} disabled={fromEnv} onChange={(e) => void save(e.target.checked ? address : "")} />
+        {t("settings.diveDeckOn")}
+      </label>
+      {on && (
+        <>
+          <label>
+            {t("settings.diveDeckAddress")}
+            <div className="row">
+              <input value={address} disabled={fromEnv} onChange={(e) => setAddress(e.target.value)} />
+              <button className="btn" disabled={fromEnv || !address.trim() || address.trim() === url} onClick={() => void save(address)}>
+                {t("common.save")}
+              </button>
+            </div>
+          </label>
+          {answers !== undefined && (
+            <span className="small muted" role="status">
+              {t(answers ? "settings.diveDeckAnswers" : "settings.diveDeckSilent")}
+            </span>
+          )}
+        </>
+      )}
+      {error && (
+        <span className="small" role="alert" style={{ color: "var(--danger)" }}>
+          {error}
+        </span>
+      )}
     </div>
   );
 }

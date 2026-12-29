@@ -4,6 +4,7 @@ import type { Lang } from "@/lib/i18n";
 import { reminderNumber, tripReminders, type Reminder } from "@/lib/reminders";
 import { computeTripTimeline } from "@/lib/timeline";
 import type { Trip } from "@/lib/types";
+import { personOn } from "@/lib/usePerson";
 
 /** Android keeps a limited number of alarms per app; the soonest ones are set, the rest when the app opens again. */
 const MAX_SCHEDULED = 60;
@@ -66,9 +67,9 @@ async function exactAllowed(): Promise<boolean> {
   }
 }
 
-/** Each trip's reminders still to come, soonest first. */
+/** Each trip's reminders still to come, soonest first; only the chosen traveller's, where one is picked on this phone. */
 export function remindersOf(trip: Trip, lang: Lang, now = new Date()): Reminder[] {
-  return tripReminders(trip, computeTripTimeline(trip, lang), lang, now);
+  return tripReminders(trip, computeTripTimeline(trip, lang), lang, now, personOn(trip));
 }
 
 /**

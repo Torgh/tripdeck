@@ -99,13 +99,15 @@ export function setDayCount(trip: Trip, count: number): Trip {
 /**
  * A new trip with the same plan: places, days, times and notes, with its dates open. What belongs to
  * the old one stays behind – booking numbers and statuses, payments, the entry check, a diver's
- * preparation, expenses, insurance policies and timetables. Providers, links and prices stay, as a guide.
+ * preparation and log, expenses, insurance policies and timetables. Providers, links and prices stay, as a guide.
  */
 export function copyTrip(trip: Trip, name: string): Trip {
-  const { startDate: _s, timing: _t, entry: _e, expenses: _x, journal: _j, mergedFrom: _m, emergency, ...plan } = structuredClone(trip);
+  const { startDate: _s, timing: _t, entry: _e, expenses: _x, journal: _j, mergedFrom: _m, emergency, ...copied } = structuredClone(trip);
+  const { tasks: oldTasks, ...plan } = copied;
   const items = Object.fromEntries(
     Object.values(plan.items).map((item) => {
       const next: Item = { ...item };
+      delete next.startUnsure;
       if (item.booking) {
         const { provider, url, price, onSite, cash, partOf } = item.booking;
         const kept = Object.entries({ provider, url, price, onSite, cash, partOf }).filter(([, v]) => v !== undefined);
@@ -113,7 +115,7 @@ export function copyTrip(trip: Trip, name: string): Trip {
         else delete next.booking;
       }
       if (item.dive) {
-        const { prep: _prep, ...dive } = item.dive;
+        const { prep: _prep, prepRemovedAt: _removed, endedAt: _ended, log: _log, ...dive } = item.dive;
         next.dive = dive;
       }
       return [item.id, next];
@@ -127,9 +129,15 @@ export function copyTrip(trip: Trip, name: string): Trip {
   );
   // The same things to pack, none of them packed yet.
   const packing = plan.packing && Object.fromEntries(Object.values(plan.packing).map(({ done: _done, ...p }) => [p.id, p]));
+  // Your own to-dos again, open and without the old dates; not the countdown's ticks or DiveDeck's list.
+  const tasks = Object.fromEntries(
+    Object.values(oldTasks ?? {})
+      .filter((task) => !task.step && !task.diveDeck)
+      .map(({ done: _done, due: _due, ...task }) => [task.id, task]),
+  );
   // Emergency numbers are the country's; the policies were for the old dates.
   const numbers = emergency && { ...(emergency.countries && { countries: emergency.countries }), ...(emergency.diving && { diving: emergency.diving }) };
-  return { ...plan, items, legs, ...(numbers && Object.keys(numbers).length ? { emergency: numbers } : {}), ...(packing ? { packing } : {}), id: newId(), name, updatedAt: new Date().toISOString() };
+  return { ...plan, items, legs, ...(numbers && Object.keys(numbers).length ? { emergency: numbers } : {}), ...(packing ? { packing } : {}), ...(Object.keys(tasks).length ? { tasks } : {}), id: newId(), name, updatedAt: new Date().toISOString() };
 }
 
 /** After a change of which cards follow which, or whom they are for: the lanes in order, no routes left over. */
