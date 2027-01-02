@@ -17,6 +17,7 @@ export const en = {
     dismiss: "Close",
   },
   common: {
+    newVersion: "Version {version} is out",
     discardAsk: "Discard what you entered?",
     discard: "Discard",
     keepEditing: "Keep editing",
@@ -132,7 +133,7 @@ export const en = {
     settings: "Settings",
     yourTrips: "Your trips",
     firstSlot: "Your first trip goes here",
-    firstSlotHint: "Start it in New trip below, or import a trip file",
+    firstSlotHint: "Create it here, or import a trip file",
     demoMeta: "Demo · {days} · dives, ferries, a rental car",
     try: "Try ›",
     days: plural({ one: "{n} day", other: "{n} days" }),
@@ -737,6 +738,9 @@ export const en = {
     resizeHint: "Drag to resize · double-click to hide the map",
   },
   phone: {
+    damagedTitle: "Some trips could not be read",
+    damagedText: "The trips saved on this phone are damaged. What could be recovered is on the list. Nothing was thrown away: save the damaged file, it may still be possible to repair it.",
+    damagedSave: "Save the file",
     menuTrip: "During the trip",
     menuPlan: "Planning",
     menuSend: "Send and copy",

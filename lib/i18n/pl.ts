@@ -17,6 +17,7 @@ export const pl: Messages = {
     dismiss: "Zamknij",
   },
   common: {
+    newVersion: "Jest wersja {version}",
     discardAsk: "Odrzucić wpisane dane?",
     discard: "Odrzuć",
     keepEditing: "Wróć do edycji",
@@ -138,7 +139,7 @@ export const pl: Messages = {
     settings: "Ustawienia",
     yourTrips: "Twoje podróże",
     firstSlot: "Tu pojawi się Twoja pierwsza podróż",
-    firstSlotHint: "Utwórz ją poniżej w sekcji Nowa podróż albo zaimportuj plik podróży",
+    firstSlotHint: "Utwórz ją tutaj albo zaimportuj plik podróży",
     demoMeta: "Demo · {days} · nurkowania, promy, wynajęte auto",
     try: "Zobacz ›",
     days: plural({ one: "{n} dzień", few: "{n} dni", many: "{n} dni", other: "{n} dnia" }),
@@ -781,6 +782,9 @@ export const pl: Messages = {
     resizeHint: "Przeciągnij, aby zmienić rozmiar · kliknij dwukrotnie, aby schować mapę",
   },
   phone: {
+    damagedTitle: "Nie udało się odczytać części podróży",
+    damagedText: "Podróże zapisane w tym telefonie są uszkodzone. To, co udało się odzyskać, jest na liście. Nic nie zostało skasowane: zapisz uszkodzony plik, może da się go jeszcze naprawić.",
+    damagedSave: "Zapisz plik",
     menuTrip: "W podróży",
     menuPlan: "Planowanie",
     menuSend: "Wysyłanie i kopie",

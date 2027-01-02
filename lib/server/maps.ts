@@ -94,10 +94,12 @@ export function routeMatrix(points: LatLng[], mode: RoutableMode) {
   );
 }
 
-/** The IANA time zone at a point. Google only – without a Google key there is none (503). */
+/** The IANA time zone at a point. */
 export function timeZone(point: LatLng): Promise<string> {
-  if (mapsProvider() === "osm") throw new HttpError(503, "Time zones need a Google Maps key.");
-  return google.timeZoneAt(point);
+  return withFallback(
+    () => google.timeZoneAt(point),
+    () => osm.osmTimeZone(point),
+  );
 }
 
 /** Elevations in metres for up to 100 points, in their order. */

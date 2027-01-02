@@ -1,23 +1,27 @@
 import { haversineM, SUGGEST_REACH_M, type DestinationArea, type SearchBias } from "../geo";
 import type { SearchOptions } from "../googlePlaces";
 import type { Lang } from "../i18n";
+import { inTurn } from "../inTurn";
 import type { LatLng, RoutableMode } from "../types";
 import { HttpError } from "./errors";
 import type { PlaceResult, RouteOut } from "./google";
 
 /**
  * Free OpenStreetMap-based services, used when no Google Maps key is configured:
- * Photon (search), Overpass (nearby places), FOSSGIS OSRM (routing) and Open-Meteo (elevation).
+ * Photon (search), Overpass (nearby places), FOSSGIS OSRM (routing) and Open-Meteo (elevation, time zones).
  * They are community-run: fine for personal planning, not for heavy traffic.
  */
 // The phone app calls them from its WebView, which sends its own User-Agent.
 const HEADERS: Record<string, string> =
   typeof window === "undefined" ? { "User-Agent": "TripDeck/0.1 (personal trip planner; https://github.com/)" } : {};
 
+/** A server that takes the request and never answers would keep the browser's connections busy. */
+const TIMEOUT_MS = 10_000;
+
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, { ...init, headers: { ...HEADERS, ...init?.headers }, cache: "no-store" });
+    res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), ...init, headers: { ...HEADERS, ...init?.headers }, cache: "no-store" });
   } catch {
     throw new HttpError(503, "OpenStreetMap services are unreachable – are you online?", "offline");
   }
@@ -436,7 +440,14 @@ function osrmBase(mode: RoutableMode): string {
 
 const coord = (p: LatLng) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`;
 
-export async function osmRoute(origin: LatLng, destination: LatLng, mode: RoutableMode): Promise<RouteOut> {
+/** The public routing server asks for one request a second; a trip opened for the first time has many legs. */
+const routeTurn = inTurn(1, 1100);
+
+export function osmRoute(origin: LatLng, destination: LatLng, mode: RoutableMode): Promise<RouteOut> {
+  return routeTurn(() => findRoute(origin, destination, mode));
+}
+
+async function findRoute(origin: LatLng, destination: LatLng, mode: RoutableMode): Promise<RouteOut> {
   const data = await getJson<{ code: string; routes?: { duration: number; distance: number; geometry: string }[] }>(
     `${osrmBase(mode)}/route/v1/driving/${coord(origin)};${coord(destination)}?overview=full&geometries=polyline`,
   );
@@ -464,4 +475,13 @@ export async function osmElevations(points: LatLng[]): Promise<number[]> {
   );
   if (data.elevation?.length !== points.length) throw new HttpError(502, "Elevation unavailable.", "failed");
   return data.elevation;
+}
+
+/** The IANA time zone at a point. */
+export async function osmTimeZone({ lat, lng }: LatLng): Promise<string> {
+  const data = await getJson<{ timezone?: string }>(
+    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&timezone=auto&forecast_days=1`,
+  );
+  if (!data.timezone) throw new HttpError(502, "Time zone unavailable.", "failed");
+  return data.timezone;
 }

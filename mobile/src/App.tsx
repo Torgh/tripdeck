@@ -9,13 +9,15 @@ import { useStore } from "@/lib/store";
 import { touch } from "@/lib/tripOps";
 import type { Trip } from "@/lib/types";
 import { useLang, useT } from "@/lib/useLang";
+import { download } from "@/lib/download";
+import { Modal } from "@/components/Modal";
 import { removeTripAttachments } from "./attachments";
 import { DriveDialog } from "./DriveDialog";
 import { loadDrive, useDriveSync } from "./drive";
 import { onReminderTap, syncReminders, useRemindersEnabled } from "./notify";
 import { sendDives, sendTrip, shareDownloads } from "./share";
 import { tidyMaps } from "./offlineMap";
-import { forgetTrip, importFromPc, loadTrips } from "./storage";
+import { damagedTrips, forgetTrip, importFromPc, loadTrips } from "./storage";
 import { TripList } from "./TripList";
 import { IDEAS_TAB, TripScreen } from "./TripScreen";
 import { ShareInDialog } from "./ShareInDialog";
@@ -51,6 +53,7 @@ export function App() {
   }, []);
   useDriveSync(loaded);
   const [driveOpen, setDriveOpen] = useState(false);
+  const [damageSeen, setDamageSeen] = useState(false);
 
   // A trip deleted here or, synced, on the PC takes its vouchers with it.
   useEffect(
@@ -212,6 +215,19 @@ export function App() {
           if (file) void importFile(file);
         }}
       />
+      {damagedTrips && !damageSeen && (
+        <Modal
+          title={t("phone.damagedTitle")}
+          onClose={() => setDamageSeen(true)}
+          footer={
+            <button className="btn primary" onClick={() => download(new Blob([damagedTrips!], { type: "text/plain" }), "tripdeck-damaged.txt")}>
+              {t("phone.damagedSave")}
+            </button>
+          }
+        >
+          <p>{t("phone.damagedText")}</p>
+        </Modal>
+      )}
       {driveOpen && <DriveDialog onClose={() => setDriveOpen(false)} />}
       {shared && (
         <ShareInDialog

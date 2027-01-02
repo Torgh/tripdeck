@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
+import { AppVersion } from "@/components/AppVersion";
 import { Modal } from "@/components/Modal";
 import { NewTripForm } from "@/components/NewTripForm";
 import { TripThumb } from "@/components/TripThumb";
@@ -14,6 +15,7 @@ import { useSyncState } from "@/lib/sync";
 import { ActionSheet } from "./ActionSheet";
 import { useDrive } from "./drive";
 import { chooseTheme } from "./theme";
+import { useInstalledVersion } from "./useInstalledVersion";
 
 interface Props {
   trips: Trip[];
@@ -49,6 +51,7 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
   const theme = useThemeChoice();
   const [themeOpen, setThemeOpen] = useState(false);
   const [adding, setAdding] = useState(false);
+  const version = useInstalledVersion();
 
   const tripCard = (trip: Trip) => {
     const days = trip.days.length;
@@ -148,6 +151,9 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
             </p>
           </>
         )}
+        <p className="muted small center" style={{ marginTop: 16 }}>
+          <AppVersion version={version} />
+        </p>
       </main>
       {/* Both ways to get a trip, in words and always in reach of the thumb. */}
       <div className="trips-bar">

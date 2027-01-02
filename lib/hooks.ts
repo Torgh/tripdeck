@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { ApiError, postJSON } from "./api";
 import { routeKey } from "./geo";
+import { inTurn } from "./inTurn";
 import { LookupPause } from "./lookupPause";
 import type { Rates } from "./money";
 import { isoDate } from "./time";
@@ -52,6 +53,20 @@ const routePause = new LookupPause(askAgain);
 const elevationPause = new LookupPause(askAgain);
 const zonePause = new LookupPause(askAgain);
 
+/**
+ * A browser keeps six connections to one server. Lookups waiting for a slow service may take only some of
+ * them, or saving and opening another page would wait too.
+ */
+const routeTurn = inTurn(2);
+const zoneTurn = inTurn(1);
+
+/** Its turn came after the service went out of reach: not asked, and not a failure of its own. */
+class Skipped extends Error {}
+const unlessPaused = async <T>(pause: LookupPause, ask: () => Promise<T>): Promise<T> => {
+  if (pause.paused) throw new Skipped();
+  return ask();
+};
+
 /** Asks again at once for the routes, elevations and time zones that failed: the connection is back. */
 export function retryLookups() {
   for (const pause of [routePause, elevationPause, zonePause]) pause.reset();
@@ -98,7 +113,9 @@ export function useRouteLegs(trip: Trip | undefined, timelines: DayTimeline[]) {
       if (upToDate || noRoute.has(attempt) || inFlight.has(attempt)) continue;
       inFlight.add(attempt);
       const k = legKey(from.id, to.id);
-      postJSON<{ route: RouteOut }>("/api/route", { origin, destination: target, mode: leg.mode, time })
+      routeTurn(() =>
+        unlessPaused(routePause, () => postJSON<{ route: RouteOut }>("/api/route", { origin, destination: target, mode: leg.mode, time })),
+      )
         .then(({ route }) => {
           routePause.worked();
           setLeg(trip.id, k, { mode: leg.mode, auto: leg.auto, result: { key, at, ...route }, error: undefined });
@@ -187,13 +204,14 @@ export function useTimeZones(trip: Trip | undefined) {
         const k = `${item.id}|${arrival}|${loc.lat},${loc.lng}`;
         if (zoneTried.has(k)) continue;
         zoneTried.add(k);
-        postJSON<{ timeZone: string }>("/api/timezone", { lat: loc.lat, lng: loc.lng })
+        zoneTurn(() => unlessPaused(zonePause, () => postJSON<{ timeZone: string }>("/api/timezone", { lat: loc.lat, lng: loc.lng })))
           .then(({ timeZone }) => {
             zonePause.worked();
             patchPlace(trip.id, item.id, arrival, loc, { timeZone });
           })
           .catch((err) => {
-            if (isUnavailable(err)) {
+            if (err instanceof Skipped) zoneTried.delete(k);
+            else if (isUnavailable(err)) {
               zoneTried.delete(k);
               zonePause.failed();
             } else patchPlace(trip.id, item.id, arrival, loc, { timeZone: null });
