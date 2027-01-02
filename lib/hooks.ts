@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { ApiError, postJSON } from "./api";
 import { routeKey } from "./geo";
+import { LookupPause } from "./lookupPause";
 import type { Rates } from "./money";
 import { isoDate } from "./time";
 import { waysOf } from "./participants";
@@ -40,23 +41,23 @@ export function useHydrated(): boolean {
 const inFlight = new Set<string>();
 /** Routes Google said do not exist; checked again after a reload. */
 const noRoute = new Set<string>();
-/**
- * Set when the server has no Google key (503) or the browser is offline: stop asking and let the
- * board fall back to straight-line estimates. Not persisted, so routing resumes after a reload.
- */
-let googleUnavailable = false;
-/** Bumped by `retryLookups`, so an open trip asks again for what it could not get. */
+/** Bumped when it is time to ask again, so an open trip looks up what it could not get. */
 const useLookupRound = create<{ round: number }>(() => ({ round: 0 }));
-
+const askAgain = () => useLookupRound.setState((s) => ({ round: s.round + 1 }));
 /**
- * Asks again for the routes, elevations and time zones that failed. The phone app stays open for days
- * and gets its connection back without a reload.
+ * While a service is out of reach (offline, busy) the board falls back to straight-line estimates and
+ * asks again after a while. One each: a height that could not be looked up must not stop the routes.
  */
+const routePause = new LookupPause(askAgain);
+const elevationPause = new LookupPause(askAgain);
+const zonePause = new LookupPause(askAgain);
+
+/** Asks again at once for the routes, elevations and time zones that failed: the connection is back. */
 export function retryLookups() {
-  googleUnavailable = false;
+  for (const pause of [routePause, elevationPause, zonePause]) pause.reset();
   elevationTried.clear();
   zoneTried.clear();
-  useLookupRound.setState((s) => ({ round: s.round + 1 }));
+  askAgain();
 }
 
 const isUnavailable = (err: unknown) => err instanceof ApiError && (err.status === 503 || err.status === 0);
@@ -83,7 +84,7 @@ export function useRouteLegs(trip: Trip | undefined, timelines: DayTimeline[]) {
   const setLeg = useStore((s) => s.setLeg);
   const round = useLookupRound((s) => s.round);
   useEffect(() => {
-    if (!trip || googleUnavailable) return;
+    if (!trip || routePause.paused) return;
     for (const { from, to, time } of legsToRoute(trip, timelines)) {
       const origin = leavesFrom(from);
       const target = headsFor(to);
@@ -98,9 +99,12 @@ export function useRouteLegs(trip: Trip | undefined, timelines: DayTimeline[]) {
       inFlight.add(attempt);
       const k = legKey(from.id, to.id);
       postJSON<{ route: RouteOut }>("/api/route", { origin, destination: target, mode: leg.mode, time })
-        .then(({ route }) => setLeg(trip.id, k, { mode: leg.mode, auto: leg.auto, result: { key, at, ...route }, error: undefined }))
+        .then(({ route }) => {
+          routePause.worked();
+          setLeg(trip.id, k, { mode: leg.mode, auto: leg.auto, result: { key, at, ...route }, error: undefined });
+        })
         .catch((err: Error) => {
-          if (isUnavailable(err)) googleUnavailable = true;
+          if (isUnavailable(err)) routePause.failed();
           // Remember only a genuine "no route between these points"; transient errors are retried.
           else if (err instanceof ApiError && err.status === 404) {
             noRoute.add(attempt);
@@ -135,7 +139,7 @@ const ELEVATION_BATCH = 100;
 export function useElevations(trip: Trip | undefined) {
   const round = useLookupRound((s) => s.round);
   useEffect(() => {
-    if (!trip || googleUnavailable) return;
+    if (!trip || elevationPause.paused) return;
     const hasDives = Object.values(trip.items).some((i) => i.type === "dive");
     if (!hasDives) return;
     const todo: { itemId: string; loc: Location }[] = [];
@@ -151,13 +155,16 @@ export function useElevations(trip: Trip | undefined) {
       const batch = todo.slice(i, i + ELEVATION_BATCH);
       const points = batch.map(({ loc }) => ({ lat: loc.lat, lng: loc.lng }));
       postJSON<{ elevations: number[] }>("/api/elevation", { points })
-        .then(({ elevations }) =>
-          batch.forEach(({ itemId, loc }, j) => patchPlace(trip.id, itemId, false, loc, { elevationM: elevations[j] })),
-        )
+        .then(({ elevations }) => {
+          elevationPause.worked();
+          batch.forEach(({ itemId, loc }, j) => patchPlace(trip.id, itemId, false, loc, { elevationM: elevations[j] }));
+        })
         .catch((err) => {
           // Only remember a failure for these places when the lookup itself failed.
-          if (isUnavailable(err)) googleUnavailable = true;
-          else batch.forEach(({ itemId, loc }) => patchPlace(trip.id, itemId, false, loc, { elevationM: null }));
+          if (isUnavailable(err)) {
+            batch.forEach(({ itemId, loc }) => elevationTried.delete(`${itemId}|${loc.lat},${loc.lng}`));
+            elevationPause.failed();
+          } else batch.forEach(({ itemId, loc }) => patchPlace(trip.id, itemId, false, loc, { elevationM: null }));
         });
     }
   }, [trip, round]);
@@ -169,7 +176,7 @@ const zoneTried = new Set<string>();
 export function useTimeZones(trip: Trip | undefined) {
   const round = useLookupRound((s) => s.round);
   useEffect(() => {
-    if (!trip || googleUnavailable) return;
+    if (!trip || zonePause.paused) return;
     for (const item of Object.values(trip.items)) {
       if (item.type !== "transport") continue;
       for (const [arrival, loc] of [
@@ -181,10 +188,15 @@ export function useTimeZones(trip: Trip | undefined) {
         if (zoneTried.has(k)) continue;
         zoneTried.add(k);
         postJSON<{ timeZone: string }>("/api/timezone", { lat: loc.lat, lng: loc.lng })
-          .then(({ timeZone }) => patchPlace(trip.id, item.id, arrival, loc, { timeZone }))
+          .then(({ timeZone }) => {
+            zonePause.worked();
+            patchPlace(trip.id, item.id, arrival, loc, { timeZone });
+          })
           .catch((err) => {
-            if (isUnavailable(err)) googleUnavailable = true;
-            else patchPlace(trip.id, item.id, arrival, loc, { timeZone: null });
+            if (isUnavailable(err)) {
+              zoneTried.delete(k);
+              zonePause.failed();
+            } else patchPlace(trip.id, item.id, arrival, loc, { timeZone: null });
           });
       }
     }

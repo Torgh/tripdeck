@@ -2367,18 +2367,6 @@ select.paid-by {
   max-width: 260px;
 }
 
-/* A card's vouchers in its editor. */
-.voucher-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.voucher-list li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 /* Everything on a card, to read (components/ItemDetails.tsx). */
 .item-view-section {
   display: grid;

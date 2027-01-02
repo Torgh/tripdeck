@@ -8,6 +8,13 @@ import { Spinner } from "./Modal";
 
 const ACCEPT = "image/png,image/jpeg,image/webp,image/gif,image/heic,application/pdf,.pdf";
 
+/** A PDF or a picture, at a glance. */
+const VoucherKind = ({ type }: { type: string }) => (
+  <span className="voucher-kind">
+    <Icon name={type === "application/pdf" ? "file" : "image"} size={20} />
+  </span>
+);
+
 /** A card's vouchers and tickets in the web app: open, add, remove. */
 export function Vouchers({ tripId, itemId }: { tripId: string; itemId: string }) {
   const t = useT();
@@ -35,17 +42,18 @@ export function Vouchers({ tripId, itemId }: { tripId: string; itemId: string })
         <ul className="voucher-list">
           {vouchers.map((v) => (
             <li key={v.id}>
-              <a className="grow" href={voucherUrl(v)} target="_blank" rel="noreferrer">
-                <Icon name={v.type === "application/pdf" ? "file" : "image"} size={14} /> {v.name}
+              <VoucherKind type={v.type} />
+              <a className="voucher-name" href={voucherUrl(v)} target="_blank" rel="noreferrer">
+                {v.name}
               </a>
               <button
                 type="button"
-                className="btn small ghost danger"
+                className="voucher-remove"
                 aria-label={t("attachments.remove", { name: v.name })}
                 disabled={busy}
                 onClick={() => confirm(t("vouchers.removeConfirm", { name: v.name })) && void run(() => deleteVoucher(v))}
               >
-                🗑
+                <Icon name="trash" size={20} />
               </button>
             </li>
           ))}
@@ -86,16 +94,15 @@ export function NewVouchers({ files, onChange }: { files: File[]; onChange: (fil
         <ul className="voucher-list">
           {files.map((f, i) => (
             <li key={`${i}-${f.name}`}>
-              <span className="grow">
-                <Icon name={f.type === "application/pdf" ? "file" : "image"} size={14} /> {f.name}
-              </span>
+              <VoucherKind type={f.type} />
+              <span className="voucher-name">{f.name}</span>
               <button
                 type="button"
-                className="btn small ghost danger"
+                className="voucher-remove"
                 aria-label={t("attachments.remove", { name: f.name })}
                 onClick={() => onChange(files.filter((x) => x !== f))}
               >
-                🗑
+                <Icon name="trash" size={20} />
               </button>
             </li>
           ))}
