@@ -8,20 +8,19 @@ import type { Trip } from "@/lib/types";
 import { copiesOf, markSent } from "./storage";
 
 const FOLDER = "shared";
+/** A file goes to Android as text, in pieces: a backup with many photos would not fit in memory at once. */
+const PIECE = 3 * 1024 * 1024;
 
 /**
  * Hands a file to Android's share sheet (Drive, OneDrive, Gmail, Quick Share…). False when the user
  * closed the sheet without choosing anything.
  */
-async function shareFile(blob: Blob, fileName: string): Promise<boolean> {
+export async function shareFile(blob: Blob, fileName: string): Promise<boolean> {
   // Only the last file is kept: the app it went to has read it by the time another is shared.
   await Filesystem.rmdir({ path: FOLDER, directory: Directory.Cache, recursive: true }).catch(() => undefined);
-  const { uri } = await Filesystem.writeFile({
-    path: `${FOLDER}/${fileName}`,
-    directory: Directory.Cache,
-    data: await fileToBase64(blob),
-    recursive: true,
-  });
+  const target = { path: `${FOLDER}/${fileName}`, directory: Directory.Cache };
+  const { uri } = await Filesystem.writeFile({ ...target, data: await fileToBase64(blob.slice(0, PIECE)), recursive: true });
+  for (let at = PIECE; at < blob.size; at += PIECE) await Filesystem.appendFile({ ...target, data: await fileToBase64(blob.slice(at, at + PIECE)) });
   return share({ files: [uri], dialogTitle: fileName });
 }
 

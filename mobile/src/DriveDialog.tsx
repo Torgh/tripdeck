@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Modal } from "@/components/Modal";
+import { Icon } from "@/components/Icon";
+import { SOURCE_URL } from "@/lib/about";
 import { LOCALE } from "@/lib/i18n";
+import { rich } from "@/lib/i18n/rich";
 import { syncNow, useSyncState } from "@/lib/sync";
 import { useLang, useT } from "@/lib/useLang";
 import { connectDrive, disconnectDrive, reconnectDrive, useDrive, type ConnectError } from "./drive";
@@ -8,7 +11,7 @@ import { setVoucherSync, syncVouchers, useVoucherSync } from "./voucherSync";
 import { useStore } from "@/lib/store";
 
 /** Connecting Google Drive, and how the sync is doing. */
-export function DriveDialog({ onClose }: { onClose: () => void }) {
+export function DriveDialog({ onBackup, onClose }: { onBackup?: () => void; onClose: () => void }) {
   const t = useT();
   const lang = useLang();
   const { email, signInAgain } = useDrive();
@@ -40,7 +43,7 @@ export function DriveDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
-      title={t("drive.title")}
+      title={t(email ? "drive.title" : "drive.name")}
       onClose={onClose}
       footer={
         email ? (
@@ -54,7 +57,20 @@ export function DriveDialog({ onClose }: { onClose: () => void }) {
               </button>
             )}
           </>
-        ) : undefined
+        ) : (
+          <>
+            {onBackup && (
+              <button className="btn" onClick={onBackup}>
+                <Icon name="export" size={18} />
+                {t("backup.title")}
+              </button>
+            )}
+            <button className="btn primary grow" disabled={busy} onClick={connect}>
+              {busy ? <span className="spinner" /> : <Icon name="cloud" size={18} />}
+              {t("drive.connect")}
+            </button>
+          </>
+        )
       }
     >
       {email && (
@@ -84,11 +100,29 @@ export function DriveDialog({ onClose }: { onClose: () => void }) {
         </div>
       )}
       <p>{t(email ? "drive.how" : "drive.intro")}</p>
-      {!email && <p className="muted small">{t("drive.pcFirst")}</p>}
-      {(!email || signInAgain) && (
+      {!email && (
+        <>
+          <p className="set-note warn">{rich(t("drive.setupFirst"), { b: (s) => <strong>{s}</strong> })}</p>
+          <ol className="set-steps">
+            {(["step1", "step2", "step3"] as const).map((step) => (
+              <li key={step}>
+                <span className="set-text">
+                  <strong>{t(`drive.${step}`)}</strong>
+                  <span>{t(`drive.${step}Hint`)}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <a className="set-link" href={`${SOURCE_URL}/wiki/Phone-app`} target="_blank" rel="noreferrer">
+            <Icon name="open" size={18} />
+            {t("drive.guide")}
+          </a>
+        </>
+      )}
+      {signInAgain && (
         <button className="btn primary" disabled={busy} onClick={connect}>
           {busy ? <span className="spinner" /> : null}
-          {t(signInAgain ? "drive.signIn" : "drive.connect")}
+          {t("drive.signIn")}
         </button>
       )}
       {error && error !== "cancelled" && <p className="error" role="alert">{t(`drive.error.${error}`)}</p>}
@@ -103,7 +137,7 @@ export function DriveDialog({ onClose }: { onClose: () => void }) {
           </span>
         </label>
       )}
-      <p className="muted small">{t("drive.privacy")}</p>
+      <p className="muted small">{t(email ? "drive.privacy" : "drive.without")}</p>
     </Modal>
   );
 }

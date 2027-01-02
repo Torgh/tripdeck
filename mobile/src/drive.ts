@@ -5,7 +5,7 @@ import { create } from "zustand";
 import { DriveStore, forgetDriveListings } from "@/lib/driveStore";
 import { importOnPhone } from "@/lib/roundTrip";
 import { HttpError } from "@/lib/server/errors";
-import { forgetStorage, syncNow, syncWith, useServerSync } from "@/lib/sync";
+import { forgetStorage, syncNow, syncWith, useServerSync, useSyncState } from "@/lib/sync";
 import { copiesOf } from "./storage";
 import { DriveVouchers } from "@/lib/vouchers";
 
@@ -32,6 +32,13 @@ interface DriveState {
   signInAgain: boolean;
 }
 export const useDrive = create<DriveState>()(() => ({ signInAgain: false }));
+
+/** The sync needs the user: to sign in again, or to see what went wrong. */
+export function useDriveAttention(): boolean {
+  const { email, signInAgain } = useDrive();
+  const failed = useSyncState((s) => s.state.status === "error");
+  return signInAgain || (!!email && failed);
+}
 
 const ACCOUNT = "driveAccount";
 /** Google's tokens last an hour; asking Play services again sooner costs nothing over the network. */

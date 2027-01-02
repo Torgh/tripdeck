@@ -43,6 +43,13 @@ function removedHere(): Record<string, string> {
 }
 const saveRemoved = (removed: Record<string, string>) => localStorage.setItem(REMOVED, JSON.stringify(removed));
 
+/** Brought back from a backup: no longer to be deleted on Drive. */
+export function forgetRemovedVouchers(ids: string[]) {
+  const removed = removedHere();
+  for (const id of ids) delete removed[id];
+  saveRemoved(removed);
+}
+
 const current = async (a: Attachment) => (await tripAttachments(a.tripId)).find((x) => x.id === a.id);
 
 /** Removes a voucher from the phone and, if it was uploaded, from Drive with the next sync. */

@@ -318,15 +318,8 @@ p {
   font-size: 14px;
   font-weight: 700;
 }
-.first-how {
-  margin-top: 14px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.first-how b {
-  color: var(--text);
+.first-have {
+  margin-top: 8px;
 }
 
 .trip-row {
@@ -1746,13 +1739,7 @@ body:has(.undo-toast) .toast {
 }
 
 /* Google Drive sync: the cloud in the trip list's header. */
-.icon-btn.drive {
-  color: var(--muted);
-}
-.icon-btn.drive.on {
-  color: var(--accent);
-}
-.icon-btn.drive.attention {
+.icon-btn.attention {
   color: var(--warn);
 }
 .drive-account {
@@ -2201,4 +2188,175 @@ body:has(.trips-bar) .toast {
 .who-chips button,
 .who-chips input {
   min-height: 44px;
+}
+
+/* ---------- Settings, backup and restore ---------- */
+.settings {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+.set-group {
+  display: grid;
+  gap: 8px;
+}
+.set-group h2,
+.set-group h3 {
+  margin: 0 2px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.set-box {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.set-choice {
+  display: flex;
+  gap: 6px;
+  padding: 12px;
+}
+.set-choice .btn {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 14px;
+  justify-content: center;
+}
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  margin: 0;
+  padding: 9px 14px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+}
+.set-row + .set-row {
+  border-top: 1px solid var(--border);
+}
+.set-row > .icon {
+  color: var(--muted);
+}
+.set-row.attention > .icon,
+.set-row.attention .set-text > span {
+  color: var(--warn);
+}
+.set-row:is(button, a):active {
+  background: var(--surface-2);
+}
+.set-row:disabled {
+  opacity: 0.55;
+}
+.set-row input[type="checkbox"] {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.set-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.set-text strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.set-text > span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.set-more {
+  display: flex;
+  color: var(--muted);
+  transform: rotate(-90deg);
+}
+.set-chip {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.set-chip.new {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.set-chip.merge {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.set-note {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+}
+.set-note.warn {
+  display: block;
+  border-color: transparent;
+  background: var(--warn-soft);
+  color: var(--text);
+  font-size: 14px;
+}
+.set-note.warn strong {
+  color: var(--warn);
+}
+.restore-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.set-steps {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.set-steps li {
+  display: flex;
+  gap: 12px;
+  counter-increment: step;
+}
+.set-steps li::before {
+  content: counter(step);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+.set-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 600;
 }

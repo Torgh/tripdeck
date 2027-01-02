@@ -27,7 +27,7 @@ export { expect };
 
 /** Fills in the new trip dialog, the same on the desktop and the phone. */
 export async function createTrip(page: Page, trip: { destination: string; name: string; days: number }) {
-  await page.getByRole("button", { name: "Your first trip goes here" }).click();
+  await page.getByRole("button", { name: /first trip/ }).click();
   const dialog = page.getByRole("dialog", { name: "New trip" });
   await dialog.getByLabel("Destination").fill(trip.destination);
   await dialog.getByLabel("Trip name").fill(trip.name);

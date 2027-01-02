@@ -1,6 +1,10 @@
 import { readFile } from "node:fs/promises";
+import { unzipSync } from "fflate";
 import { demoTrip } from "../lib/demo";
 import { createTrip, expect, test } from "./fixtures";
+
+/** One grey pixel. */
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNoAAAAggCBd81ytgAAAABJRU5ErkJggg==", "base64");
 
 test("a trip made on the phone is still there after a restart", async ({ page }) => {
   await page.goto("/");
@@ -151,4 +155,79 @@ test("trips that can't be read are kept, not written over", async ({ page }) => 
   await page.reload();
   await expect(page.getByRole("button", { name: /Lisbon weekend/ })).toBeVisible();
   await expect(dialog).toBeHidden();
+});
+
+test("a backup brings the trips and their files to an empty phone, and deletes nothing", async ({ page }) => {
+  await page.goto("/");
+  await createTrip(page, { destination: "Lisbon, Portugal", name: "Lisbon weekend", days: 2 });
+  const addCard = async (title: string, file?: string) => {
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByRole("menuitem", { name: "A place or a booking" }).click();
+    const editor = page.getByRole("dialog", { name: "Add to trip" });
+    await editor.getByLabel("Title").fill(title);
+    if (file) await editor.locator('input[type="file"]').setInputFiles({ name: file, mimeType: "image/png", buffer: PNG });
+    await editor.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(editor).toBeHidden();
+  };
+  await addCard("Belém Tower", "tower.png");
+  // What is only for this phone must not be in the file.
+  await page.locator("header button").last().click();
+  await page.getByRole("menuitem", { name: "Emergency card" }).click();
+  const card = page.getByRole("dialog", { name: "Emergency card" });
+  await card.getByRole("button", { name: "Edit: Relatives and health" }).click();
+  await card.getByLabel("Medicines and allergies").fill("allergic to penicillin");
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card.getByLabel("Medicines and allergies")).toBeHidden();
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: /Make a backup/ }).click();
+  const download = page.waitForEvent("download");
+  const dialog = page.getByRole("dialog", { name: "Backup" });
+  await expect(dialog).toContainText("1 file,");
+  await dialog.getByRole("button", { name: "Create the backup" }).click();
+  const made = await (await download).path();
+  await expect(page.getByRole("button", { name: /Make a backup/ })).toContainText("1 trip");
+  const files = unzipSync(new Uint8Array(await readFile(made)));
+  expect(Object.keys(files).sort()).toEqual(["backup.json", "trips/1-lisbon-weekend.tripdeck.json", "vouchers/1-1.png"]);
+  for (const bytes of Object.values(files)) expect(Buffer.from(bytes).toString()).not.toContain("penicillin");
+
+  // A new phone.
+  await page.evaluate(async () => {
+    localStorage.clear();
+    for (const { name } of await indexedDB.databases()) indexedDB.deleteDatabase(name!);
+  });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /Plan your first trip/ })).toBeVisible();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: /A trip from someone else/ }).click();
+  const choose = { name: "backup.zip", mimeType: "application/zip", buffer: await readFile(made) };
+  await (await chooser).setFiles(choose);
+  const restore = page.getByRole("dialog", { name: "Restore from a backup" });
+  await expect(restore.getByText("New", { exact: true })).toBeVisible();
+  await restore.getByRole("button", { name: "Restore 1 trip" }).click();
+  await expect(restore).toBeHidden();
+  await page.getByRole("button", { name: /Lisbon weekend/ }).click();
+  await expect(page.locator(".card-title", { hasText: "Belém Tower" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Belém Tower \(1\)/ })).toBeVisible();
+
+  // Once more over a trip with a newer card: the phone has it all, and keeps the card.
+  await addCard("Time Out Market");
+  await page.goto("/");
+  await page.locator('input[type="file"]').first().setInputFiles(choose);
+  await expect(restore.getByRole("button", { name: "Nothing to restore" })).toBeDisabled();
+  await restore.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: /Lisbon weekend/ }).click();
+  await expect(page.locator(".card-title", { hasText: "Time Out Market" })).toBeVisible();
+});
+
+test("the language is chosen in the settings", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("radio", { name: "Polski" }).click();
+  await expect(page.getByRole("heading", { name: "Ustawienia" })).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Zaplanuj pierwszą podróż/ })).toBeVisible();
 });

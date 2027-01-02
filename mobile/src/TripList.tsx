@@ -6,15 +6,11 @@ import { NewTripForm } from "@/components/NewTripForm";
 import { TripThumb } from "@/components/TripThumb";
 import { demoTrip } from "@/lib/demo";
 import { groupTrips, nextTripId, tripCountdown, shortTripDates } from "@/lib/itinerary";
-import { rich } from "@/lib/i18n/rich";
 import type { Trip } from "@/lib/types";
-import { THEME_CHOICES } from "@/lib/theme";
 import { useLang, useT } from "@/lib/useLang";
-import { useThemeChoice } from "@/lib/useTheme";
-import { useSyncState } from "@/lib/sync";
 import { ActionSheet } from "./ActionSheet";
-import { useDrive } from "./drive";
-import { chooseTheme } from "./theme";
+import { useDrive, useDriveAttention } from "./drive";
+import { Row } from "./SettingsScreen";
 import { useInstalledVersion } from "./useInstalledVersion";
 
 interface Props {
@@ -28,28 +24,21 @@ interface Props {
   onDelete: (id: string) => void;
   /** Google Drive: connect it, or see how the sync is doing. */
   onDrive: () => void;
+  onSettings: () => void;
 }
-
-const THEME_ICON = { system: "phone", light: "sun", dark: "moon" } as const;
-
-const code = (s: string) => <code>{s}</code>;
 
 /** How long a finger rests on a trip before its menu opens. */
 const HOLD_MS = 450;
 
-export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDemo, onDelete, onDrive }: Props) {
+export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDemo, onDelete, onDrive, onSettings }: Props) {
   const t = useT();
   const lang = useLang();
-  const drive = useDrive();
-  const synced = !!drive.email;
-  const syncFailed = useSyncState((s) => s.state.status === "error");
-  const attention = drive.signInAgain || (synced && syncFailed);
+  const synced = useDrive((s) => !!s.email);
+  const attention = useDriveAttention();
   const { current, coming, earlier } = groupTrips(trips, now);
   const next = nextTripId(trips, now);
   const demo = useMemo(() => demoTrip(), []);
   const [menuFor, setMenuFor] = useState<Trip>();
-  const theme = useThemeChoice();
-  const [themeOpen, setThemeOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const version = useInstalledVersion();
 
@@ -97,16 +86,13 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
       <header className="appbar">
         <img src="./icon.svg" alt="" className="logo" />
         <h1 className="grow">TripDeck</h1>
-        <button className="icon-btn" aria-label={t("settings.themeLabel")} title={t("settings.themeLabel")} onClick={() => setThemeOpen(true)}>
-          <Icon name="theme" size={22} />
-        </button>
         <button
-          className={`icon-btn drive${attention ? " attention" : synced ? " on" : ""}`}
-          aria-label={`${t("drive.title")}${attention ? ` – ${t("sync.notSynced")}` : ""}`}
-          title={t("drive.title")}
-          onClick={onDrive}
+          className={`icon-btn${attention ? " attention" : ""}`}
+          aria-label={`${t("common.settings")}${attention ? ` – ${t("sync.notSynced")}` : ""}`}
+          title={t("common.settings")}
+          onClick={onSettings}
         >
-          <Icon name={attention ? "warn" : "cloud"} size={22} />
+          <Icon name={attention ? "warn" : "gear"} size={22} />
         </button>
       </header>
 
@@ -119,19 +105,19 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
                 +
               </span>
               <span className="trip-text">
-                <span className="trip-name">{t("home.firstSlot")}</span>
-                <span className="muted small">{rich(t("phone.importFirst"), { code })}</span>
+                <span className="trip-name">{t("phone.firstTrip")}</span>
+                <span className="muted small">{t("phone.firstTripHint")}</span>
               </span>
             </button>
-            {!synced && (
-              <button className="btn" onClick={onDrive}>
-                <Icon name="cloud" size={18} />
-                {t("drive.connect")}
-              </button>
-            )}
             <p className="muted small first-or">{t("phone.lookAround")}</p>
             {demoTile}
-            <p className="first-how muted small">{rich(t("phone.howTo"), { b: (s) => <b>{s}</b> })}</p>
+            <section className="set-group first-have">
+              <h2>{t("phone.haveTrips")}</h2>
+              <div className="set-box">
+                <Row icon="import" label={t("phone.importTrip")} hint={t("phone.importHint")} onClick={onImport} />
+                {!synced && <Row icon="cloud" label={t("drive.name")} hint={t("drive.ownSetup")} onClick={onDrive} />}
+              </div>
+            </section>
           </div>
         )}
 
@@ -182,19 +168,6 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
               },
             },
           ]}
-        />
-      )}
-      {themeOpen && (
-        <ActionSheet
-          title={t("settings.themeLabel")}
-          onClose={() => setThemeOpen(false)}
-          actions={THEME_CHOICES.map((c) => ({
-            icon: THEME_ICON[c],
-            label: t(`theme.${c}`),
-            hint: c === "system" ? t("settings.themeSystem") : undefined,
-            checked: theme === c,
-            onSelect: () => chooseTheme(c),
-          }))}
         />
       )}
       {adding && (

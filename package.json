@@ -38,6 +38,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@vis.gl/react-google-maps": "^1.10.2",
+    "fflate": "^0.8.4",
     "maplibre-gl": "^6.23.1",
     "nanoid": "^6.0.2",
     "next": "^16.5.3",
