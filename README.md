@@ -81,11 +81,13 @@ One question, and the verdicts are on your TripDeck board, on the phone too. On 
 
 ## On your phone
 
-The Android app shows today's plan with the next stop on top, and *Navigate* and the voucher one tap away. It works without internet, reminds you when to leave, takes expenses and journal notes, and stays in sync with the computer through Google Drive. An emergency card keeps the numbers to call, your insurance and tonight's address for a driver at hand; medicines, allergies and your relatives' contact stay on the phone only.
+The Android app shows today's plan with the next stop on top, and *Navigate* and the voucher one tap away. It works without internet, reminds you when to leave, takes expenses and journal notes, and can stay in sync with the computer through Google Drive. An emergency card keeps the numbers to call, your insurance and tonight's address for a driver at hand; medicines, allergies and your relatives' contact stay on the phone only.
 
-![TripDeck on the phone: the trip list, today with the next card and its Navigate button, the next day with its map in dark mode, and the emergency card](docs/phone.png)
+It does not need the computer or an account: plan a trip on the phone, and back up all your trips, with their vouchers and photos, to one file that brings them back on a new phone. What stays on the phone only is not in it.
 
-**[Download the APK](https://github.com/Torgh/tripdeck/releases/latest)** from the latest release, open it on a phone with Android 8.0 or newer, and allow the installation when Android asks. It works on its own, and trades trips with the computer as files. Sync through Google Drive needs a build of your own for now: [Phone app](https://github.com/Torgh/tripdeck/wiki/Phone-app) explains how.
+![TripDeck on the phone: today with the next card and its Navigate button, the next day with its map in dark mode, the emergency card, and the settings with the backup](docs/phone.png)
+
+**[Download the APK](https://github.com/Torgh/tripdeck/releases/latest)** from the latest release, open it on a phone with Android 8.0 or newer, and allow the installation when Android asks. It trades trips with the computer as files. Sync through Google Drive needs a Google project and a build of your own: [Phone app](https://github.com/Torgh/tripdeck/wiki/Phone-app) explains how.
 
 ## Manual
 
