@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { demoTrip } from "../lib/demo";
 import { createTrip, expect, test } from "./fixtures";
 
 test("a trip made on the phone is still there after a restart", async ({ page }) => {
@@ -69,4 +70,64 @@ test("the dives go to DiveDeck's phone app and come back as they went", async ({
   await page.locator('input[type="file"]').first().setInputFiles({ name: "back.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(back)) });
   await expect(page.getByRole("status").filter({ hasText: "has what DiveDeck knows" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).toContain("17.6");
+});
+
+test("routes come by themselves once the service is back, whatever else is down", async ({ page }) => {
+  // Heights and time zones stay out of reach (fixtures.ts); only the routes recover.
+  let up = false;
+  let refused = 0;
+  await page.route("https://routing.openstreetmap.de/**", (route) => {
+    if (!up) {
+      refused++;
+      return route.abort("internetdisconnected");
+    }
+    return route.fulfill({
+      headers: { "Access-Control-Allow-Origin": "*" },
+      json: { code: "Ok", routes: [{ duration: 600, distance: 5000, geometry: "_p~iF~ps|U_ulLnnqC" }] },
+    });
+  });
+  await page.clock.install();
+  await page.goto("/");
+  // One leg only, from a flight to the rental car: more would queue up and hide that nobody asks again.
+  const demo = demoTrip();
+  const [flight, rental] = demo.days[0].itemIds.map((id) => demo.items[id]);
+  delete flight.location!.timeZone;
+  delete flight.transport!.toLocation!.timeZone;
+  const trip = {
+    ...demo,
+    name: "No routes yet",
+    days: [{ ...demo.days[0], itemIds: [flight.id, rental.id] }],
+    ideas: [],
+    items: { [flight.id]: flight, [rental.id]: rental },
+    legs: {},
+  };
+  await page.locator('input[type="file"]').first().setInputFiles({ name: "trip.tripdeck.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(trip)) });
+  await expect(page.locator(".day-strip")).toBeVisible();
+  await expect.poll(() => refused).toBeGreaterThan(0);
+  await page.clock.runFor(2_000);
+  up = true;
+  await page.clock.runFor(60_000);
+  await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).toContain("_p~iF~ps|U_ulLnnqC");
+});
+
+test("files picked for a new card are rows, with the bin at the right", async ({ page }) => {
+  await page.goto("/");
+  await createTrip(page, { destination: "Lisbon", name: "Lisbon weekend", days: 3 });
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: "A place or a booking" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add to trip" });
+  const long = "Booking_confirmation_with_a_very_long_name_2027-01-02.png";
+  await dialog.locator('input[type="file"]').setInputFiles([
+    { name: "ticket.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") },
+    { name: long, mimeType: "image/png", buffer: Buffer.from("x") },
+  ]);
+  const rows = dialog.locator(".voucher-list li");
+  await expect(rows).toHaveCount(2);
+  await expect(dialog.locator(".voucher-list")).toHaveCSS("list-style-type", "none");
+  const row = (await rows.nth(1).boundingBox())!;
+  const bin = (await dialog.getByRole("button", { name: `Remove ${long}` }).boundingBox())!;
+  expect(bin.width).toBeGreaterThanOrEqual(44);
+  expect(row.x + row.width - (bin.x + bin.width)).toBeLessThan(8);
+  await dialog.getByRole("button", { name: "Remove ticket.pdf" }).click();
+  await expect(rows).toHaveCount(1);
 });
