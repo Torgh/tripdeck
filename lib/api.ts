@@ -8,6 +8,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
+    public code?: ErrorCode,
   ) {
     super(message);
   }
@@ -34,7 +35,7 @@ export async function postJSON<T>(url: string, body: unknown, signal?: AbortSign
     } catch (err) {
       const { name, message, status, code } = err as Error & { status?: number; code?: ErrorCode };
       if (name === "AbortError") throw err;
-      throw new ApiError(errorText({ message, code }), status ?? 500);
+      throw new ApiError(errorText({ message, code }), status ?? 500, code);
     }
   }
   let res: Response;
@@ -47,10 +48,10 @@ export async function postJSON<T>(url: string, body: unknown, signal?: AbortSign
     });
   } catch (err) {
     if ((err as Error).name === "AbortError") throw err;
-    throw new ApiError(errorText({ code: "offline" }), 0);
+    throw new ApiError(errorText({ code: "offline" }), 0, "offline");
   }
   const data = (await res.json().catch(() => ({}))) as T & { error?: string; code?: ErrorCode };
-  if (!res.ok) throw new ApiError(errorText({ message: data.error, code: data.code }), res.status);
+  if (!res.ok) throw new ApiError(errorText({ message: data.error, code: data.code }), res.status, data.code);
   return data;
 }
 

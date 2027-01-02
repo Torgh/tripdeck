@@ -54,8 +54,12 @@ export function TripMap({
 
   // Without a Google browser key, an OpenStreetMap-based map needs no setup at all.
   if (!config.googleMapsBrowserKey) {
+    // Paper is white, whatever the screen is.
+    const dark = theme === "dark" && !staticView;
     return (
       <OsmMap
+        key={String(dark)}
+        dark={dark}
         layers={layers}
         area={area}
         fitKey={fitKey}

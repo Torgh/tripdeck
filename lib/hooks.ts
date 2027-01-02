@@ -125,6 +125,8 @@ export function useRouteLegs(trip: Trip | undefined, timelines: DayTimeline[]) {
           // Remember only a genuine "no route between these points"; transient errors are retried.
           else if (err instanceof ApiError && err.status === 404) {
             noRoute.add(attempt);
+            // Without a Google key nobody was asked, so the bus saved for these places still stands.
+            if (err.code === "transitKey" && leg.result?.key === key) return;
             setLeg(trip.id, k, { mode: leg.mode, auto: leg.auto, result: undefined, error: { key, message: err.message } });
           }
         })

@@ -191,3 +191,26 @@ test("settings fit a narrow window and say which version this is", async ({ page
     await expect(version.getByRole("link", { name: "Version 99.0.0 is out" })).toBeVisible();
   }
 });
+
+test("without a Google key a saved bus stays, and the map is as dark as the app", async ({ page }) => {
+  const styles: string[] = [];
+  page.on("request", (r) => void (r.url().includes("/styles/") && styles.push(r.url().split("/").pop()!)));
+  let asked = 0;
+  await page.route("**/api/route", (route) => {
+    if (route.request().postDataJSON().mode !== "TRANSIT") return route.fulfill({ json: { route: { durationSec: 300, distanceM: 400 } } });
+    asked++;
+    return route.fulfill({ status: 404, json: { error: "Needs a Google Maps key.", code: "transitKey" } });
+  });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Try ›/ }).click();
+  await page.locator(".day-rail, aside, nav").getByText("Valletta old town", { exact: false }).first().click();
+  await expect(day(page, 2)).toContainText("TD13");
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  await page.waitForTimeout(300);
+  await expect(day(page, 2)).toContainText("TD13");
+  await expect(day(page, 2)).not.toContainText("no route");
+  await expect.poll(() => styles).toEqual(["dark"]);
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect.poll(() => styles).toEqual(["dark", "liberty"]);
+});

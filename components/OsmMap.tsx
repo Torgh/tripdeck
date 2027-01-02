@@ -6,11 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import type { SearchBias } from "@/lib/geo";
 import type { LatLng } from "@/lib/types";
 import { nameInLanguage } from "@/lib/mapLabels";
+import { openFreeMapStyle } from "@/lib/mapTiles";
 import { useLang } from "@/lib/useLang";
 import { fitPoints, pinClass, screenShifts, syncPins, type MapLayers, type Marker } from "@/lib/mapLayers";
-
-/** Free vector tiles, no key needed. */
-const STYLE = "https://tiles.openfreemap.org/styles/liberty";
 
 const toLngLat = (p: LatLng): [number, number] => [p.lng, p.lat];
 
@@ -28,6 +26,7 @@ export function OsmMap({
   area,
   fitKey,
   staticView = false,
+  dark = false,
   highlight,
   highlightId,
   onMarkerClick,
@@ -38,6 +37,8 @@ export function OsmMap({
   fitKey: string;
   /** A still picture for printing: no controls, no gestures, no animation. */
   staticView?: boolean;
+  /** Read once: another `key` draws the map anew. */
+  dark?: boolean;
   highlight?: LatLng;
   highlightId?: string;
   onMarkerClick: (itemId: string) => void;
@@ -68,7 +69,7 @@ export function OsmMap({
     const first = layers.markers[0]?.position;
     const map = new maplibregl.Map({
       container: container.current!,
-      style: STYLE,
+      style: openFreeMapStyle(dark),
       center: first ? toLngLat(first) : [10, 30],
       zoom: first ? 9 : 1.5,
       attributionControl: { compact: !staticView },
