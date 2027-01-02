@@ -38,6 +38,25 @@ bun run test:e2e                     # both apps in a browser
 
 Checks on pull requests from outside start after the maintainer approves them, and only the maintainer merges.
 
+## Releasing (maintainer)
+
+1. *Actions → Release → Run workflow* on `main`, with the new version, such as 1.12.0.
+2. It builds and signs `TripDeck-1.12.0.apk`, without any API keys, and puts it in a draft release. When only documents, tests or the repository's tooling changed since the last release with an APK, it stops there: nothing is built.
+3. Install the APK from the draft, check it, edit the notes and publish. Publishing creates the tag, and from then on neither can be changed.
+
+Don't publish a release made by hand: an APK can't be added to it afterwards.
+
+### The signing key, once
+
+Android only updates an app signed with the same key. Lose the key, and everyone has to uninstall TripDeck and lose what is only on their phone. Keep the file and its password in a safe place outside the repository.
+
+```bash
+keytool -genkeypair -keystore tripdeck-release.p12 -storetype PKCS12 -alias tripdeck -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=TripDeck"
+base64 -w0 tripdeck-release.p12 > tripdeck-release.txt     # macOS: base64 -i tripdeck-release.p12 -o tripdeck-release.txt
+```
+
+In *Settings → Environments*, create `release`, allow it only for the branch `main`, and add two environment secrets: `ANDROID_KEYSTORE_BASE64` (what is in the text file, which you then delete) and `ANDROID_KEYSTORE_PASSWORD`.
+
 ## License
 
 By contributing you agree that your work is published under the project's license,
