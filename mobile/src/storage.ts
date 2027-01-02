@@ -141,3 +141,16 @@ export function forgetTrip(tripId: string) {
   const { [tripId]: _sent, ...rest } = sent;
   saveSent(rest);
 }
+
+/** Puts a trip from a backup on the phone; a new one with what it had in common with the PC. */
+export function restoreTrip({ trip, copies, kind }: { trip: Trip; copies: PhoneCopies; kind: "new" | "merge" | "same" }) {
+  // Deleted here a moment ago, with Drive not told yet: it stays there too.
+  useStore.getState().clearDeleted(trip.id);
+  if (kind === "merge") return useStore.getState().saveTrip(trip);
+  const { base, sent: last } = copies;
+  if (last) saveSent({ ...sent, [trip.id]: last });
+  useStore.setState((s) => ({
+    trips: { ...s.trips, [trip.id]: trip },
+    bases: base ? { ...s.bases, [trip.id]: base } : s.bases,
+  }));
+}

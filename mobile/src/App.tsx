@@ -12,7 +12,11 @@ import { useLang, useT } from "@/lib/useLang";
 import { download } from "@/lib/download";
 import { Modal } from "@/components/Modal";
 import { removeTripAttachments } from "./attachments";
+import { isZip, readBackup, type Backup } from "@/lib/backup";
+import { BackupDialog } from "./BackupDialog";
 import { DriveDialog } from "./DriveDialog";
+import { RestoreDialog } from "./RestoreDialog";
+import { SettingsScreen } from "./SettingsScreen";
 import { loadDrive, useDriveSync } from "./drive";
 import { onReminderTap, syncReminders, useRemindersEnabled } from "./notify";
 import { sendDives, sendTrip, shareDownloads } from "./share";
@@ -35,7 +39,9 @@ export function App() {
   const [openDay, setOpenDay] = useState<number>();
   /** Counts the times a trip was opened on a day, as it may be open on another one already. */
   const [visit, setVisit] = useState(0);
+  const [settings, setSettings] = useState(false);
   const openAt = useCallback((tripId: string, day: number | undefined) => {
+    setSettings(false);
     setOpenDay(day);
     setOpenId(tripId);
     setVisit((n) => n + 1);
@@ -53,6 +59,9 @@ export function App() {
   }, []);
   useDriveSync(loaded);
   const [driveOpen, setDriveOpen] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
+  /** A backup that was chosen: what it would bring back is shown first. */
+  const [restoring, setRestoring] = useState<{ file: File; backup: Backup }>();
   const [damageSeen, setDamageSeen] = useState(false);
 
   // A trip deleted here or, synced, on the PC takes its vouchers with it.
@@ -89,17 +98,19 @@ export function App() {
 
   useEffect(() => onWidgetTap(openAt), [openAt]);
 
-  // Android back button: from a trip back to the list, from the list out of the app.
-  const openRef = useRef(openId);
+  // Android back button: from a trip or the settings back to the list, from the list out of the app.
+  const openRef = useRef(false);
   useEffect(() => {
-    openRef.current = openId;
-  }, [openId]);
+    openRef.current = !!openId || settings;
+  }, [openId, settings]);
   useEffect(() => {
     const back = NativeApp.addListener("backButton", () => {
       // Screens can take the back press first (the full-screen map closes itself).
       if (!window.dispatchEvent(new Event("app-back", { cancelable: true }))) return;
-      if (openRef.current) setOpenId(null);
-      else void NativeApp.exitApp();
+      if (openRef.current) {
+        setOpenId(null);
+        setSettings(false);
+      } else void NativeApp.exitApp();
     });
     const resume = NativeApp.addListener("resume", () => {
       setNow(new Date());
@@ -133,6 +144,7 @@ export function App() {
 
   const importFile = async (file: File) => {
     try {
+      if (await isZip(file)) return setRestoring({ file, backup: await readBackup(file) });
       const json: unknown = JSON.parse(await file.text());
       const diveDeck = await import("@/lib/diveDeckFile");
       if (diveDeck.isDiveDeckFile(json)) {
@@ -191,6 +203,8 @@ export function App() {
           onDeleted={() => deleteTrip(open.id)}
           onCopy={addTrip}
         />
+      ) : settings ? (
+        <SettingsScreen onBack={() => setSettings(false)} onRestore={() => fileInput.current?.click()} onDrive={() => setDriveOpen(true)} />
       ) : (
         <TripList
           trips={Object.values(trips)}
@@ -202,6 +216,7 @@ export function App() {
           onDemo={() => addTrip(demoTrip())}
           onDelete={deleteTrip}
           onDrive={() => setDriveOpen(true)}
+          onSettings={() => setSettings(true)}
         />
       )}
       {/* No `accept`: cloud apps often hand over .tripdeck.json files without a JSON type. */}
@@ -228,7 +243,31 @@ export function App() {
           <p>{t("phone.damagedText")}</p>
         </Modal>
       )}
-      {driveOpen && <DriveDialog onClose={() => setDriveOpen(false)} />}
+      {driveOpen && (
+        <DriveDialog
+          onBackup={
+            Object.keys(trips).length
+              ? () => {
+                  setDriveOpen(false);
+                  setBackupOpen(true);
+                }
+              : undefined
+          }
+          onClose={() => setDriveOpen(false)}
+        />
+      )}
+      {backupOpen && <BackupDialog onDone={() => setBackupOpen(false)} onClose={() => setBackupOpen(false)} />}
+      {restoring && (
+        <RestoreDialog
+          {...restoring}
+          onDone={(n, failed) => {
+            setRestoring(undefined);
+            setSettings(false);
+            setNotice([t("restore.done", { n }), failed ? t("restore.filesFailed", { n: failed }) : ""].join(" ").trim());
+          }}
+          onClose={() => setRestoring(undefined)}
+        />
+      )}
       {shared && (
         <ShareInDialog
           shared={shared}
