@@ -81,6 +81,11 @@ p {
   flex: 1;
   min-width: 0;
 }
+.appbar-title .small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .grow {
   flex: 1;
   min-width: 0;
@@ -620,12 +625,16 @@ p {
 .time {
   flex: none;
   display: grid;
-  width: 46px;
+  width: 56px;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 .time .fixed {
   font-weight: 700;
+}
+.time .icon {
+  margin-right: 3px;
+  vertical-align: -1px;
 }
 
 .card-body {
@@ -1983,6 +1992,11 @@ select.paid-by {
   font-size: 13px;
   font-weight: 600;
   color: var(--muted);
+}
+.sheet-last {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
 }
 .sheet-pair {
   display: grid;

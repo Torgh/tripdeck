@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { routeKey } from "./geo";
 import { tripWith } from "./testUtils";
-import { beThereBy, computeDayTimeline, endText, findBase, fixedDayStart, hoursOn, isOpenDuring, leaveByText } from "./timeline";
+import { beThereBy, computeDayTimeline, endText, findBase, fixedDayStart, hoursOn, isOpenDuring, leaveByText, legDistance } from "./timeline";
 import { type Trip, legKey, type Item } from "./types";
 
 describe("hoursOn", () => {
@@ -373,5 +373,24 @@ describe("flights", () => {
     const entry = dayOf(flight("14:30", { durationMin: undefined }));
     expect(endText(entry)).toBe("?");
     expect(entry.issues[0]).toMatchObject({ level: "warn" });
+  });
+});
+
+describe("legDistance", () => {
+  const at = (id: string, lat: number): Item => ({ id, type: "place", title: id, location: { lat, lng: 14.5 } }) as Item;
+  const a = at("a", 35.9);
+  const b = at("b", 35.902);
+  const trip = (leg?: Trip["legs"][string]): Trip => ({ ...tripWith([[a, b]]), legs: leg ? { [legKey("a", "b")]: leg } : {} });
+
+  it("is the route's, or about the straight line's until there is one", () => {
+    const key = routeKey("WALK", a.location!, b.location!);
+    expect(legDistance(trip({ mode: "WALK", result: { key, durationSec: 360, distanceM: 450 } }), a, b, "en")).toBe("450 m");
+    expect(legDistance(trip({ mode: "WALK" }), a, b, "en")).toBe("~300 m");
+    expect(legDistance(trip({ mode: "WALK" }), a, at("b", 36), "pl")).toBe("~14 km");
+  });
+
+  it("is not guessed for a ferry or without a place", () => {
+    expect(legDistance(trip({ mode: "FERRY" }), a, b, "en")).toBeUndefined();
+    expect(legDistance(trip({ mode: "WALK" }), a, { ...b, location: undefined }, "en")).toBeUndefined();
   });
 });

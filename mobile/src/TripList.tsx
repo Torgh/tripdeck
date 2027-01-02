@@ -158,7 +158,7 @@ export function TripList({ trips, now, onOpen, onImport, onCreate, onSend, onDem
           onClose={() => setMenuFor(undefined)}
           actions={[
             { icon: "open", label: t("phone.open"), onSelect: () => onOpen(menuFor.id) },
-            { icon: "export", label: t("phone.sendToPc"), hint: t("phone.sendToPcHint"), onSelect: () => onSend(menuFor) },
+            { icon: "screen", label: t("phone.sendToPc"), hint: t("phone.sendToPcHint"), onSelect: () => onSend(menuFor) },
             {
               icon: "trash",
               label: t(synced ? "drive.deleteTrip" : "phone.removeFromPhone"),

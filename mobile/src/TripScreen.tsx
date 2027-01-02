@@ -9,10 +9,9 @@ import { entryActions } from "@/lib/entry";
 import { useElevations, useRouteLegs, useTimeZones, useTripBudget } from "@/lib/hooks";
 import { tripCalendar } from "@/lib/ics";
 import { ideasForFreeDays } from "@/lib/ideaFit";
-import { defaultDayIndex, hasEnded, todayIndex, tripDayDate, tripDayTitle } from "@/lib/itinerary";
+import { defaultDayIndex, hasEnded, shortTripDates, todayIndex, tripDayDate, tripDayTitle } from "@/lib/itinerary";
 import { buildLayers, type Marker } from "@/lib/mapLayers";
-import { formatMoney, type Budget } from "@/lib/money";
-import { packingProgress } from "@/lib/packing";
+import { budgetLine, formatMoney, type Budget } from "@/lib/money";
 import { rentalsOf } from "@/lib/rentals";
 import { nightsOf } from "@/lib/stays";
 import { useStore } from "@/lib/store";
@@ -56,7 +55,7 @@ const REMINDERS_TAB = -4;
 const AFTER_TAB = -5;
 
 /** Which menu is open: the trip's, the day's, a card's, or the days a card can be moved to. */
-type Sheet = { kind: "trip" | "day" | "add" } | { kind: "card" | "move" | "copy"; itemId: string };
+type Sheet = { kind: "trip" | "send" | "day" | "add" } | { kind: "card" | "move" | "copy"; itemId: string };
 
 /**
  * Open: the map above the plan (beside it, held sideways). Collapsed: a "Show map" bar. Full: the
@@ -207,7 +206,6 @@ export function TripScreen({ trip, now, day, onBack, onSend, onSendDives, onDele
   const entryTodo = useMemo(() => (ended ? 0 : entryActions(trip).length), [trip, ended]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `person`: it asks who is picked itself
   const reminders = useMemo(() => remindersOf(trip, lang, now), [trip, lang, now, person]);
-  const packed = packingProgress(trip);
   const { byItem: attachments, reload: reloadAttachments } = useAttachments(trip.id);
   useVoucherSyncFor(trip.id);
   const online = useOnline();
@@ -351,7 +349,9 @@ export function TripScreen({ trip, now, day, onBack, onSend, onSendDives, onDele
           </button>
           <div className="appbar-title">
             <h1>{trip.name}</h1>
-            <div className="muted small">{trip.destination}</div>
+            <div className="muted small">
+              {[shortTripDates(trip, lang), budget && budgetLine(budget, lang)].filter(Boolean).join(" · ")}
+            </div>
           </div>
           {today != null && selected !== today && !todayInView && (
             <button className="btn small today-btn" onClick={() => select(today)}>
@@ -582,25 +582,22 @@ export function TripScreen({ trip, now, day, onBack, onSend, onSendDives, onDele
           <ActionSheet
             title={trip.name}
             onClose={() => setSheet(undefined)}
-            actions={[
-              { icon: "warn", label: t("trip.sortOut"), count: sortOut, onSelect: () => setDialog({ kind: "todo" }) },
-              { icon: "search", label: t("trip.find"), onSelect: () => setDialog({ kind: "find" }) },
-              { icon: "chat", label: t("ask.menu"), hint: t("ask.menuHint"), onSelect: () => setDialog({ kind: "ask" }) },
-            ]}
+            actions={[{ icon: "warn", label: t("trip.sortOut"), count: sortOut, onSelect: () => setDialog({ kind: "todo" }) }]}
             groups={[
+              {
+                actions: [
+                  { icon: "search", label: t("phone.menuFind"), onSelect: () => setDialog({ kind: "find" }) },
+                  { icon: "chat", label: t("ask.menu"), onSelect: () => setDialog({ kind: "ask" }) },
+                ],
+              },
               {
                 title: t("phone.menuTrip"),
                 actions: [
                   { icon: "call", label: t("emergency.title"), onSelect: () => setDialog({ kind: "emergency" }) },
                   trip.days.length > 0 && { icon: "book", label: t("journal.title").replace(/^\P{L}+/u, ""), onSelect: () => setDialog({ kind: "journal" }) },
-                  !!trip.startDate && { icon: "bell", label: t("reminders.tab"), count: reminders.length, onSelect: () => select(REMINDERS_TAB) },
-                  {
-                    icon: "bag",
-                    label: t("packing.menu"),
-                    hint: packed.total ? t("packing.progress", packed) : undefined,
-                    onSelect: () => setDialog({ kind: "packing" }),
-                  },
-                  trip.days.length > 0 && { icon: "list", label: t("trip.summary"), onSelect: () => setDialog({ kind: "summary" }) },
+                  !!trip.startDate && { icon: "bell", label: t("reminders.tab"), onSelect: () => select(REMINDERS_TAB) },
+                  { icon: "bag", label: t("packing.menu"), onSelect: () => setDialog({ kind: "packing" }) },
+                  trip.days.length > 0 && { icon: "list", label: t("summary.title"), onSelect: () => setDialog({ kind: "summary" }) },
                 ],
               },
               {
@@ -609,24 +606,23 @@ export function TripScreen({ trip, now, day, onBack, onSend, onSendDives, onDele
                   { icon: "edit", label: t("trip.tripSettings"), onSelect: () => setDialog({ kind: "settings" }) },
                   { icon: "map", label: t("outline.title").replace(/^\P{L}+/u, ""), onSelect: () => setDialog({ kind: "outline" }) },
                   { icon: "cloud", label: t("trip.climate"), onSelect: () => setDialog({ kind: "climate" }) },
-                  hasPlaces && {
-                    icon: "import",
-                    label: t("offlineMap.title"),
-                    hint: t(mapKept ? "offlineMap.onPhone" : "offlineMap.menuHint"),
-                    onSelect: () => setDialog({ kind: "offlineMap" }),
-                  },
+                  hasPlaces && { icon: "import", label: t("offlineMap.title"), onSelect: () => setDialog({ kind: "offlineMap" }) },
                 ],
               },
-              {
-                title: t("phone.menuSend"),
-                actions: [
-                  { icon: "export", label: t("exportMenu.share"), onSelect: () => setDialog({ kind: "share" }) },
-                  { icon: "export", label: t("phone.sendToPc"), onSelect: onSend },
-                  hasDives && { icon: "export", label: t("phone.sendToDiveDeck"), hint: t("phone.sendToDiveDeckHint"), onSelect: onSendDives },
-                  !!trip.startDate && { icon: "bell", label: t("exportMenu.ics"), onSelect: exportCalendar },
-                  { icon: "copy", label: t("trip.copyTrip"), onSelect: copy },
-                ],
-              },
+            ]}
+            last={{ icon: "export", label: t("phone.menuSend"), hint: t("phone.menuSendHint"), more: true, onSelect: () => setSheet({ kind: "send" }) }}
+          />
+        )}
+        {sheet?.kind === "send" && (
+          <ActionSheet
+            title={t("phone.menuSend")}
+            onClose={() => setSheet(undefined)}
+            actions={[
+              { icon: "people", label: t("exportMenu.share"), hint: t("exportMenu.shareHint"), onSelect: () => setDialog({ kind: "share" }) },
+              { icon: "screen", label: t("phone.sendToPc"), hint: t("phone.sendToPcHint"), onSelect: onSend },
+              hasDives && { icon: "open", label: t("phone.sendToDiveDeck"), hint: t("phone.sendToDiveDeckHint"), onSelect: onSendDives },
+              !!trip.startDate && { icon: "calendar", label: t("exportMenu.ics"), hint: t("exportMenu.icsHint"), onSelect: exportCalendar },
+              { icon: "copy", label: t("trip.copyTrip"), hint: t("trip.copyTripHint"), onSelect: copy },
             ]}
           />
         )}

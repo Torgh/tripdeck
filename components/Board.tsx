@@ -34,20 +34,20 @@ import { routeKey } from "@/lib/geo";
 import { titleSaysRoute } from "@/lib/types";
 import { useDragSpeech } from "@/lib/useDragSpeech";
 import { themed } from "@/lib/colors";
-import { LOCALE } from "@/lib/i18n";
+import { LOCALE, type Lang } from "@/lib/i18n";
 import { ideasForFreeDays, type FreeDay } from "@/lib/ideaFit";
 import { hasEnded, navigationUrl, placeUrl, todayIndex, tripDayTitle } from "@/lib/itinerary";
 import type { DayForecast } from "@/lib/forecast";
 import type { VoucherInfo } from "@/lib/vouchers";
 import { dayColor } from "@/lib/mapLayers";
-import { priceText } from "@/lib/money";
+import { formatMoney, priceText, type Budget } from "@/lib/money";
 import { defaultModeTo, rentalsOf, type RentalDay } from "@/lib/rentals";
 import { nightsOf, stayColorIndex, type Night } from "@/lib/stays";
 import { containersOf, useStore } from "@/lib/store";
 import { undoable } from "@/lib/undo";
 import { LeaveBy } from "./LeaveBy";
-import { formatDayLabel, formatDecimal, formatDistance, formatDuration, formatHm } from "@/lib/time";
-import { endText, freshRoute, getLeg, leavesForGood, type DayTimeline, type Issue, type IssueFix, type TimelineEntry, fixedDayStart } from "@/lib/timeline";
+import { formatDayLabel, formatDecimal, formatDuration, formatHm } from "@/lib/time";
+import { endText, freshRoute, getLeg, leavesForGood, legDistance, type DayTimeline, type Issue, type IssueFix, type TimelineEntry, fixedDayStart } from "@/lib/timeline";
 import { transitStepLine, vehicleIcon } from "@/lib/transit";
 import {
   diveGas,
@@ -133,6 +133,8 @@ interface BoardProps extends BoardHandlers {
   vouchers: Map<string, VoucherInfo[]>;
   /** The trip's own views, kept in the list under the days: entry rules, climate, budget, summary. */
   tools?: RailTool[];
+  /** What each day costs is beside its times. */
+  budget?: Budget;
   /** Shown above the days: what is left to do after the trip. */
   lead?: React.ReactNode;
 }
@@ -572,6 +574,7 @@ function DayColumn(
   const mine = tl && dayFor(tl, person);
   const located = day.itemIds.filter((id) => trip.items[id]?.location).length;
   const fixed = fixedDayStart(mine);
+  const cost = props.budget?.byDay[dayIndex];
   const travel = mine && Math.round(mine.travelMin) > 0 ? formatDuration(mine.travelMin, lang) : "";
 
   // Kept in place while a card is dragged: without them the list would jump up and leave the card behind the cursor.
@@ -645,6 +648,13 @@ function DayColumn(
             {travel && <span>{t("board.onRoad", { duration: travel })}</span>}
             {mine && mine.entries.length > 0 && <span>{t("board.ends", { time: formatHm(mine.endMin) })}</span>}
             {mine?.back && <span>{t("board.backAtStay", { time: formatHm(mine.back.end) })}</span>}
+            {!!cost && (
+              <span>
+                <span className="day-cost" title={t("board.dayCost")}>
+                  <Icon name="wallet" size={12} /> {formatMoney(cost, props.budget!.currency, lang)}
+                </span>
+              </span>
+            )}
           </div>
           <DayWeather forecast={props.forecast.get(day.id)} />
           {split && <PersonSwitch trip={trip} person={person} />}
@@ -679,7 +689,7 @@ function DayColumn(
               person={person}
               dragging={props.dragging}
               card={(id, entry) => trip.items[id] && <SortableItem key={id} item={trip.items[id]} entry={entry} {...props} />}
-              leg={(way) => <LegRow {...legView(trip, way)} />}
+              leg={(way) => <LegRow {...legView(trip, way, lang)} />}
             />
           )}
           {!split && props.itemIds.map((id) => {
@@ -690,7 +700,7 @@ function DayColumn(
               <div key={id}>
                 {entry?.fromId && (
                   <div style={hidden}>
-                    <LegRow {...legView(trip, entry)} />
+                    <LegRow {...legView(trip, entry, lang)} />
                   </div>
                 )}
                 <SortableItem item={item} entry={entry} {...props} />
@@ -704,10 +714,10 @@ function DayColumn(
               way.who && !person ? (
                 <div key={way.fromId} className="person-leg">
                   <Avatars trip={trip} who={way.who} />
-                  <LegRow {...legView(trip, way)} />
+                  <LegRow {...legView(trip, way, lang)} />
                 </div>
               ) : (
-                <LegRow key={way.fromId} {...legView(trip, way)} />
+                <LegRow key={way.fromId} {...legView(trip, way, lang)} />
               ),
             )}
             <div className="start-from">{t("board.backTo", { place: trip.items[mine.back.itemId]?.title ?? "" })}</div>
@@ -1225,7 +1235,7 @@ const GMAPS_MODE: Partial<Record<TravelMode, string>> = {
  * What a leg row shows, as plain values: the row is memoised on them, so it re-renders only when its
  * own leg changes, not on every edit of the trip.
  */
-function legView(trip: Trip, entry: Way) {
+function legView(trip: Trip, entry: Way, lang: Lang) {
   const from = trip.items[entry.fromId!];
   const to = trip.items[entry.itemId];
   if (!from || !to) return { tripId: trip.id };
@@ -1239,6 +1249,7 @@ function legView(trip: Trip, entry: Way) {
     mode: leg.mode,
     manualMin: leg.manualMin,
     fresh: freshRoute(trip, from, to),
+    distance: legDistance(trip, from, to, lang),
     error: failed ? leg.error?.message : undefined,
     failed,
     legMin: entry.legMin,
@@ -1257,6 +1268,7 @@ const LegRow = memo(function LegRow({
   mode,
   manualMin,
   fresh,
+  distance,
   error,
   failed,
   legMin,
@@ -1269,6 +1281,7 @@ const LegRow = memo(function LegRow({
   mode?: Leg["mode"];
   manualMin?: number;
   fresh?: RouteResult;
+  distance?: string;
   error?: string;
   failed?: boolean;
   legMin?: number;
@@ -1309,7 +1322,7 @@ const LegRow = memo(function LegRow({
         </>
       ) : fresh ? (
         <span>
-          {formatDuration(fresh.durationSec / 60, lang)} · {formatDistance(fresh.distanceM, lang)}
+          {formatDuration(fresh.durationSec / 60, lang)}{distance && ` · ${distance}`}
         </span>
       ) : failed ? (
         <span title={error}>
@@ -1317,7 +1330,7 @@ const LegRow = memo(function LegRow({
           {legMin != null ? ` · ~${formatDuration(legMin, lang)}` : ""}
         </span>
       ) : legMin != null ? (
-        <span title={t("board.straightLine")}>~{formatDuration(legMin, lang)}</span>
+        <span title={t("board.straightLine")}>~{formatDuration(legMin, lang)}{distance && ` · ${distance}`}</span>
       ) : (
         <span>{t("board.addLocations")}</span>
       )}

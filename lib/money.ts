@@ -359,7 +359,14 @@ export function tripBudget(trip: Trip, rates?: Rates): Budget {
 export const limitUsed = (b: Budget): number => b.total + b.expenses;
 export const isOverLimit = (b: Budget): boolean => !!b.limit && limitUsed(b) > b.limit;
 
-/** One line for the trip header and get_trip: "€1,235 · €420 paid · €815 to pay · €765 left of €2,000". */
+/** The budget beside the trip's name: "€1,307 of €1,500"; undefined while there is nothing to say. */
+export function budgetLine(b: Budget, lang: Lang): string | undefined {
+  const total = formatMoney(limitUsed(b), b.currency, lang);
+  if (b.limit) return translator(lang)("trip.budgetOf", { total, limit: formatMoney(b.limit, b.currency, lang) });
+  return limitUsed(b) > 0 ? total : undefined;
+}
+
+/** One line for get_trip: "€1,235 · €420 paid · €815 to pay · €765 left of €2,000". */
 export function budgetSummary(b: Budget, lang: Lang = "en"): string {
   const t = translator(lang);
   const m = (n: number) => formatMoney(n, b.currency, lang);

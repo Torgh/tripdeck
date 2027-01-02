@@ -1,6 +1,6 @@
 import { isOverLimit, limitUsed, withCurrency } from "./money";
 import { describe, expect, it } from "vitest";
-import { budgetCurrency, budgetSummary, convert, foreignCurrencies, formatMoney, parsePrice, priceText, tripBudget, tripSpending, type Rates } from "./money";
+import { budgetCurrency, budgetLine, budgetSummary, convert, foreignCurrencies, formatMoney, parsePrice, priceText, tripBudget, tripSpending, type Rates } from "./money";
 import { tripWith } from "./testUtils";
 import type { Item, ItemType } from "./types";
 
@@ -232,6 +232,9 @@ describe("the limit", () => {
     const budget = tripBudget(trip);
     expect(limitUsed(budget)).toBe(1050);
     expect(isOverLimit(budget)).toBe(true);
+    expect(budgetLine(budget, "en")).toBe("€1,050 of €1,000");
+    expect(budgetLine({ ...budget, limit: undefined }, "en")).toBe("€1,050");
+    expect(budgetLine({ ...budget, limit: undefined, total: 0, expenses: 0 }, "en")).toBeUndefined();
     expect(budgetSummary(budget)).toBe("€1,050 · including €150 of expenses · €50 over €1,000");
   });
 });
