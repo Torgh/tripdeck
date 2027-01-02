@@ -946,6 +946,16 @@ body:has(.home)::before {
   position: absolute;
   left: 4px;
 }
+.day-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
 /* The day's start time reads as text; a click edits it. */
 .day-sub label {
   display: inline-flex;

@@ -13,7 +13,7 @@ import { computeDiveWarnings } from "@/lib/diveSafety";
 import { emergencyMissing } from "@/lib/emergency";
 import { entryActions, entryState } from "@/lib/entry";
 import { useElevations, useHydrated, useRouteLegs, useTimeZones, useTripBudget } from "@/lib/hooks";
-import { formatMoney, isOverLimit, limitUsed } from "@/lib/money";
+import { budgetLine, isOverLimit } from "@/lib/money";
 import { scrollToCard } from "@/lib/scrollToCard";
 import { useStore, useTrip } from "@/lib/store";
 import { copyTrip } from "@/lib/tripOps";
@@ -298,12 +298,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
             key: "budget",
             icon: "wallet" as const,
             label: t("trip.budget"),
-            detail:
-              limitUsed(budget) || budget.limit
-                ? budget.limit
-                  ? t("trip.budgetOf", { total: formatMoney(limitUsed(budget), budget.currency, lang), limit: formatMoney(budget.limit, budget.currency, lang) })
-                  : formatMoney(limitUsed(budget), budget.currency, lang)
-                : undefined,
+            detail: budgetLine(budget, lang),
             attention: isOverLimit(budget),
             onOpen: () => setDialog({ kind: "budget" }),
           },
@@ -321,7 +316,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
       ? [{ key: "climate", icon: "cloud" as const, label: t("trip.climate"), onOpen: () => setDialog({ kind: "climate" }) }]
       : []),
     ...(trip.days.length > 0
-      ? [{ key: "summary", icon: "list" as const, label: t("trip.summary"), onOpen: () => setDialog({ kind: "summary" }) },
+      ? [{ key: "summary", icon: "list" as const, label: t("summary.title"), onOpen: () => setDialog({ kind: "summary" }) },
           { key: "journal", icon: "book" as const, label: t("journal.title"), onOpen: () => setDialog({ kind: "journal" }) }]
       : []),
   ];
@@ -362,7 +357,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
                 </button>
               </>
             )}
-            {budget && (limitUsed(budget) > 0 || !!budget.limit) && (
+            {budget && budgetLine(budget, lang) && (
               <>
                 {" · "}
                 <button
@@ -371,12 +366,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
                   title={t("trip.budget")}
                   onClick={() => setDialog({ kind: "budget" })}
                 >
-                  {budget.limit
-                    ? t("trip.budgetOf", {
-                        total: formatMoney(limitUsed(budget), budget.currency, lang),
-                        limit: formatMoney(budget.limit, budget.currency, lang),
-                      })
-                    : formatMoney(limitUsed(budget), budget.currency, lang)}
+                  {budgetLine(budget, lang)}
                 </button>
               </>
             )}
@@ -442,6 +432,7 @@ export function TripView({ tripId }: { tripId: string | null }) {
           forecast={forecast}
           vouchers={vouchers}
           tools={tools}
+          budget={budget}
           lead={
             ended &&
             !picked.length && (

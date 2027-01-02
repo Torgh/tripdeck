@@ -1,9 +1,9 @@
-import { estimateMinutes, haversineM, routeKey } from "./geo";
+import { estimateMetres, estimateMinutes, haversineM, routeKey } from "./geo";
 import { translator, type Lang } from "./i18n";
 import { defaultModeTo } from "./rentals";
 import { tripDayDate } from "./itinerary";
 import { participantsOf, whoText } from "./participants";
-import { formatDayLabel, formatDuration, formatHm, parseHm } from "./time";
+import { formatDayLabel, formatDistance, formatDuration, formatHm, parseHm } from "./time";
 import {
   DEFAULT_DURATION_MIN,
   isRoutable,
@@ -234,6 +234,18 @@ export function legMinutes(trip: Trip, from: Item, to: Item): { minutes?: number
     return { minutes: estimateMinutes(origin, target, leg.mode), estimated: true };
   }
   return { estimated: true };
+}
+
+/** How far a leg is, as text: "9.4 km", or "~300 m" from a straight line until its route is known. */
+export function legDistance(trip: Trip, from: Item, to: Item, lang: Lang): string | undefined {
+  const routed = freshRoute(trip, from, to);
+  if (routed) return routed.distanceM > 0 ? formatDistance(routed.distanceM, lang) : undefined;
+  const origin = leavesFrom(from);
+  const target = headsFor(to);
+  // How far a ferry or a flight goes is not ours to guess.
+  if (!origin || !target || !isRoutable(getLeg(trip, from.id, to.id).mode)) return undefined;
+  const metres = estimateMetres(origin, target);
+  return `~${formatDistance(metres < 1000 ? Math.max(50, Math.round(metres / 50) * 50) : metres, lang)}`;
 }
 
 /**

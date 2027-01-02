@@ -9,6 +9,8 @@ export interface Action {
   count?: number;
   disabled?: boolean;
   danger?: boolean;
+  /** Opens more choices: an arrow at the end. */
+  more?: boolean;
   /** One of several choices: whether it is the current one. */
   checked?: boolean;
   /** A page or another app to open instead. */
@@ -21,12 +23,15 @@ export function ActionSheet({
   title,
   actions,
   groups = [],
+  last,
   onClose,
 }: {
   title: string;
   actions: (Action | false | undefined)[];
   /** More of them under headings, two in a row: a long menu that still fits the screen. */
-  groups?: { title: string; actions: (Action | false | undefined)[] }[];
+  groups?: { title?: string; actions: (Action | false | undefined)[] }[];
+  /** Alone at the end, under a line. */
+  last?: Action;
   onClose: () => void;
 }) {
   const first = useRef<HTMLButtonElement>(null);
@@ -71,6 +76,11 @@ export function ActionSheet({
         {a.hint && <span className="muted small sheet-hint">{a.hint}</span>}
       </span>
       {a.checked && <Icon name="check" size={20} />}
+      {a.more && (
+        <span className="set-more">
+          <Icon name="chevron" size={18} />
+        </span>
+      )}
       {!!a.count && <span className="sheet-count">{a.count}</span>}
     </button>
   );
@@ -79,12 +89,13 @@ export function ActionSheet({
       <div className="sheet actions" role="menu" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-title">{title}</div>
         {shown(actions).map((a, i) => button(a, i === 0 ? first : undefined))}
-        {groups.map((group) => (
-          <div key={group.title} role="group" aria-label={group.title}>
-            <div className="sheet-group">{group.title}</div>
+        {groups.map((group, i) => (
+          <div key={group.title ?? i} role="group" aria-label={group.title}>
+            {group.title && <div className="sheet-group">{group.title}</div>}
             <div className="sheet-pair">{shown(group.actions).map((a) => button(a))}</div>
           </div>
         ))}
+        {last && <div className="sheet-last">{button(last)}</div>}
       </div>
     </div>
   );

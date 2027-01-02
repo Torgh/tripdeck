@@ -63,6 +63,7 @@ test("the dives go to DiveDeck's phone app and come back as they went", async ({
   await page.getByRole("button", { name: /Try ›/ }).click();
   const download = page.waitForEvent("download");
   await page.locator("header button").last().click();
+  await page.getByRole("menuitem", { name: /Send and copy/ }).click();
   await page.getByRole("menuitem", { name: /Send the dives to DiveDeck/ }).click();
   const sent = JSON.parse(await readFile(await (await download).path(), "utf8"));
   expect(sent).toMatchObject({ format: "tripdeck/dive-plan", version: 1 });
@@ -230,4 +231,20 @@ test("the language is chosen in the settings", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
   await page.reload();
   await expect(page.getByRole("button", { name: /Zaplanuj pierwszą podróż/ })).toBeVisible();
+});
+
+test("the trip's menu fits the screen, and sending has a sheet of its own", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /\(demo\)/ }).click();
+  await expect(page.locator(".appbar-title")).toContainText(/€.* of €/);
+  await page.locator(".appbar-tab").last().click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem", { name: "The trip in numbers" })).toBeVisible();
+  expect(await menu.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
+  await menu.getByRole("menuitem", { name: /Send and copy/ }).click();
+  await expect(page.getByRole("menu", { name: "Send and copy" }).getByRole("menuitem")).toHaveCount(5);
+  // Android's back closes the sheet, not the trip.
+  await page.evaluate(() => window.dispatchEvent(new Event("app-back", { cancelable: true })));
+  await expect(menu).toBeHidden();
+  await expect(page.locator(".appbar-title")).toBeVisible();
 });

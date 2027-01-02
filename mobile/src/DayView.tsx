@@ -16,7 +16,7 @@ import type { Night } from "@/lib/stays";
 import { useStore } from "@/lib/store";
 import { undoable } from "@/lib/undo";
 import { formatDayLabel, formatDuration, formatHm } from "@/lib/time";
-import { beThereBy, endText, fixedDayStart, freshRoute, getLeg, leavesForGood, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
+import { beThereBy, endText, fixedDayStart, freshRoute, getLeg, leavesForGood, legDistance, type DayTimeline, type Issue, type IssueFix, type TimelineEntry } from "@/lib/timeline";
 import { vehicleIcon } from "@/lib/transit";
 import {
   meetingText,
@@ -405,6 +405,7 @@ function LegRow({ trip, entry }: { trip: Trip; entry: Way }) {
   // Saved with the trip, so the lines and stops are there offline too.
   const route = origin && target ? freshRoute(trip, origin, target) : undefined;
   const transit = route?.transit;
+  const distance = origin && target && legDistance(trip, origin, target, lang);
   return (
     <div className="leg">
       <select
@@ -435,6 +436,7 @@ function LegRow({ trip, entry }: { trip: Trip; entry: Way }) {
         <>
           {entry.legEstimated ? "~" : ""}
           {formatDuration(entry.legMin, lang)}
+          {distance && ` · ${distance}`}
         </>
       ) : (
         t("board.addLocations")
@@ -574,10 +576,14 @@ function ItemCard({ handle, trip, item, dayIndex, timelines, entry, issues, high
           {entry && (
             <div className="time">
               <span className={entry.fixed ? "fixed" : undefined}>
+                {entry.fixed ? <Icon name="lock" size={11} /> : "~"}
                 {formatHm(entry.start)}
                 {entry.fixed && item.startUnsure && "?"}
               </span>
-              <span className="muted">{endText(entry)}</span>
+              <span className="muted">
+                {!entry.fixed && !entry.openEnd && "~"}
+                {endText(entry)}
+              </span>
             </div>
           )}
           <div className="card-body">

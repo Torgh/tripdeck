@@ -48,9 +48,12 @@ const TRANSIT_ACCESS_MIN = 15;
 const TRANSIT_TOWN_KM = 8;
 const TRANSIT_FAR_KMH = 40;
 
-/** Straight-line distance x 1.3 detour factor at an average speed for the mode. */
+/** Straight-line distance x 1.3 detour factor, in metres. */
+export const estimateMetres = (a: LatLng, b: LatLng): number => haversineM(a, b) * 1.3;
+
+/** That distance at an average speed for the mode. */
 export function estimateMinutes(a: LatLng, b: LatLng, mode: TravelMode): number {
-  const km = (haversineM(a, b) * 1.3) / 1000;
+  const km = estimateMetres(a, b) / 1000;
   if (mode === "TRANSIT") {
     // The walk to the stop and the wait count too, and nobody waits for a bus to go round the corner.
     const inTown = Math.min(km, TRANSIT_TOWN_KM);

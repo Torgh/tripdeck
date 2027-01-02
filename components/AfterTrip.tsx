@@ -78,7 +78,7 @@ export function AfterTrip({
       <ul>
         {row("book", t("afterTrip.journal"), written < s.days ? t("afterTrip.journalDays", { n: written, days: s.days }) : t("afterTrip.journalDone"), () => onJournal(next))}
         {budget && row("wallet", t("afterTrip.settle"), settle, onSettle)}
-        {row("list", t("trip.summary"), numbers.join(" · "), onSummary)}
+        {row("list", t("summary.title"), numbers.join(" · "), onSummary)}
         {row("copy", t("trip.copyTrip"), t("trip.copyTripHint"), onCopy)}
       </ul>
     </section>
