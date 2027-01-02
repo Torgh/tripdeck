@@ -4,6 +4,9 @@ import { decodePolyline, haversineM } from "./geo";
 /** A map tile, "z/x/y". */
 export type TileId = string;
 
+/** Free vector tiles, no key needed: both apps' map without a Google key. */
+export const openFreeMapStyle = (dark: boolean) => `https://tiles.openfreemap.org/styles/${dark ? "dark" : "liberty"}`;
+
 /** OpenFreeMap allows 3,000 tiles in one download; far fewer show a trip well. */
 export const MAX_TILES = 1500;
 /** Zoom levels that show the whole trip, then the ones only around its stops, with how far around (km). */

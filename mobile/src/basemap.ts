@@ -1,4 +1,5 @@
 import type { StyleSpecification } from "maplibre-gl";
+import { openFreeMapStyle } from "@/lib/mapTiles";
 import { currentTheme } from "@/lib/useTheme";
 import { GOOGLE_KEY } from "./googleKey";
 import { keptStyle } from "./offlineMap";
@@ -13,9 +14,6 @@ const TILES = "https://tile.googleapis.com";
 const SESSION_KEY = "tripdeck.googleTiles";
 
 export const isDark = () => currentTheme() === "dark";
-
-/** Free vector tiles, no key needed – the same maps as the desktop app without a Google key. */
-export const openFreeMapStyle = () => `https://tiles.openfreemap.org/styles/${isDark() ? "dark" : "liberty"}`;
 
 export const offlineStyle = (): StyleSpecification => ({
   version: 8,
@@ -116,5 +114,5 @@ export async function chooseBasemap(tripId: string): Promise<Basemap | undefined
       // key without Map Tiles API, quota, network hiccup: fall back to the free map
     }
   }
-  return { style: openFreeMapStyle() };
+  return { style: openFreeMapStyle(isDark()) };
 }
