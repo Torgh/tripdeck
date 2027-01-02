@@ -4,3 +4,5 @@
  */
 export const SOURCE_URL = "https://github.com/Torgh/tripdeck";
 export const LICENSE_URL = `${SOURCE_URL}/blob/main/LICENSE`;
+export const RELEASES_URL = `${SOURCE_URL}/releases/latest`;
+export const LATEST_RELEASE_API = `${SOURCE_URL.replace("https://github.com/", "https://api.github.com/repos/")}/releases/latest`;

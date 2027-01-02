@@ -17,6 +17,7 @@ export const es: Messages = {
     dismiss: "Cerrar",
   },
   common: {
+    newVersion: "Ya está la versión {version}",
     discardAsk: "¿Descartar lo que has escrito?",
     discard: "Descartar",
     keepEditing: "Seguir editando",
@@ -133,7 +134,7 @@ export const es: Messages = {
     settings: "Ajustes",
     yourTrips: "Tus viajes",
     firstSlot: "Aquí irá tu primer viaje",
-    firstSlotHint: "Créalo abajo en Nuevo viaje o importa un archivo de viaje",
+    firstSlotHint: "Créalo aquí o importa un archivo de viaje",
     demoMeta: "Demo · {days} · inmersiones, ferris, un coche de alquiler",
     try: "Probar ›",
     days: plural({ one: "{n} día", other: "{n} días" }),
@@ -746,6 +747,9 @@ export const es: Messages = {
     resizeHint: "Arrastra para cambiar el tamaño · doble clic para ocultar el mapa",
   },
   phone: {
+    damagedTitle: "No se pudieron leer algunos viajes",
+    damagedText: "Los viajes guardados en este teléfono están dañados. Lo que se pudo recuperar está en la lista. No se ha borrado nada: guarda el archivo dañado, quizá aún se pueda reparar.",
+    damagedSave: "Guardar el archivo",
     menuTrip: "Durante el viaje",
     menuPlan: "Planificación",
     menuSend: "Enviar y copiar",

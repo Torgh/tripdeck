@@ -10,6 +10,7 @@ vi.mock("./google", () => ({
   computeRoute: vi.fn(),
   routeMatrix: vi.fn(),
   elevations: vi.fn(),
+  timeZoneAt: vi.fn(async () => "Europe/Malta"),
 }));
 vi.mock("./osm", () => ({
   OSM_CATEGORIES: [],
@@ -18,6 +19,7 @@ vi.mock("./osm", () => ({
   osmRoute: vi.fn(async () => "osm route"),
   osmMatrix: vi.fn(async () => "osm matrix"),
   osmElevations: vi.fn(async () => [42]),
+  osmTimeZone: vi.fn(async () => "Asia/Bangkok"),
 }));
 
 const google = await import("./google");
@@ -41,6 +43,12 @@ describe("maps facade", () => {
     vi.mocked(google.computeRoute).mockResolvedValue("google route" as never);
     await expect(maps.computeRoute({ lat: 0, lng: 0 }, { lat: 1, lng: 1 }, "DRIVE")).resolves.toBe("google route");
     expect(osm.osmRoute).not.toHaveBeenCalled();
+  });
+
+  it("knows time zones with and without a Google key", async () => {
+    await expect(maps.timeZone({ lat: 13.7, lng: 100.5 })).resolves.toBe("Asia/Bangkok");
+    config.googleMapsServerKey = "key";
+    await expect(maps.timeZone({ lat: 35.9, lng: 14.4 })).resolves.toBe("Europe/Malta");
   });
 
   it.each([502, 503])("falls back to OpenStreetMap when Google answers %i", async (status) => {

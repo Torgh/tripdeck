@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { gitVersion } from "../lib/gitVersion";
 import { THEME_INIT_SCRIPT } from "../lib/theme";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
@@ -9,6 +10,8 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 export default defineConfig({
   root: here("./"),
   base: "./",
+  // For a desktop browser; the installed app shows the version Android has for it.
+  define: { "process.env.TRIPDECK_VERSION": JSON.stringify(gitVersion(here("../"))) },
   plugins: [
     react(),
     // The saved light / dark choice before the first paint, as in the desktop app's layout.

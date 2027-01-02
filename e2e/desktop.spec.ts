@@ -164,3 +164,30 @@ test("a to-do of one's own is added, ticked off and taken back", async ({ page }
   await dialog.getByRole("checkbox", { name: "Buy a SIM card" }).click();
   await expect(dialog.locator(".tasks-done")).toBeHidden();
 });
+
+test("routes that never come leave the browser free for the rest", async ({ page }) => {
+  let asked = 0;
+  await page.route("**/api/route", () => void asked++); // never answered
+  await page.goto("/");
+  await page.getByRole("button", { name: /Try ›/ }).click();
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  // A browser has six connections to one server.
+  expect(asked).toBeLessThanOrEqual(2);
+});
+
+test("settings fit a narrow window and say which version this is", async ({ page }) => {
+  await page.route("https://api.github.com/**", (route) => route.fulfill({ json: { tag_name: "99.0.0" } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "About" })).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+
+  // A copy without git tags, as on CI, has no version to show.
+  const version = page.locator(".app-version");
+  if (await version.count()) {
+    await expect(version).toContainText(/TripDeck \d+\.\d+\.\d+/);
+    await expect(version.getByRole("link", { name: "Version 99.0.0 is out" })).toBeVisible();
+  }
+});

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { SyncBadge } from "@/components/SyncAgent";
+import { AppVersion } from "@/components/AppVersion";
 import { LICENSE_URL, SOURCE_URL } from "@/lib/about";
 import { postJSON } from "@/lib/api";
 import { reloadConfig, useConfig } from "@/lib/config";
@@ -149,6 +150,9 @@ function Settings() {
 
       <section className="card stack">
         <h2>{t("settings.aboutTitle")}</h2>
+        <p className="small" style={{ margin: 0 }}>
+          <AppVersion />
+        </p>
         <p className="small" style={{ margin: 0 }}>
           {rich(t("settings.license"), { a: link(LICENSE_URL) })}
         </p>

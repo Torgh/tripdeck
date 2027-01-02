@@ -687,3 +687,8 @@ label.check.done {
   opacity: 0.5;
   cursor: default;
 }
+
+/* The running version, under the trip list and in the settings. */
+.app-version a {
+  color: var(--accent);
+}

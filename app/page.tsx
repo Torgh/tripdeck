@@ -10,6 +10,7 @@ import { NewTripForm } from "@/components/NewTripForm";
 import { RemovedTripToast } from "@/components/RemovedTripToast";
 import { TripThumb } from "@/components/TripThumb";
 import { SyncBadge } from "@/components/SyncAgent";
+import { AppVersion } from "@/components/AppVersion";
 import { SOURCE_URL } from "@/lib/about";
 import { demoTrip } from "@/lib/demo";
 import { useHydrated } from "@/lib/hooks";
@@ -203,6 +204,9 @@ export default function Home() {
         <a href={SOURCE_URL} target="_blank" rel="noreferrer">
           {t("home.sourceCode")}
         </a>
+        <div>
+          <AppVersion />
+        </div>
       </footer>
     </main>
   );

@@ -131,3 +131,24 @@ test("files picked for a new card are rows, with the bin at the right", async ({
   await dialog.getByRole("button", { name: "Remove ticket.pdf" }).click();
   await expect(rows).toHaveCount(1);
 });
+
+test("trips that can't be read are kept, not written over", async ({ page }) => {
+  // There before the app first reads it.
+  await page.addInitScript(() => {
+    if (!localStorage.length) localStorage.setItem("CapacitorStorage.trips", '{"abc":{"name":"Cut o');
+  });
+  await page.goto("/");
+  const dialog = page.getByRole("dialog", { name: "Some trips could not be read" });
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Save the file" }).click();
+  expect(await readFile(await (await download).path(), "utf8")).toBe('{"abc":{"name":"Cut o');
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  await createTrip(page, { destination: "Lisbon", name: "Lisbon weekend", days: 2 });
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("CapacitorStorage.trips"))).toContain("Lisbon weekend");
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).toContain("Cut o");
+  // Said once.
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Lisbon weekend/ })).toBeVisible();
+  await expect(dialog).toBeHidden();
+});

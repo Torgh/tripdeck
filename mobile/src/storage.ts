@@ -30,6 +30,25 @@ async function read<T = Trips>(key: string): Promise<T | undefined> {
   }
 }
 
+/** The saved trips as text, when they could not be read: see App.tsx. */
+export let damagedTrips: string | undefined;
+
+/**
+ * The trips; when they can't be read, each as it last came from the PC or Drive. The unreadable text is
+ * kept under a key of its own first, as the next save replaces it.
+ */
+async function readTrips(): Promise<Trips> {
+  const trips = await read(TRIPS);
+  if (trips) return trips;
+  const { value } = await Preferences.get({ key: TRIPS });
+  if (!value) return {};
+  await Preferences.set({ key: `${TRIPS}.damaged.${Date.now()}`, value });
+  damagedTrips = value;
+  const rescued = (await read(BASES)) ?? {};
+  await Preferences.set({ key: TRIPS, value: JSON.stringify(rescued) });
+  return rescued;
+}
+
 let pending: Saved | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let savedBases: Trips | undefined;
@@ -61,7 +80,7 @@ function flush() {
 
 const phoneStorage: PersistStorage<unknown> = {
   getItem: async (): Promise<StorageValue<Saved>> => {
-    const trips = (await read(TRIPS)) ?? {};
+    const trips = await readTrips();
     // Before trips could be edited here, each one was exactly as it came from the PC.
     const bases = (await read(BASES)) ?? trips;
     const sync = await read<Pick<Saved, "synced" | "deleted">>(SYNC);

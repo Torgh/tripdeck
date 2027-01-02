@@ -10,7 +10,7 @@ import { prepareDay, type DayInput } from "@/lib/optimizeDay";
 import { searchOrOpenLink } from "@/lib/placeSearch";
 import { HttpError } from "@/lib/server/errors";
 import type { PlaceResult } from "@/lib/server/google";
-import { osmArea, osmElevations, osmMatrix, osmNearby, osmRoute, osmSearch, osmSuggest } from "@/lib/server/osm";
+import { osmArea, osmElevations, osmMatrix, osmNearby, osmRoute, osmSearch, osmSuggest, osmTimeZone } from "@/lib/server/osm";
 import type { Lang } from "@/lib/i18n";
 import type { LatLng, RoutableMode } from "@/lib/types";
 import { readLang } from "@/lib/useLang";
@@ -33,10 +33,10 @@ const routes: Record<string, (body: never) => Promise<unknown>> = {
   "/api/route": async ({ origin, destination, mode }: { origin: LatLng; destination: LatLng; mode: RoutableMode }) => {
     // Not "no such route" (404): that would wipe the timetable route the PC saved with the trip.
     if (mode === "TRANSIT") throw new HttpError(502, "Public-transport routes come from the PC.", "transitPc");
-    return { route: await inTurn(() => osmRoute(origin, destination, mode)) };
+    return { route: await osmRoute(origin, destination, mode) };
   },
   "/api/elevation": async ({ points }: { points: LatLng[] }) => ({ elevations: await osmElevations(points) }),
-  "/api/timezone": timeZone,
+  "/api/timezone": async (point: LatLng) => ({ timeZone: await osmTimeZone(point) }),
   "/api/climate": async ({ points }: { points: LatLng[] }) => ({ climates: await Promise.all(points.map((p) => fetchClimate(climateUrl(p)))) }),
   "/api/forecast": async ({ points }: { points: ForecastPoint[] }) => ({ forecasts: await Promise.all(points.map(fetchForecast)) }),
   "/api/rates": ({ base }: { base: string }) => rates(base),
@@ -77,17 +77,6 @@ async function nextUrl(url: string): Promise<string | undefined> {
   return Object.entries(headers).find(([name]) => name.toLowerCase() === "location")?.[1];
 }
 
-/** The public routing server asks for one request a second; a trip opened for the first time has many legs. */
-const ROUTE_GAP_MS = 1100;
-let lastRoute: Promise<unknown> = Promise.resolve();
-
-function inTurn<T>(ask: () => Promise<T>): Promise<T> {
-  const mine = lastRoute.then(ask);
-  const gap = () => new Promise((resolve) => setTimeout(resolve, ROUTE_GAP_MS));
-  lastRoute = mine.then(gap, gap);
-  return mine;
-}
-
 async function get<T>(url: string): Promise<T> {
   let res: Response;
   try {
@@ -97,14 +86,6 @@ async function get<T>(url: string): Promise<T> {
   }
   if (!res.ok) throw new HttpError(502, `Request failed (${res.status}).`, "failed");
   return (await res.json()) as T;
-}
-
-async function timeZone({ lat, lng }: LatLng) {
-  const data = await get<{ timezone?: string }>(
-    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&timezone=auto&forecast_days=1`,
-  );
-  if (!data.timezone) throw new HttpError(502, "Time zone unavailable.", "failed");
-  return { timeZone: data.timezone };
 }
 
 async function rates(base: string): Promise<Rates> {
