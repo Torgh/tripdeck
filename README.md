@@ -85,7 +85,7 @@ The Android app shows today's plan with the next stop on top, and *Navigate* and
 
 ![TripDeck on the phone: the trip list, today with the next card and its Navigate button, the next day with its map in dark mode, and the emergency card](docs/phone.png)
 
-There is no ready-made download yet: you build the app yourself, with Android Studio. [Phone app](https://github.com/Torgh/tripdeck/wiki/Phone-app) explains how, and how to connect Google Drive.
+**[Download the APK](https://github.com/Torgh/tripdeck/releases/latest)** from the latest release (releases after 1.11.0 have one), open it on a phone with Android 8.0 or newer, and allow the installation when Android asks. It works on its own, and trades trips with the computer as files. Sync through Google Drive needs a build of your own for now: [Phone app](https://github.com/Torgh/tripdeck/wiki/Phone-app) explains how.
 
 ## Manual
 

@@ -1,0 +1,147 @@
+name: Release
+
+# Prepares a release with the phone app: builds the APK from main, signs it and puts it in a draft
+# release. Publishing the draft is up to the maintainer, and that is what creates the tag. It has to be
+# this way round: a published release here can't be changed, so an APK could not be added to it later.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The new version, for example 1.12.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  check:
+    name: Is there anything to release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.compare.outputs.build }}
+      previous: ${{ steps.compare.outputs.previous }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the version
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || fail "Releases are made from main."
+          # Android's version code has two digits for the minor and two for the patch number.
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$ ]] || fail "The version must look like 1.12.0."
+          latest=$(git tag --list '[0-9]*' --sort=-v:refname | head -n 1)
+          [ "$VERSION" != "$latest" ] && [ "$(printf '%s\n' "$latest" "$VERSION" | sort -V | tail -n 1)" = "$VERSION" ] ||
+            fail "The version must be higher than $latest."
+      # Compared with the last release that has an APK, so nothing is missed when one came out without it.
+      - name: Look for changes in the program
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(.draft | not) | select(any(.assets[]; .name | endswith(".apk")))][0].tag_name // empty')
+          build=$(sh .github/scripts/program-changed.sh "$previous" "$GITHUB_SHA")
+          { echo "previous=$previous"; echo "build=$build"; } | tee -a "$GITHUB_OUTPUT"
+          if [ "$build" != true ]; then
+            echo "The program has not changed since $previous, so no APK was built and no release prepared." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # Runs the dependencies' code, so it gets no secrets. There are no API keys in the APK either.
+  build:
+    name: Build the APK
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: bun install --frozen-lockfile
+      - run: bun run build:mobile
+      - run: bunx cap sync android
+      # Gradle takes the version from the tag; this one exists only on this machine.
+      - name: Build
+        run: |
+          git tag "$VERSION"
+          cd mobile/android
+          sh ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-apk
+          path: mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  # Only Android's own tools run here, next to the signing key.
+  draft:
+    name: Sign it and prepare the release
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-apk
+      - name: Sign
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PREVIOUS: ${{ needs.check.outputs.previous }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [ -n "$KEYSTORE" ] && [ -n "$KEYSTORE_PASSWORD" ] ||
+            fail "The signing key is missing from the release environment, see CONTRIBUTING.md."
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          apk="TripDeck-$VERSION.apk"
+          store="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$store"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$store"
+          "$tools/zipalign" -P 16 -f 4 app-release-unsigned.apk "$apk"
+          "$tools/apksigner" sign --ks "$store" --ks-type PKCS12 --ks-pass env:KEYSTORE_PASSWORD "$apk"
+
+          "$tools/apksigner" verify "$apk"
+          "$tools/aapt2" dump badging "$apk" > badging.txt
+          grep -q "versionName='$VERSION'" badging.txt || fail "The APK does not say it is version $VERSION."
+          # Android only updates an app signed with the same key, and a published release can't be corrected.
+          signer() { "$tools/apksigner" verify --print-certs "$1" | grep -i 'certificate SHA-256'; }
+          [ -n "$(signer "$apk")" ] || fail "Could not read the APK's signature."
+          if [ -n "$PREVIOUS" ]; then
+            gh release download "$PREVIOUS" --pattern '*.apk' --output previous.apk
+            [ "$(signer "$apk")" = "$(signer previous.apk)" ] || fail "Signed with another key than $PREVIOUS: phones could not update."
+          fi
+          signer "$apk" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Prepare the draft
+        run: |
+          drafts=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft and .tag_name == env.VERSION) | .html_url')
+          if [ -n "$drafts" ]; then
+            echo "::error::There already is a draft of $VERSION. Delete it first: $drafts"
+            exit 1
+          fi
+          url=$(gh release create "$VERSION" "TripDeck-$VERSION.apk" --draft --target "$GITHUB_SHA" --title "$VERSION" --generate-notes)
+          echo "Draft ready, check it and publish it: $url" | tee -a "$GITHUB_STEP_SUMMARY"

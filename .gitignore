@@ -27,3 +27,8 @@ mobile/dist/
 # browser tests (Playwright)
 test-results/
 playwright-report/
+
+# signing keys
+*.jks
+*.keystore
+*.p12
